@@ -470,7 +470,8 @@ export const views = {
   async impostazioni(ctx) {
     ctx.title('Impostazioni');
     const step = (n, host, url, id, v, d) => panel(n, h`<div class="pad"><p style="margin:0 0 10px">${d}</p><a class="btn" href="${url}" target="_blank" rel="noopener">Ottieni la chiave su ${host}</a></div><form class="f" data-key="${id}"><label class="l full">Chiave API<input class="in" id="k-${id}" type="password" value="${v}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label><button class="btn main">Salva e prova</button><button type="button" class="btn x" data-clr="${id}">Rimuovi</button></form><p class="note" id="r-${id}">${v ? 'Chiave salvata.' : 'Nessuna chiave salvata.'}</p>`);
-    ctx.el.innerHTML = h`<div class="grid">${step('1. Azioni e notizie: Finnhub', 'finnhub.io', 'https://finnhub.io/register', 'fh', S.keys.fh, 'Quotazioni USA in tempo reale, notizie, bilanci, analisti e calendari. Registrati, copia la chiave dalla pagina iniziale e incollala qui.')}
+    ctx.el.innerHTML = h`<div class="grid">${panel('Versione', h`<div class="pad"><button class="btn" id="upd">Cerca aggiornamenti</button></div>`, raw('<span id="ver"></span>'))}
+      ${step('1. Azioni e notizie: Finnhub', 'finnhub.io', 'https://finnhub.io/register', 'fh', S.keys.fh, 'Quotazioni USA in tempo reale, notizie, bilanci, analisti e calendari. Registrati, copia la chiave dalla pagina iniziale e incollala qui.')}
       ${step('2. Grafici storici: Twelve Data', 'twelvedata.com', 'https://twelvedata.com/register', 'td', S.keys.td, 'Serve per i grafici di azioni e cambi. Senza, i grafici crypto funzionano comunque.')}
       ${step('3. Aerei sul mappamondo: FlyItalyADSB', 'flyitalyadsb.com', 'https://flyitalyadsb.com/it/dati/api/#api-key', 'fa', S.keys.fa || '', 'Aerei e rotte in volo. Entra con Google o con la tua email: la chiave compare una volta sola, copiala e incollala qui.')}
       ${step('4. Assistente: Claude (facoltativo, a pagamento)', 'platform.claude.com', 'https://platform.claude.com/settings/keys', 'ai', S.keys.ai || '', 'Serve per parlare liberamente con l\'assistente. È a consumo: si carica un credito sul sito e ogni risposta costa in genere pochi centesimi. È separato dall\'abbonamento a Claude. Imposta un limite di spesa sul sito e non dare la chiave a nessuno.')}
@@ -484,6 +485,8 @@ export const views = {
       const out = $('#r-' + k); if (!S.keys[k]) return void (out.textContent = 'Nessuna chiave salvata.');
       out.textContent = 'Provo la chiave…'; const r = await testKeys(); if (ctx.alive()) out.textContent = r[k];
     });
+    $('#upd', ctx.el).onclick = () => bus.dispatchEvent(new CustomEvent('aggiorna'));
+    globalThis.caches?.keys().then(k => { const v = k.map(x => +x.match(/^sestante-(\d+)$/)?.[1]).filter(Boolean); if (v.length && ctx.alive()) $('#ver', ctx.el).textContent = Math.min(...v); }, () => {});
     ctx.click(async t => {
       if (t.dataset.clr) { S.keys[t.dataset.clr] = ''; save(); clearCache(); ctx.sync(true); ctx.reload(); }
       if (t.id === 'dn') { S.dense = !S.dense; save(); document.body.classList.toggle('dense', S.dense); ctx.reload(); }
