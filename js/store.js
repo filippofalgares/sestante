@@ -13,10 +13,10 @@ const defaults = {
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 // Versione in uso: va cambiata insieme a `V` in sw.js.
-export const VER = 21;
+export const VER = 22;
 export const S = { ...structuredClone(defaults), ...saved };
-// Con la versione 21 l'aspetto di partenza è "Bianco e nero"; da lì in poi vale la scelta dell'utente.
-if (!S.look) { S.theme = 'nero'; S.look = 21; }
+// Due soli aspetti, scuro e chiaro. `look` serve alla versione 21, che senza ripartirebbe dal suo aspetto iniziale.
+S.theme = S.theme === 'chiaro' ? 'chiaro' : 'scuro'; S.look = 21;
 // Lingua dell'app e formato di numeri e date.
 export const LANGS = { it: 'Italiano', en: 'English', es: 'Español', fr: 'Français' }, LANG = Object.hasOwn(LANGS, S.lang) ? S.lang : 'it', LOC = { it: 'it-IT', en: 'en-GB', es: 'es-ES', fr: 'fr-FR' }[LANG];
 export let dead = false; // dopo "Elimina tutti i dati" non si salva più nulla

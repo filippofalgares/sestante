@@ -119,7 +119,7 @@ function exchanges(us) {
 function juice(el, kind) {
   const v = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim().replace('#', ''), full = c => c.length === 3 ? [...c].map(x => x + x).join('') : c;
   const w = Math.max(300, Math.floor(el.clientWidth)), h = Math.max(420, Math.floor(innerHeight - 300)), news = kind === 'news';
-  const q = new URLSearchParams({ wtype: news ? 'NEWS' : 'ECOCAL', mode: news ? 'Dark' : 'Standard', container: 'fj', width: w + 'px', height: h + 'px', backC: full(v('--panel')), fontC: full(v('--ink')), affurl: '' });
+  const q = new URLSearchParams({ wtype: news ? 'NEWS' : 'ECOCAL', mode: news && S.theme !== 'chiaro' ? 'Dark' : 'Standard', container: 'fj', width: w + 'px', height: h + 'px', backC: full(v('--panel')), fontC: full(v('--ink')), affurl: '' });
   const f = document.createElement('iframe');
   f.title = news ? 'Titoli in tempo reale di Financial Juice' : 'Calendario economico di Financial Juice';
   f.src = `https://feed.financialjuice.com/widgets/${news ? 'headlines' : 'ecocal'}.aspx?${q}`;
@@ -494,10 +494,9 @@ export const views = {
       ${step('3. Aerei sul mappamondo: FlyItalyADSB', 'flyitalyadsb.com', 'https://flyitalyadsb.com/it/dati/api/#api-key', 'fa', S.keys.fa || '', 'Aerei e rotte in volo. Entra con Google o con la tua email: la chiave compare una volta sola, copiala e incollala qui.')}
       ${step('4. Assistente: Claude (facoltativo, a pagamento)', 'platform.claude.com', 'https://platform.claude.com/settings/keys', 'ai', S.keys.ai || '', 'Serve per parlare liberamente con l\'assistente. È a consumo: si carica un credito sul sito e ogni risposta costa in genere pochi centesimi. È separato dall\'abbonamento a Claude. Imposta un limite di spesa sul sito e non dare la chiave a nessuno.')}
       ${panel('Fonti e aggiornamento', h`<table><tbody>${[['Azioni USA', 'Finnhub, flusso in tempo reale fino a 50 titoli'], ['Mappamondo', 'FlyItalyADSB (aerei), Transitous (treni e traghetti), Digitraffic (navi del Baltico)'], ['Crypto', 'Binance, flusso in tempo reale'], ['Opzioni crypto', 'Deribit, ogni 10-60 secondi'], ['Tassi', 'Fed di New York, BCE e Fed tramite DBnomics (Treasury, con qualche settimana di ritardo)'], ['Notizie', 'Finnhub, ogni 60 secondi, e Financial Juice dal vivo, in inglese'], ['Cambi', 'BCE via Frankfurter, una volta al giorno'], ['Storico', `Twelve Data, ${tdUsed()} richieste su 800 usate oggi`]].map(([a, b]) => h`<tr><td><b>${a}</b></td><td class="dim">${b}</td></tr>`)}</tbody></table>`)}
-      ${panel('Aspetto', h`<div class="pad"><label class="l" style="margin-bottom:10px">Tema<select class="in" id="th">${[['nero', 'Bianco e nero'], ['ologramma', 'Ologramma'], ['cobalto', 'Cobalto'], ['notte', 'Notte'], ['petrolio', 'Petrolio']].map(([k, n]) => h`<option value="${k}" ${k === (S.theme || 'nero') ? raw('selected') : ''}>${n}</option>`)}</select></label><button class="btn" id="dn" aria-pressed="${!!S.dense}">${S.dense ? 'Usa righe comode' : 'Usa la vista compatta'}</button><p class="note" style="padding:8px 0 0">La vista compatta mostra molte più righe per schermata.</p></div>`)}
+      ${panel('Aspetto', h`<div class="pad"><div class="tabs" role="group" aria-label="Tema">${[['scuro', 'Scuro'], ['chiaro', 'Chiaro']].map(([k, n]) => h`<button data-th="${k}" aria-pressed="${k === S.theme}">${n}</button>`)}</div><button class="btn" id="dn" aria-pressed="${!!S.dense}">${S.dense ? 'Usa righe comode' : 'Usa la vista compatta'}</button><p class="note" style="padding:8px 0 0">La vista compatta mostra molte più righe per schermata.</p></div>`)}
       ${panel('Copia dei tuoi dati', h`<div class="pad"><label class="l">Liste, posizioni e avvisi, senza chiavi<textarea id="bk" spellcheck="false">${exportData()}</textarea></label><div class="acts"><button class="btn" id="cp">Copia</button><button class="btn" id="im">Ripristina da questo testo</button></div></div>`)}</div>
       <section><p class="note">Le chiavi restano su questo dispositivo e vengono inviate solo alla fonte a cui appartengono. Dati a scopo informativo, non consulenza finanziaria. Grafici: Lightweight Charts™, © TradingView, Inc. <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="text-decoration:underline">tradingview.com</a></p></section>`;
-    $('#th', ctx.el).onchange = e => { S.theme = e.target.value; save(); setTheme(); };
     $$('form[data-key]', ctx.el).forEach(f => f.onsubmit = async e => {
       e.preventDefault(); const k = f.dataset.key; S.keys[k] = $('#k-' + k).value.trim().replace(/\s/g, ''); save(); clearCache(); ctx.sync(true);
       const out = $('#r-' + k); if (!S.keys[k]) return void (out.textContent = 'Nessuna chiave salvata.');
@@ -507,6 +506,7 @@ export const views = {
     ctx.click(async t => {
       if (t.dataset.clr) { S.keys[t.dataset.clr] = ''; save(); clearCache(); ctx.sync(true); ctx.reload(); }
       if (t.dataset.lang && t.dataset.lang !== LANG) { setLang(t.dataset.lang); location.reload(); }
+      if (t.dataset.th) { S.theme = t.dataset.th; save(); setTheme(); $$('[data-th]', ctx.el).forEach(x => x.setAttribute('aria-pressed', x === t)); }
       if (t.id === 'dn') { S.dense = !S.dense; save(); document.body.classList.toggle('dense', S.dense); ctx.reload(); }
       if (t.id === 'cp') { try { await navigator.clipboard.writeText($('#bk').value); ctx.toast('Copiato'); } catch { $('#bk').select(); } }
       if (t.id === 'im') { try { importData($('#bk').value); ctx.toast('Dati ripristinati'); ctx.sync(); ctx.reload(); } catch (e) { ctx.toast('Testo non valido: controlla di averlo incollato tutto.'); } }
@@ -515,7 +515,7 @@ export const views = {
 };
 
 export function setTheme() {
-  const r = document.documentElement; r.dataset.theme = S.theme || 'nero'; newTheme();
+  const r = document.documentElement; r.dataset.theme = S.theme = S.theme === 'chiaro' ? 'chiaro' : 'scuro'; newTheme();
   $('meta[name=theme-color]').content = getComputedStyle(r).getPropertyValue('--bg').trim();
 }
 export const GROUPS = [
@@ -576,7 +576,7 @@ export function resolveId(s) {
   return id;
 }
 
-const heat = (v, max) => v == null || !isFinite(v) ? 'var(--head)' : `color-mix(in oklab, ${v >= 0 ? '#17705f' : '#96382c'} ${Math.round(Math.min(1, Math.abs(v) / max) * 100)}%, var(--neutral))`;
+const heat = (v, max) => v == null || !isFinite(v) ? 'var(--head)' : `color-mix(in oklab, ${v >= 0 ? 'var(--cu)' : 'var(--cd)'} ${Math.round(Math.min(1, Math.abs(v) / max) * 100)}%, var(--neutral))`;
 // Divide il riquadro in due parti di peso simile, lungo il lato maggiore, finché resta un titolo per cella.
 function treemap(r, x = 0, y = 0, w = 100, hh = 100) {
   if (!r.length) return []; if (r.length === 1) return [{ ...r[0], x, y, w, h: hh }];

@@ -1390,8 +1390,6 @@
 "History",
 "Twelve Data, * of 800 requests used today",
 "Appearance",
-"Cobalt",
-"Night",
 "Petrol",
 "Use comfortable rows",
 "Use compact view",
@@ -1832,6 +1830,6 @@
 "Wrong password.",
 "Incomplete code: copy all of it again.",
 "This doesn't look like a GitHub key: it starts with github_pat_. Or paste the other device's code.",
-"Black and white",
-"Hologram"
+"Dark",
+"Light"
 ]

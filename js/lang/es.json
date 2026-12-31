@@ -1390,8 +1390,6 @@
 "Histórico",
 "Twelve Data, * solicitudes de 800 usadas hoy",
 "Aspecto",
-"Cobalto",
-"Noche",
 "Petróleo",
 "Usar filas cómodas",
 "Usar la vista compacta",
@@ -1832,6 +1830,6 @@
 "Contraseña incorrecta.",
 "Código incompleto: vuelve a copiarlo entero.",
 "No parece una clave de GitHub: empieza por github_pat_. O pega el código del otro dispositivo.",
-"Blanco y negro",
-"Holograma"
+"Oscuro",
+"Claro"
 ]

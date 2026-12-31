@@ -42,7 +42,7 @@ export async function start(ctx, place) {
       <b>Navi:</b> segnali AIS del Mar Baltico, <a href="https://www.digitraffic.fi/en/marine-traffic/" target="_blank" rel="noopener">Fintraffic / digitraffic.fi</a>, licenza CC BY 4.0. Per il resto del mondo ci sono solo i traghetti di linea, visibili ingrandendo. Confini: Natural Earth.<br>
       Ingrandendo compaiono anche i treni regionali. La mappa può usare circa 50 MB l'ora: con la rete cellulare spegni i mezzi che non ti servono. Solo a scopo informativo, non per la navigazione. <a href="https://github.com/filippofalgares/sestante/issues" target="_blank" rel="noopener">Contatti e codice</a></p></section>`;
   const $ = s => ctx.el.querySelector(s), box = $('.gc'), c0 = $('#g0'), c1 = $('#g1'), g0 = c0.getContext('2d'), g1 = c1.getContext('2d');
-  const C = { sea: css('--bg'), land: css('--head'), line: css('--line'), grid: css('--grid'), ink: css('--ink'), dim: css('--dim'), panel: css('--panel'), aerei: css('--ink'), way: css('--g-rotte'), treni: css('--g-treni'), navi: css('--g-navi'), pullman: css('--g-pullman') };
+  const C = { sea: css('--sea'), land: css('--land'), line: css('--coast'), grid: css('--grid'), ink: css('--ink'), dim: css('--dim'), panel: css('--panel'), aerei: css('--ink'), way: css('--g-rotte'), treni: css('--g-treni'), navi: css('--g-navi'), pullman: css('--g-pullman') };
   let W = 0, H = 0, R0 = 1, dpr = 1, moving = false, idle, raf = 0, sel = null, A = null, B = null;
   const proj = geoOrthographic().clipAngle(90), path0 = geoPath(proj, g0), path1 = geoPath(proj, g1), grat = geoGraticule10();
   land(110).then(a => { A = a; if (ctx.alive()) { if (!a) $('#gn').textContent = 'Non riesco a caricare la carta. Controlla la connessione.'; paint(); } });
@@ -69,7 +69,7 @@ export async function start(ctx, place) {
     fill({ type: 'Sphere' }, C.sea); if (cam.k < 6 && !moving) stroke(grat, C.grid, 1);
     const m = !moving && cam.k > 2.2 && B || A;
     if (m) { const L = new Path2D(); geoPath(proj, L)(m.land); g0.fillStyle = C.land; g0.fill(L); g0.strokeStyle = C.line; g0.lineWidth = .8; g0.stroke(L); stroke(m.edge, C.line, moving ? .5 : 1); }
-    g0.globalAlpha = .28; fill(night(Date.now()), '#000'); g0.globalAlpha = 1;
+    g0.globalAlpha = +css('--shade'); fill(night(Date.now()), '#000'); g0.globalAlpha = 1;
     if (!moving) { ways(); lines(); }
     stroke({ type: 'Sphere' }, C.line, 1.5);
     if (cam.k > 2.2 && !B) land(50).then(b => { if (b && !B) { B = b; if (ctx.alive()) paint(); } });

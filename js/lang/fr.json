@@ -1390,8 +1390,6 @@
 "Historique",
 "Twelve Data, * requêtes sur 800 utilisées aujourd'hui",
 "Apparence",
-"Cobalt",
-"Nuit",
 "Pétrole",
 "Utiliser des lignes confortables",
 "Utiliser la vue compacte",
@@ -1832,6 +1830,6 @@
 "Mot de passe incorrect.",
 "Code incomplet : copiez-le de nouveau en entier.",
 "Cela ne ressemble pas à une clé GitHub : elle commence par github_pat_. Ou collez le code de l'autre appareil.",
-"Noir et blanc",
-"Hologramme"
+"Sombre",
+"Clair"
 ]
