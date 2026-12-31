@@ -167,7 +167,7 @@
 "Chercher un terme",
 "Parcours",
 "Aucun terme trouvé.",
-"Apprendre à utiliser Sestante",
+"Apprendre à utiliser Blackglass",
 "Retour",
 "Aller aux questions",
 "Suivant",
@@ -1322,7 +1322,7 @@
 "descend sous",
 "Vos alertes",
 "Afficher aussi les notifications du système",
-"Les alertes se déclenchent quand Sestante est ouverte. iOS arrête les apps web fermées : pour les ordres importants, utilisez aussi les alertes de votre courtier.",
+"Les alertes se déclenchent quand Blackglass est ouverte. iOS arrête les apps web fermées : pour les ordres importants, utilisez aussi les alertes de votre courtier.",
 "Réactiver",
 "Aucune alerte active.",
 "Les alertes ne couvrent pas les devises : la BCE les met à jour une fois par jour.",
@@ -1789,7 +1789,7 @@
 "Synchroniser maintenant",
 "Déconnecter cet appareil",
 "Supprimer la copie en ligne",
-"Sur l'autre appareil, ouvrez Sestante, allez dans Profil et langue, collez le code dans « Plusieurs appareils » et saisissez le même mot de passe. Avec Safari, ajoutez d'abord Sestante à l'écran d'accueil et faites-le depuis là.",
+"Sur l'autre appareil, ouvrez Blackglass, allez dans Profil et langue, collez le code dans « Plusieurs appareils » et saisissez le même mot de passe. Avec Safari, ajoutez d'abord Blackglass à l'écran d'accueil et faites-le depuis là.",
 "Listes, portefeuille, alertes, réglages et clés identiques sur iPhone, iPad et ordinateur. Une copie chiffrée avec votre mot de passe se trouve dans votre compte GitHub, qui la conserve sans pouvoir la lire.",
 "Premier appareil.",
 "Touchez le bouton, connectez-vous à GitHub, descendez tout en bas et confirmez avec « Generate token ». Copiez la clé et collez-la ci-dessous avec un nouveau mot de passe.",
@@ -1831,5 +1831,7 @@
 "Hors ligne. Les modifications partiront dès le retour de la connexion.",
 "Mot de passe incorrect.",
 "Code incomplet : copiez-le de nouveau en entier.",
-"Cela ne ressemble pas à une clé GitHub : elle commence par github_pat_. Ou collez le code de l'autre appareil."
+"Cela ne ressemble pas à une clé GitHub : elle commence par github_pat_. Ou collez le code de l'autre appareil.",
+"Noir et blanc",
+"Hologramme"
 ]

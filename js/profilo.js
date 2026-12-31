@@ -8,10 +8,10 @@ import { lock, unlock } from './sync.js';
 const opt = (L, v) => L.map(([k, n]) => h`<option value="${k}" ${k === v ? raw('selected') : ''}>${n}</option>`), RISK = [['', 'Da scegliere'], ['3/5', 'Prudente'], ['5/10', 'Bilanciato'], ['7/15', 'Azionario']], CCY = ['EUR', 'USD', 'GBP', 'CHF'];
 
 // Chiave GitHub con il solo permesso di scrivere "gist", già compilata: basta confermare in fondo alla pagina.
-const TOKEN = 'https://github.com/settings/personal-access-tokens/new?name=Sestante&description=Profilo%20di%20Sestante%20su%20pi%C3%B9%20dispositivi&expires_in=none&gists=write';
+const TOKEN = 'https://github.com/settings/personal-access-tokens/new?name=Blackglass&description=Profilo%20di%20Blackglass%20su%20pi%C3%B9%20dispositivi&expires_in=none&gists=write';
 const syncPanel = () => panel('Più dispositivi', sync.active() ? h`<p class="note" id="y-st" role="status"></p><form class="f" id="y-new" hidden><label class="l full">Nuova chiave GitHub<input class="in" id="y-tk" type="password" autocomplete="off"></label><button class="btn full">Salva la chiave</button></form>
       <div class="acts pad" style="margin:0;padding-top:0"><button class="btn main" id="y-code">Copia il codice per un altro dispositivo</button><button class="btn" id="y-now">Sincronizza ora</button><button class="btn" id="y-off">Scollega questo dispositivo</button><button class="btn" id="y-del">Elimina la copia online</button></div>
-      ${msg('Sull\'altro dispositivo apri Sestante, vai in Profilo e lingua, incolla il codice in "Più dispositivi" e scrivi la stessa password. Se usi Safari, aggiungi prima Sestante alla schermata Home e fallo da lì.')}`
+      ${msg('Sull\'altro dispositivo apri Blackglass, vai in Profilo e lingua, incolla il codice in "Più dispositivi" e scrivi la stessa password. Se usi Safari, aggiungi prima Blackglass alla schermata Home e fallo da lì.')}`
   : h`${msg('Liste, portafoglio, avvisi, impostazioni e chiavi uguali su iPhone, iPad e computer. Una copia cifrata con la tua password sta nel tuo account GitHub, che la conserva senza poterla leggere.')}
       <p class="note"><b>Primo dispositivo.</b> Tocca il pulsante, accedi a GitHub, scendi in fondo e conferma con "Generate token". Copia la chiave e incollala qui sotto con una password nuova.</p><div class="acts pad" style="margin:0;padding-top:0"><a class="btn" href="${TOKEN}" target="_blank" rel="noopener">Crea la chiave su GitHub</a></div>
       <p class="note"><b>Dispositivi successivi.</b> Incolla il codice preso dal primo e scrivi la stessa password.</p>
@@ -60,7 +60,7 @@ export async function profilo(ctx) {
   $('#u-bk').onsubmit = async e => {
     e.preventDefault(); const p = $('#u-p1').value, out = s => put($('#u-bs'), s), b = $('#u-make'); if (b.disabled || file) return; if (p.length < 8) return out('La password deve avere almeno 8 caratteri.'); if (p !== $('#u-p2').value) return out('Le due password sono diverse.');
     b.disabled = true; out('Cifro i dati…');
-    try { const x = await lock(exportAll(), p); if (!ctx.alive() || p !== $('#u-p1').value) return; file = new File([x], `sestante-copia-${ymd(new Date())}.json`, { type: 'application/json' }); b.hidden = true; $('#u-send').hidden = false; out('Copia pronta. Tocca il pulsante e scegli "Salva su File" per metterla in iCloud Drive.'); }
+    try { const x = await lock(exportAll(), p); if (!ctx.alive() || p !== $('#u-p1').value) return; file = new File([x], `blackglass-copia-${ymd(new Date())}.json`, { type: 'application/json' }); b.hidden = true; $('#u-send').hidden = false; out('Copia pronta. Tocca il pulsante e scegli "Salva su File" per metterla in iCloud Drive.'); }
     catch (err) { console.warn(err); if (ctx.alive()) out('Non riesco a creare la copia su questo dispositivo.'); } finally { b.disabled = false; }
   };
   let sure = 0; const re = $('#u-go'), calm = () => { sure = 0; re.textContent = 'Ripristina'; }; $('#u-re').oninput = () => { calm(); put($('#u-rs'), ''); };

@@ -140,3 +140,27 @@ canvas#sf{display:block;width:100%;height:330px;touch-action:pan-y;cursor:grab}.
 .ava{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--head);border:1px solid var(--accent);font-weight:600;font-size:17px}
 textarea.in{height:auto;min-height:88px;padding-top:10px;resize:vertical}input[type=date].in{min-width:0;-webkit-appearance:none;appearance:none}[hidden]{display:none!important}
 #u-form{align-items:end}
+/* Bianco e nero: nero pieno, bianco come unico accento; il colore resta solo a guadagni, perdite e linee dei grafici. */
+:root[data-theme=nero]{--bg:#000;--panel:#0c0c0e;--head:#1d1d20;--line:#29292d;--grid:#26262a88;--neutral:#3a3a3f;--ink:#fafafa;--dim:#a3a3aa;--accent:#fff;--on-accent:#000;--s1:#e9e9ec;--s2:#d95926;--s3:#199e70;--s4:#c98500;--fup:#10493c;--fdn:#6b241c}
+/* Ologramma: luce ciano su un nero appena azzurrato. */
+:root[data-theme=ologramma]{--bg:#03080b;--panel:#07141a;--head:#0d2a35;--line:#17404f;--grid:#12384666;--neutral:#1f3f4b;--ink:#e6f9ff;--dim:#8fb7c4;--accent:#63e2f7;--on-accent:#02222b;--s1:#3a94e0;--s2:#d9622f;--s3:#17a27a;--s4:#c98500;--up:#1fb597;--down:#ec6a55;--fup:#0d5a50;--fdn:#74291f}
+:is([data-theme=nero],[data-theme=ologramma]){
+.pill.up,.f1{background:var(--fup)}.pill.down,.f2{background:var(--fdn)}.px.f1,.px.f2{background:none}
+section{border-radius:12px;overflow:clip;margin-bottom:10px}
+section>h2{background:none;min-height:38px;padding:8px 10px 4px}
+.dense section>h2{min-height:30px;padding-block:4px 0}
+main{padding:8px 10px}
+#q{border-color:var(--line);border-radius:12px}#q:focus{border-color:var(--accent);outline:0}
+.tabs>*,.btn,.sel,.in,textarea,.quote .star{border-radius:10px}
+.tabs>*{border-color:transparent}
+.tabs [aria-current],.tabs [aria-pressed=true]{border-color:var(--accent)}
+.pill{border-radius:6px}.tile{border-radius:10px}
+nav{background:var(--bg)}nav a[aria-current]{background:none}
+}
+[data-theme=ologramma] body{background:radial-gradient(120% 46% at 50% 0,#0b2f3c 0,#051219 55%,transparent) no-repeat var(--bg)}
+[data-theme=ologramma] section{background:linear-gradient(180deg,#0a1d25,#06121800 0) no-repeat,var(--panel);box-shadow:inset 0 1px #63e2f740}
+[data-theme=ologramma] section>h2{color:var(--accent)}
+[data-theme=ologramma] .btn.main{box-shadow:0 0 14px #63e2f755}
+[data-theme=ologramma] nav a[aria-current]{color:var(--accent)}
+#gl [aria-pressed=true] .g-aerei{background:var(--on-accent)}
+[data-theme=nero] .bar3 i{background:linear-gradient(90deg,#34343a,#62626a,#96969e,#cdcdd3,#fcfcfc)}

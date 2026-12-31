@@ -1,4 +1,4 @@
-# Sestante
+# Blackglass
 
 Terminale di mercato per iPhone: una web app che si installa dalla schermata Condividi di Safari.
 Nome, grafica e comandi sono originali. Non è collegata a Bloomberg L.P.
@@ -7,7 +7,7 @@ Nome, grafica e comandi sono originali. Non è collegata a Bloomberg L.P.
 
 1. Pubblica questa cartella su un indirizzo **https** (GitHub Pages, Netlify, Cloudflare Pages: bastano i file, non c'è nulla da compilare).
 2. Apri l'indirizzo in **Safari**, tocca Condividi, poi **Aggiungi alla schermata Home**.
-3. Apri Sestante dall'icona, vai in **Funzioni, Impostazioni** e incolla le chiavi gratuite:
+3. Apri Blackglass dall'icona, vai in **Funzioni, Impostazioni** e incolla le chiavi gratuite:
    - Finnhub (https://finnhub.io/register): azioni USA in tempo reale, notizie, fondamentali, calendari.
    - Twelve Data (https://twelvedata.com/register): storico per i grafici di azioni e cambi.
    - FlyItalyADSB (https://flyitalyadsb.com/it/dati/api/): aerei e rotte sul mappamondo.
@@ -61,4 +61,4 @@ I file dell'app e le ultime risposte delle fonti restano sul dispositivo. All'ap
 
 ## Licenza
 
-Il codice di Sestante ha licenza MIT (file `LICENSE`). Le librerie, i caratteri e i dati inclusi mantengono le loro licenze, in `vendor` e `fonts`.
+Il codice di Blackglass ha licenza MIT (file `LICENSE`). Le librerie, i caratteri e i dati inclusi mantengono le loro licenze, in `vendor` e `fonts`.

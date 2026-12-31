@@ -167,7 +167,7 @@
 "Cerca un termine",
 "Percorsi",
 "Nessun termine trovato.",
-"Impara a usare Sestante",
+"Impara a usare Blackglass",
 "Indietro",
 "Vai alle domande",
 "Avanti",
@@ -1322,7 +1322,7 @@
 "scende sotto",
 "I tuoi avvisi",
 "Mostra anche le notifiche di sistema",
-"Gli avvisi scattano mentre Sestante è aperta. iOS ferma le web app chiuse, quindi per ordini importanti usa anche gli avvisi del tuo broker.",
+"Gli avvisi scattano mentre Blackglass è aperta. iOS ferma le web app chiuse, quindi per ordini importanti usa anche gli avvisi del tuo broker.",
 "Riattiva",
 "Nessun avviso attivo.",
 "Gli avvisi non coprono i cambi: la BCE li aggiorna una volta al giorno.",
@@ -1789,7 +1789,7 @@
 "Sincronizza ora",
 "Scollega questo dispositivo",
 "Elimina la copia online",
-"Sull'altro dispositivo apri Sestante, vai in Profilo e lingua, incolla il codice in \"Più dispositivi\" e scrivi la stessa password. Se usi Safari, aggiungi prima Sestante alla schermata Home e fallo da lì.",
+"Sull'altro dispositivo apri Blackglass, vai in Profilo e lingua, incolla il codice in \"Più dispositivi\" e scrivi la stessa password. Se usi Safari, aggiungi prima Blackglass alla schermata Home e fallo da lì.",
 "Liste, portafoglio, avvisi, impostazioni e chiavi uguali su iPhone, iPad e computer. Una copia cifrata con la tua password sta nel tuo account GitHub, che la conserva senza poterla leggere.",
 "Primo dispositivo.",
 "Tocca il pulsante, accedi a GitHub, scendi in fondo e conferma con \"Generate token\". Copia la chiave e incollala qui sotto con una password nuova.",
@@ -1831,5 +1831,7 @@
 "Senza rete. Le modifiche partono appena torna la connessione.",
 "Password sbagliata.",
 "Codice incompleto: copialo di nuovo tutto.",
-"Non sembra una chiave GitHub: inizia con github_pat_. Oppure incolla il codice dell'altro dispositivo."
+"Non sembra una chiave GitHub: inizia con github_pat_. Oppure incolla il codice dell'altro dispositivo.",
+"Bianco e nero",
+"Ologramma"
 ]

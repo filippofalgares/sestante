@@ -28,7 +28,7 @@ function route() {
   document.querySelectorAll('nav a').forEach(a => { const on = a.hash === '#' + v || (a.hash === '#funzioni' && !['mercati', 'dashboard', 'lista', 'notizie', 'mappamondo', 'portafoglio', 'titolo'].includes(v)); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   const alive = () => my === token;
   const ctx = {
-    el: view, alive, toast, sync, title: s => { document.title = t(s) + ', Sestante'; },
+    el: view, alive, toast, sync, title: s => { document.title = t(s) + ', Blackglass'; },
     want(ids, d) { want = ids; if (d) deep = d; sync(); },
     every(ms, fn) { const t = setInterval(() => { if (!document.hidden) fn(); }, ms); leave.push(() => clearInterval(t)); },
     // Riquadri che dipendono dai prezzi: si ridisegnano appena arriva un dato nuovo, al massimo ogni `ms` e mai sotto il dito.

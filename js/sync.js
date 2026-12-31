@@ -111,7 +111,7 @@ export async function connect(key, pw, again2, sure) {
     if (!sure) return { found: g.d.updated_at }; keep({ token, id, k, sale, giri: f.giri }); const m = structuredClone(r); delete S.sy; const x = apply(m); mark(f.n, ver, r); etag = g.etag; tell('ok'); start(); return { joined: true, reload: x === 'riapri' };
   }
   if (pw.length < 8) throw fail('password', 'La password deve avere almeno 8 caratteri.'); if (pw !== again2) throw fail('password', 'Le due password sono diverse.');
-  sale = b64(rnd(16)); const c = { token, giri: ROUNDS, sale, k: await derive(pw, sale, ROUNDS) }, out = snap(), p = await git(token, 'POST', '', { description: 'Sestante: profilo cifrato, non modificare', public: false, ...await wrap(c, 1, out) });
+  sale = b64(rnd(16)); const c = { token, giri: ROUNDS, sale, k: await derive(pw, sale, ROUNDS) }, out = snap(), p = await git(token, 'POST', '', { description: 'Blackglass: profilo cifrato, non modificare', public: false, ...await wrap(c, 1, out) });
   keep({ ...c, id: p.d.id }); mark(1, p.d.history?.[0]?.version, out); etag = null; tell('ok'); start(); return { created: true };
 }
 export async function code() { return CODE + btoa(JSON.stringify({ giri: cfg.giri, sale: cfg.sale, ...await seal(cfg.k, JSON.stringify([cfg.token, cfg.id])) })); }

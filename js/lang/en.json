@@ -167,7 +167,7 @@
 "Search for a term",
 "Courses",
 "No terms found.",
-"Learn to use Sestante",
+"Learn to use Blackglass",
 "Back",
 "Go to the questions",
 "Next",
@@ -1322,7 +1322,7 @@
 "falls below",
 "Your alerts",
 "Also show system notifications",
-"Alerts go off while Sestante is open. iOS stops closed web apps, so for important orders use your broker's alerts too.",
+"Alerts go off while Blackglass is open. iOS stops closed web apps, so for important orders use your broker's alerts too.",
 "Turn back on",
 "No active alerts.",
 "Alerts don't cover currencies: the ECB updates them once a day.",
@@ -1789,7 +1789,7 @@
 "Sync now",
 "Disconnect this device",
 "Delete the online copy",
-"On the other device open Sestante, go to Profile and language, paste the code under \"Several devices\" and enter the same password. If you use Safari, add Sestante to the Home Screen first and do it from there.",
+"On the other device open Blackglass, go to Profile and language, paste the code under \"Several devices\" and enter the same password. If you use Safari, add Blackglass to the Home Screen first and do it from there.",
 "The same lists, portfolio, alerts, settings and keys on iPhone, iPad and computer. A copy encrypted with your password stays in your GitHub account, which stores it without being able to read it.",
 "First device.",
 "Tap the button, sign in to GitHub, scroll to the bottom and confirm with \"Generate token\". Copy the key and paste it below with a new password.",
@@ -1831,5 +1831,7 @@
 "Offline. Changes will be sent as soon as the connection is back.",
 "Wrong password.",
 "Incomplete code: copy all of it again.",
-"This doesn't look like a GitHub key: it starts with github_pat_. Or paste the other device's code."
+"This doesn't look like a GitHub key: it starts with github_pat_. Or paste the other device's code.",
+"Black and white",
+"Hologram"
 ]
