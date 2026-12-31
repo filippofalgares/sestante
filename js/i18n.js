@@ -16,7 +16,7 @@ export async function loadLang() {
     P.push({ size, long: parts.reduce((a, b) => b.length > a.length ? b : a), src: () => '^' + parts.map(rx).join(any ? '([^]*?)' : '([-+−]?[\\d.,\\s]*%?)') + '$', to: v[i] });
   });
   P.sort((a, b) => b.size - a.size); walk(document.documentElement);
-  new MutationObserver(L => { for (const m of L) m.type === 'childList' ? m.addedNodes.forEach(walk) : m.type === 'characterData' ? text(m.target) : attr(m.target, m.attributeName); })
+  new MutationObserver(L => { for (const m of L) m.type === 'childList' ? m.addedNodes.forEach(walk) : m.type === 'characterData' ? text(m.target) : m.target.closest('[translate=no]') || attr(m.target, m.attributeName); })
     .observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR });
 }
 

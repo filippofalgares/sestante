@@ -1,0 +1,108 @@
+// Widget: si creano qui, si vedono dal vivo nell'app, in una finestrella sul computer e, con Scriptable, sull'iPhone.
+// Conti e disegno stanno in disegno.js, uguali ovunque: l'anteprima è ciò che appare sulla schermata Home.
+import { S, MINI, save, h, raw, LOC, isX, isStock, cleanId } from './store.js';
+import { candles, quotes, OLD } from './api.js';
+import { t as tr } from './i18n.js';
+import { $, $$, panel, pool, loadFx, nameOf, resolveId, href } from './views.js';
+import { msg } from './dash.js';
+import { CODICE, TAGLIE, tema, formati, servono, modello, disegna, sigla } from './disegno.js';
+
+const TIPI = { portafoglio: 'Portafoglio', dashboard: 'Dashboard', titolo: 'Un titolo', lista: 'Una lista' }, MISURE = { p: 'Piccolo', m: 'Medio', g: 'Grande' }, PERIODI = { '1G': '1 giorno', '1M': '1 mese', '3M': '3 mesi', '6M': '6 mesi', '1A': '1 anno' };
+const BASE = ['SPY', 'QQQ', 'GLD', 'X:BTCUSDT', 'X:ETHUSDT', 'EWI', 'TLT', 'X:SOLUSDT'];
+const TESTI = { guadagno: 'Guadagno totale', senzaPosizioni: 'Nessuna posizione. Aggiungila in Blackglass, nel Portafoglio.', senzaTitoli: 'Nessun titolo da mostrare.', min: 'Min', max: 'Max', senza: 'senza prezzo' };
+const TESTI_IOS = { ricevuti: 'Dati ricevuti. Ora aggiungi il widget di Scriptable alla schermata Home e scegli lo script Blackglass.', vecchio: 'Dati ricevuti, ma questo codice è vecchio. In Blackglass tocca di nuovo "Copia il codice" e incollalo qui al posto di quello che c\'è.', rotti: 'I dati non sono arrivati interi. Torna in Blackglass e tocca di nuovo "Invia i dati".', niente: 'Mancano i dati. Apri Blackglass, vai in Widget e tocca "Invia i dati".', anteprima: 'Anteprima', fine: 'Fine', elimina: 'Elimina i dati da questo iPhone' };
+const nome = i => i.startsWith('FX:') ? sigla(i) : tr(nameOf(i) || sigla(i));
+const traduci = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, tr(v)]));
+
+// ---- Elenco salvato ----
+const pulisci = w => w && Object.hasOwn(TIPI, w.t) && w.k ? { k: String(w.k).replace(/[^a-z0-9]/g, '').slice(0, 12), t: w.t, n: String(w.n || tr(TIPI[w.t])).slice(0, 24), s: MISURE[w.s] ? w.s : 'm', tf: PERIODI[w.tf] && (w.tf !== '1G' || w.t === 'titolo') ? w.tf : '1M', ...(w.t === 'dashboard' ? { ids: (Array.isArray(w.ids) ? w.ids : []).filter(i => cleanId(i) === i && i).slice(0, 8) } : w.t === 'titolo' ? { id: cleanId(w.id) } : w.t === 'lista' ? { l: String(w.l ?? '') } : {}) } : null;
+const elenco = () => (Array.isArray(S.widgets) ? S.widgets : [{ k: 'port', t: 'portafoglio', n: tr('Portafoglio'), s: 'g' }, { k: 'dash', t: 'dashboard', n: 'Dashboard', s: 'g', ids: BASE }]).map(pulisci).filter(Boolean);
+const lista = w => S.lists.find(l => l.name === w.l) || S.lists[0];
+const pieno = w => w.t === 'lista' ? { ...w, ids: lista(w)?.ids || [] } : w;
+const dati = () => ({ loc: LOC, ccy: S.ccy, pos: S.positions.map(p => [p.id, p.qty, p.cost]), tx: traduci(TESTI), nomi: Object.fromEntries([...new Set(elenco().flatMap(w => servono(pieno(w), { pos: S.positions.map(p => [p.id]) })))].map(i => [i, nome(i)])) });
+
+// ---- Dati dal vivo dentro l'app ----
+const H = {}; let fx = null;
+const chiave = (id, tf) => (tf === '1G' ? 'g ' : 'a ') + id;
+async function storici(ctx, W, poi) {
+  const D = dati(), J = new Map(); for (const w of W) { let ids = servono(pieno(w), D); if (w.t === 'portafoglio') ids = ids.sort((a, b) => (quotes.get(b)?.p || 0) * S.positions.filter(p => p.id === b).reduce((s, p) => s + p.qty, 0) - (quotes.get(a)?.p || 0) * S.positions.filter(p => p.id === a).reduce((s, p) => s + p.qty, 0)).slice(0, 12); ids.forEach(id => J.set(chiave(id, w.tf), [id, w.tf === '1G' ? '1G' : '1A'])); }
+  await pool([...J].filter(([k]) => !H[k]), ctx.alive, async ([k, [id, tf]]) => { try { const c = await candles(id, tf, ctx.alive, OLD); if (c?.bars?.length > 1) { H[k] = c.bars.map(b => [b.time * 1000, b.close]); poi(); } } catch {} });
+}
+function dipingi(cv, w, tg, largo) {
+  const p = pieno(w), D = dati(), ids = servono(p, D), Q = {}, C = {}; let at = 0; ids.forEach(i => { const q = quotes.get(i); if (q?.p != null) { Q[i] = q; at = Math.max(at, q.at || q.t || 0); } if (H[chiave(i, w.tf)]) C[i] = H[chiave(i, w.tf)]; });
+  if (w.t === 'dashboard' || w.t === 'titolo') ids.forEach(i => { D.nomi[i] ??= nome(i); });
+  const M = modello(p, D, Q, C, fx), [W, A] = TAGLIE[tg], r = Math.min(3, devicePixelRatio || 1) * (largo || W) / W, g = cv.getContext('2d'), F = 'system-ui,-apple-system,sans-serif';
+  if (cv.width !== Math.round(W * r)) { cv.width = Math.round(W * r); cv.height = Math.round(A * r); } g.setTransform(r, 0, 0, r, 0, 0); const c = tema(S.theme); g.fillStyle = c.bg; g.fillRect(0, 0, W, A); g.lineJoin = 'round';
+  const via = P => { g.beginPath(); P.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); };
+  disegna({
+    testo(s, x, y, q, lato, z, b, k) { g.font = `${b ? 600 : 400} ${z}px ${F}`; g.fillStyle = k; g.textAlign = lato === 'd' ? 'right' : lato === 'c' ? 'center' : 'left'; g.fillText(s, lato === 'd' ? x + q : lato === 'c' ? x + q / 2 : x, y + z * .95); },
+    linea(P, k, s) { via(P); g.strokeStyle = k; g.lineWidth = s; g.stroke(); },
+    area(P, base, k, o) { via([...P, [P.at(-1)[0], base], [P[0][0], base]]); g.globalAlpha = o; g.fillStyle = k; g.fill(); g.globalAlpha = 1; },
+    box(x, y, q, a, raggio, k) { g.beginPath(); g.roundRect(x, y, q, a, raggio); g.fillStyle = k; g.fill(); },
+  }, tg, M, c, at ? formati(LOC).ora(at) : '');
+  cv.setAttribute('aria-label', M.vuoto || [M.titolo, M.grande, M.cambio?.replace(/\s+/g, ' '), ...(M.grande ? [] : (M.righe || []).map(x => `${x.n} ${x.pt}`))].filter(Boolean).join(', '));
+}
+const tela = (w, tg = w.s, x = '') => h`<div class="wc" style="width:${TAGLIE[tg][0]}px" translate="no"><canvas data-w="${w.k}" data-s="${tg}" role="img" ${raw(x)}></canvas></div>`;
+
+// ---- Verso Scriptable ----
+const codice = async () => { const [a, b] = await Promise.all(['disegno', 'scriptable'].map(f => fetch(`js/${f}.js`).then(r => { if (!r.ok) throw Error(f); return r.text(); }))); return `// Variables used by Scriptable.\n// These must be at the very top of the file. Do not edit.\n// icon-color: gray; icon-glyph: chart-line;\n${a.replace(/^export /gm, '')}\nconst BASE = ${JSON.stringify(traduci(TESTI_IOS))};\n${b}`; };
+const invio = () => { const D = dati(), W = elenco().map(({ k, s, l, ...w }) => pieno({ ...w, l })).map(({ l, ...w }) => w), usati = new Set(W.flatMap(w => servono(w, D))); return 'scriptable:///run/Blackglass?dati=' + encodeURIComponent(JSON.stringify({ v: CODICE, th: S.theme, ...D, nomi: Object.fromEntries(Object.entries(D.nomi).filter(([i, n]) => usati.has(i) && n !== sigla(i))), k: { fh: S.keys.fh, td: S.keys.td }, w: W })); };
+
+const NEGOZIO = 'https://apps.apple.com/app/scriptable/id1405459188', iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const opz = (o, v) => Object.entries(o).map(([k, n]) => h`<option value="${k}" ${k === v ? raw('selected') : ''}>${n}</option>`);
+const scritto = i => isX(i) ? (resolveId(sigla(i)) === i ? sigla(i) : i.slice(2)) : isStock(i) ? i : i.slice(3);
+
+export async function widget(ctx, [pre]) {
+  ctx.title('Widget'); pre = pre ? resolveId(pre) : '';
+  const nuova = t => ({ k: '', t, n: '', s: 'm', tf: '1M', ids: BASE, id: pre || S.recent[0] || 'X:BTCUSDT', l: S.lists[S.list]?.name }); let B = nuova(pre ? 'titolo' : 'dashboard'), testo = null;
+  const iphone = panel('Sulla schermata Home dell\'iPhone', h`${msg('Apple non permette alle web app di aggiungere widget da sole. Serve Scriptable, un\'app gratuita: riceve i tuoi widget e li disegna. Si prepara una volta sola.')}${iOS ? '' : raw('<p class="note"><b>Questi passaggi si fanno dall\'iPhone:</b> apri lì Blackglass e torna in questa schermata. Se hai collegato i dispositivi nel Profilo ci trovi gli stessi widget.</p>')}
+    <ol class="steps"><li>Installa Scriptable dall'App Store.<br><a class="btn" href="${NEGOZIO}" target="_blank" rel="noopener">Apri l'App Store</a></li><li>Copia il codice. Non contiene chiavi né dati tuoi.<br><button class="btn" id="w-cod">Copia il codice</button></li><li>Apri Scriptable, tocca + in alto a destra e incolla. Tocca il titolo in alto, scrivi <b translate="no">Blackglass</b> e conferma.</li><li>Torna qui e invia i dati: posizioni, titoli e chiavi passano a Scriptable e restano nel portachiavi di questo dispositivo.<br><a class="btn main" id="w-inv" href="#widget">Invia i dati</a></li><li>Nella schermata Home tieni premuto, scegli Modifica, Aggiungi widget, Scriptable e la misura.</li><li>Tieni premuto il widget appena messo e scegli Modifica widget. In Script scegli Blackglass, in Parameter scrivi il nome del widget: <span id="w-nomi" translate="no"></span></li></ol>
+    ${msg('Quando cambi posizioni, widget o tema tocca di nuovo "Invia i dati". È iOS a decidere quando aggiornare i widget, di solito ogni 15 minuti o più: per i prezzi al secondo apri l\'app.')}${msg('Funziona anche sulla schermata di blocco. Toccando il widget si apre la versione grande in Scriptable, perché iOS non sa aprire una web app da lì.')}`);
+  const mac = panel('Sul Mac', h`${msg('Finestrella: apri Blackglass sul Mac e premi "Apri in una finestra" sotto un widget. Si aggiorna dal vivo e la puoi tenere accanto alle altre finestre.')}${msg('Sulla scrivania: il Mac può mostrare i widget dell\'iPhone. Prima mettili sull\'iPhone, poi in Impostazioni di Sistema, Scrivania e Dock, attiva i widget di iPhone. Infine fai clic destro sulla scrivania, Modifica widget, Scriptable. Servono macOS Sonoma o più recente, lo stesso account Apple e l\'iPhone vicino o sulla stessa rete Wi-Fi.')}`);
+  ctx.el.innerHTML = h`<div id="w-el"></div><div class="grid">${panel('Crea un widget', raw('<div id="w-f"></div>'))}${iOS ? [iphone, mac] : [mac, iphone]}</div>`;
+  const tutti = () => [...elenco(), { ...B, k: 'bozza' }];
+  const disegnaTutti = () => { if (!ctx.alive()) return; const m = new Map(tutti().map(w => [w.k, w])); $$('canvas[data-w]', ctx.el).forEach(c => { const w = m.get(c.dataset.w); if (w) dipingi(c, w, c.dataset.s); }); };
+  const carica = () => { const D = dati(); ctx.want([...new Set(tutti().flatMap(w => servono(pieno(w), D)))].filter(Boolean)); disegnaTutti(); storici(ctx, tutti(), poke); };
+  const mostra = () => {
+    const L = elenco(), finestra = !iOS && innerWidth > 700, sopra = finestra && 'documentPictureInPicture' in window;
+    $('#w-el').innerHTML = L.length ? h`<div class="wg">${L.map(w => h`<section><h2><span translate="no">${w.n}</span><small>${w.n === tr(TIPI[w.t]) ? '' : TIPI[w.t]}</small></h2>${tela(w, w.s, 'data-apri style="cursor:pointer"')}<div class="acts">${finestra ? h`<button class="btn main" data-fin="${w.k}">Apri in una finestra</button>` : ''}${sopra ? h`<button class="btn" data-pip="${w.k}">Sempre in primo piano</button>` : ''}<button class="btn" data-mod="${w.k}">Modifica</button><button class="btn x" data-via="${w.k}">Togli</button></div></section>`)}</div>` : String(h`<section>${msg('Nessun widget. Creane uno qui sotto.')}</section>`);
+    $('#w-nomi').textContent = L.map(w => w.n).join(', ') || '–';
+  };
+  const modulo = () => {
+    const t = B.t; $('#w-f').innerHTML = h`<form class="f" id="w-form"><label class="l">Cosa mostra<select class="in" id="w-t">${opz(TIPI, t)}</select></label><label class="l">Misura<select class="in" id="w-s">${opz(MISURE, B.s)}</select></label>
+      ${t === 'dashboard' ? h`<label class="l full">Titoli, separati da virgola (massimo 8)<input class="in" id="w-ids" value="${B.ids.map(scritto).join(', ')}" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>` : t === 'titolo' ? h`<label class="l full">Titolo<input class="in" id="w-id" value="${scritto(B.id)}" placeholder="es. AAPL o BTC" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>` : t === 'lista' ? h`<label class="l full">Lista<select class="in" id="w-l">${S.lists.map(l => h`<option ${l.name === lista(B)?.name ? raw('selected') : ''}>${l.name}</option>`)}</select></label>` : ''}
+      <label class="l">Periodo del grafico<select class="in" id="w-tf">${opz(Object.fromEntries(Object.entries(PERIODI).filter(([k]) => k !== '1G' || t === 'titolo')), B.tf)}</select></label><label class="l">Nome<input class="in" id="w-n" value="${B.n}" placeholder="${B.t === 'titolo' ? scritto(B.id) : B.t === 'lista' ? lista(B)?.name : tr(TIPI[B.t])}" maxlength="24" autocorrect="off"></label>
+      <button class="btn main full">${B.k ? 'Salva le modifiche' : 'Crea il widget'}</button>${B.k ? raw('<button type="button" class="btn full" id="w-ann">Annulla</button>') : ''}</form><p class="note">Anteprima</p><div id="w-ant">${tela({ ...B, k: 'bozza' }, B.s)}</div>`;
+  };
+  const leggi = () => { const v = i => $('#' + i)?.value; B = { ...B, s: v('w-s'), tf: v('w-tf'), n: v('w-n').trim() }; if (v('w-ids') != null) B.ids = [...new Set(v('w-ids').split(/[,;\s]+/).filter(Boolean).map(resolveId).filter(Boolean))].slice(0, 8); if (v('w-id') != null) B.id = resolveId(v('w-id')); if (v('w-l') != null) B.l = v('w-l'); };
+  const poke = ctx.live(disegnaTutti, 1000);
+  mostra(); modulo(); carica(); loadFx(OLD).then(r => { fx = r.now; poke(); }, () => {}); codice().then(c => { testo = c; }, () => {}); // pronto prima del tocco: Safari copia solo durante il gesto
+  ctx.every(30 * 6e4, () => { for (const k in H) delete H[k]; storici(ctx, tutti(), poke); });
+  $('#w-f').onchange = e => { const t = e.target.id === 'w-t'; if (t) { const k = B.k, n = $('#w-n').value.trim(); B = { ...nuova(e.target.value), k, n, s: $('#w-s').value }; modulo(); } else { leggi(); $('#w-ant').innerHTML = tela({ ...B, k: 'bozza' }, B.s); } carica(); };
+  $('#w-f').onsubmit = e => {
+    e.preventDefault(); leggi(); if (B.t === 'dashboard' && !B.ids.length || B.t === 'titolo' && !B.id) return ctx.toast('Scrivi almeno un titolo.');
+    const L = elenco(), base = (B.n || (B.t === 'titolo' ? scritto(B.id) : B.t === 'lista' ? lista(B)?.name : tr(TIPI[B.t]))).slice(0, 20); let n = base, i = 2; while (L.some(w => w.k !== B.k && w.n.toLowerCase() === n.toLowerCase())) n = `${base} ${i++}`;
+    const w = pulisci({ ...B, n, k: B.k || 'w' + Date.now().toString(36) }), p = L.findIndex(x => x.k === B.k); p >= 0 ? L[p] = w : L.push(w); S.widgets = L; save(); ctx.toast(p >= 0 ? 'Widget modificato.' : 'Widget creato.'); B = nuova('dashboard'); mostra(); modulo(); carica(); ctx.el.scrollTop = 0;
+  };
+  $('#w-inv').addEventListener('click', e => { e.currentTarget.href = invio(); });
+  ctx.click(async t => {
+    const b = t.closest('button,canvas'); if (!b) return; const di = k => elenco().find(w => w.k === k);
+    if (b.id === 'w-cod') { try { testo ??= await codice(); await navigator.clipboard.writeText(testo); ctx.toast('Codice copiato. Ora incollalo in Scriptable.'); } catch { ctx.toast('Non riesco a copiare. Riprova.'); } return; }
+    if (b.id === 'w-ann') { B = nuova('dashboard'); modulo(); return carica(); }
+    if ('apri' in b.dataset) { const w = di(b.dataset.w); return ctx.go(w.t === 'titolo' ? href(w.id) : w.t === 'lista' ? '#lista' : '#' + w.t); }
+    if (b.dataset.fin) { const w = di(b.dataset.fin), [W, A] = TAGLIE[w.s]; if (!open(location.pathname + '#mini/' + w.k, 'bg-' + w.k, `popup,width=${W + 20},height=${A + 20}`)) ctx.toast('Il browser ha bloccato la finestra. Consenti le finestre a comparsa e riprova.'); return; }
+    if (b.dataset.pip) { const w = di(b.dataset.pip), [W, A] = TAGLIE[w.s]; try { const p = await documentPictureInPicture.requestWindow({ width: W, height: A }), f = p.document.createElement('iframe'); f.title = w.n; f.src = location.href.split('#')[0] + '#mini/' + w.k; f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0'; p.document.body.append(f); } catch { ctx.toast('Non riesco ad aprire la finestra. Riprova.'); } return; }
+    if (b.dataset.mod) { B = { ...nuova('dashboard'), ...di(b.dataset.mod) }; modulo(); carica(); return $('#w-form').scrollIntoView({ block: 'center' }); }
+    if (b.dataset.via) { if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Conferma'; setTimeout(() => { if (b.isConnected) { b.classList.remove('sure'); b.textContent = 'Togli'; } }, 4000); return; } S.widgets = elenco().filter(w => w.k !== b.dataset.via); save(); if (B.k === b.dataset.via) { B = nuova('dashboard'); modulo(); } mostra(); carica(); }
+  });
+}
+
+// Finestrella: un solo widget, a tutta finestra. Segue da sola le modifiche fatte nell'app.
+export async function mini(ctx, [k]) {
+  const di = () => elenco().find(w => w.k === k), w = di(); if (!w) { ctx.el.innerHTML = panel('Widget', msg('Questo widget non c\'è più. Chiudi la finestra.')); return; }
+  document.title = w.n; ctx.el.innerHTML = '<div id="mn" translate="no"><canvas role="img"></canvas></div>'; const cv = $('canvas', ctx.el);
+  const draw = () => { if (!ctx.alive()) return; const W = innerWidth, A = innerHeight, tg = W / A > 1.5 ? 'm' : Math.min(W, A) < 260 ? 'p' : 'g', [a, b] = TAGLIE[tg], z = Math.min(W / a, A / b); cv.style.width = a * z + 'px'; dipingi(cv, w, tg, a * z); };
+  const poke = ctx.live(draw, 1000); ctx.want(servono(pieno(w), dati())); draw(); loadFx(OLD).then(r => { fx = r.now; poke(); }, () => {}); storici(ctx, [w], poke);
+  addEventListener('resize', draw); ctx.leave(() => removeEventListener('resize', draw)); ctx.every(30 * 6e4, () => { for (const x in H) delete H[x]; storici(ctx, [w], poke); });
+  if (MINI) { const firma = o => JSON.stringify([o.widgets, o.positions, o.lists, o.ccy, o.theme, o.keys]); let f = firma(S); const st = e => { if (e.key !== 'sestante.v1' || !e.newValue) return; try { if (firma(JSON.parse(e.newValue)) !== f) location.reload(); } catch {} }; addEventListener('storage', st); ctx.leave(() => removeEventListener('storage', st)); }
+}

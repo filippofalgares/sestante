@@ -25,6 +25,15 @@ Crypto e cambi funzionano senza chiavi.
 Da 1000 pixel di larghezza `js/desktop.js` aggiunge il menu completo, la lista con le notizie a destra e le scorciatoie da tastiera (tasto `?` per l'elenco). Una finestra più stretta usa la versione per telefono.
 La chiave gratuita Finnhub regge un collegamento dal vivo per volta: con due dispositivi aperti insieme, uno dei due passa agli aggiornamenti periodici.
 
+## Widget
+
+In Funzioni, alla voce Widget, si creano riquadri con il portafoglio, una dashboard, un titolo o una lista.
+
+- **iPhone**: li disegna [Scriptable](https://apps.apple.com/app/scriptable/id1405459188), un'app gratuita, perché una web app non può aggiungere widget. La pagina Widget dà il codice da incollare (senza chiavi) e invia i dati, che restano nel portachiavi del dispositivo. È iOS a decidere quando aggiornarli.
+- **Computer**: ogni widget si apre in una finestrella dal vivo (`#mini/...`), che legge i dati dell'app e non li riscrive. Un Mac con macOS Sonoma o più recente può anche mostrare sulla scrivania i widget dell'iPhone.
+
+`js/disegno.js` contiene conti e disegno, uguali nell'app e in Scriptable; `js/scriptable.js` è la parte che gira solo in Scriptable. Se cambiano i dati inviati, aumentare `CODICE` in `js/disegno.js`: lo script chiederà di copiare di nuovo il codice.
+
 ## Fonti e limiti
 
 | Dato | Fonte | Aggiornamento |

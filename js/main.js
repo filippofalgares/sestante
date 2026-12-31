@@ -1,4 +1,4 @@
-import { S, save, isX, isStock, cleanId, label, h, price } from './store.js';
+import { S, MINI, save, isX, isStock, cleanId, label, h, price } from './store.js';
 import { loadLang, t, t as tr, TABW } from './i18n.js';
 import { api, bus, quotes, conn, stream, reconnect, refreshQuotes, persistQuotes } from './api.js';
 import { loadCharts } from './charts.js';
@@ -18,12 +18,13 @@ const background = () => [...S.positions.map(p => p.id), ...S.alerts.filter(a =>
 // Prima i titoli della schermata aperta (se sono pochi), poi quelli dell'utente, infine i pannelli lunghi.
 const split = () => { const few = want.filter(isStock).length <= 25; const first = few ? want : want.slice(0, 4); return [[...new Set([...first, ...TAPE])], background(), few ? [] : want.slice(4)]; };
 function sync(force) {
+  if (MINI) { stream(want, null); return refreshQuotes(want, force === true ? 0 : 20000, 2); }
   const all = [...new Set([...want, ...background(), ...TAPE])];
   stream(all, deep); split().forEach((ids, i) => refreshQuotes(ids, force === true ? 0 : 20000, [2, 4, 5][i]));
 }
 function route() {
   const [name, ...args] = location.hash.slice(1).split('/').map(x => { try { return decodeURIComponent(x); } catch { return ''; } });
-  const v = views[name] ? name : 'mercati', my = ++token;
+  const v = MINI ? 'mini' : views[name] ? name : 'mercati', my = ++token;
   leave.forEach(f => f()); leave = []; want = []; deep = null; view.onclick = null; view.scrollTop = 0; if ($('#sheet').open) $('#sheet').close();
   document.querySelectorAll('nav>a').forEach(a => { const on = a.hash === '#' + v || (a.hash === '#funzioni' && !['mercati', 'dashboard', 'lista', 'notizie', 'mappamondo', 'portafoglio', 'titolo'].includes(v)); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   const alive = () => my === token;
@@ -58,7 +59,7 @@ bus.addEventListener('quote', e => {
   due ||= setTimeout(flush, Math.max(0, last + 200 - Date.now()));
 });
 function checkAlerts(id) {
-  const q = quotes.get(id); if (!q || q.stale) return;
+  if (MINI) return; const q = quotes.get(id); if (!q || q.stale) return;
   for (const a of S.alerts) if (!a.hit && a.id === id && (a.op === '>' ? q.p >= a.price : q.p <= a.price)) {
     a.hit = Date.now(); save(); const m = `${label(id)} ${a.op === '>' ? 'sopra' : 'sotto'} ${price(a.price)}: ora ${price(q.p)}`; toast(m); beep();
     if ('Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification(t('Avviso di prezzo'), { body: t(m), icon: 'icons/192.png', tag: a.k }));
@@ -83,7 +84,7 @@ document.addEventListener('visibilitychange', () => {
   if (Date.now() - hid > 90000) bus.dispatchEvent(new CustomEvent('resume'));
 });
 addEventListener('pagehide', persistQuotes);
-setInterval(() => { if (!document.hidden) { const n = want.filter(isStock).length; const all = [...new Set([...want, ...background(), ...TAPE])]; refreshQuotes(all.filter(isStock), n > 25 ? 110000 : 45000, 7); } }, 15000);
+setInterval(() => { if (!document.hidden) { const n = want.filter(isStock).length; const all = MINI ? want : [...new Set([...want, ...background(), ...TAPE])]; refreshQuotes(all.filter(isStock), n > 25 ? 110000 : 45000, 7); } }, 15000);
 setInterval(persistQuotes, 30000);
 
 // ---- Riga di comando ----
@@ -93,7 +94,7 @@ function interpret(text) {
   const w = text.trim().toLowerCase().split(/[\s,]+/).filter(Boolean); if (!w.length) return null;
   const f = FUNCS.find(f => f.k.split(' ').includes(w[0]) || [f.n, t(f.n)].some(n => n.toLowerCase() === w.join(' ')));
   if (/\?\s*$/.test(text) || (w.length > 2 && !f && text !== text.toUpperCase())) return '#assistente/' + encodeURIComponent(text.trim());
-  if (f) return ['#avvisi', '#portafoglio', '#opzioni', '#strategie', '#laboratorio', '#condividi', '#pac'].includes(f.go) && w[1] ? f.go + '/' + encodeURIComponent(resolveId(w[1])) : f.go === '#confronto' && w[1] ? '#confronto/' + w.slice(1, 5).map(x => encodeURIComponent(resolveId(x))).join('/') : f.go;
+  if (f) return ['#avvisi', '#portafoglio', '#opzioni', '#strategie', '#laboratorio', '#condividi', '#pac', '#widget'].includes(f.go) && w[1] ? f.go + '/' + encodeURIComponent(resolveId(w[1])) : f.go === '#confronto' && w[1] ? '#confronto/' + w.slice(1, 5).map(x => encodeURIComponent(resolveId(x))).join('/') : f.go;
   if (TAB_WORDS[w[1]]) return href(resolveId(w[0]), TAB_WORDS[w[1]]);
   if (w.length === 1 && TAB_WORDS[w[0]] && S.recent.some(isStock)) return href(w[0] === 'book' ? S.recent.find(isX) || 'X:BTCUSDT' : S.recent.find(isStock), TAB_WORDS[w[0]]);
   if (w.length > 1 && w.length < 5 && w.every(x => x.length < 13) && text === text.toUpperCase()) return '#confronto/' + w.map(x => encodeURIComponent(resolveId(x))).join('/');
@@ -143,15 +144,15 @@ function fitScreen() {
 fitScreen(); addEventListener('resize', fitScreen); addEventListener('orientationchange', () => setTimeout(fitScreen, 300)); addEventListener('pageshow', fitScreen);
 showConn(); route();
 // Sul computer si aggiungono menu completo, lista laterale e scorciatoie.
-const wide = matchMedia('(min-width:1000px) and (min-height:500px)'), desk = () => { if (wide.matches) import('./desktop.js').then(m => m.start({ sync, reload: route })).catch(e => console.warn(e)); };
+const wide = matchMedia('(min-width:1000px) and (min-height:500px)'), desk = () => { if (wide.matches && !MINI) import('./desktop.js').then(m => m.start({ sync, reload: route })).catch(e => console.warn(e)); };
 desk(); wide.addEventListener('change', desk);
 // Dati arrivati da un altro dispositivo. Con chiavi o lingua diverse conviene ripartire da capo.
 bus.addEventListener('synced', e => {
   if (e.detail === 'riapri') return location.reload(); document.body.classList.toggle('dense', !!S.dense); setTheme(); route(); toast('Aggiornato da un altro dispositivo');
 });
-if (localStorage.getItem('sestante.sync')) import('./sync.js').then(m => m.start()).catch(e => console.warn(e));
+if (!MINI && localStorage.getItem('sestante.sync')) import('./sync.js').then(m => m.start()).catch(e => console.warn(e));
 // A schermo pronto prepara in disparte grafici e schermate, così si aprono all'istante.
-setTimeout(async () => { for (const f of [loadCharts, () => import('./dash.js'), () => import('./globe.js'), () => import('./pro.js'), () => import('./pac.js'), () => import('./aiuto.js'), () => import('./profilo.js')]) { await f().catch(() => {}); await new Promise(r => setTimeout(r, 250)); } }, 1200);
+if (!MINI) setTimeout(async () => { for (const f of [loadCharts, () => import('./dash.js'), () => import('./globe.js'), () => import('./pro.js'), () => import('./pac.js'), () => import('./aiuto.js'), () => import('./profilo.js')]) { await f().catch(() => {}); await new Promise(r => setTimeout(r, 250)); } }, 1200);
 
 // ---- Versione nuova dell'app ----
 // Si scarica in disparte e si attiva da sola. All'avvio l'app si ricarica subito; se la stai usando compare un avviso.

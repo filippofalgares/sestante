@@ -1,6 +1,6 @@
 // Fonti dati. Finnhub: azioni USA, notizie, fondamentali. Twelve Data: storico azioni e cambi.
 // Binance: crypto. Frankfurter: cambi di riferimento BCE.
-import { S, save, isX, isStock, isFx, cleanId, dead } from './store.js';
+import { S, MINI, save, isX, isStock, isFx, cleanId, dead } from './store.js';
 
 export const bus = new EventTarget();
 const emit = (t, detail) => bus.dispatchEvent(new CustomEvent(t, { detail }));
@@ -179,7 +179,7 @@ export const api = {
 // ---- Quotazioni ----
 export const quotes = new Map();
 try { for (const [k, v] of JSON.parse(localStorage.getItem('sestante.quotes')) || []) quotes.set(k, { ...v, stale: !(Date.now() - v.at < 45e3) }); } catch {}
-export function persistQuotes() { if (dead) return; try { localStorage.setItem('sestante.quotes', JSON.stringify([...quotes].slice(-150))); localStorage.setItem('sestante.fhq', JSON.stringify(recent(fhQ.times))); } catch {} }
+export function persistQuotes() { if (dead || MINI) return; try { localStorage.setItem('sestante.quotes', JSON.stringify([...quotes].slice(-150))); localStorage.setItem('sestante.fhq', JSON.stringify(recent(fhQ.times))); } catch {} }
 
 function setQuote(id, patch) {
   const old = quotes.get(id), q = { ...old, ...patch, stale: false };
@@ -291,7 +291,7 @@ export function stream(ids, deep) {
   fhWant = new Set(ids.filter(isStock).slice(0, MAX_STREAM));
   bnWant = new Set(ids.filter(isX).map(i => i.slice(2).toLowerCase() + '@miniTicker'));
   if (deep && isX(deep)) { const s = deep.slice(2).toLowerCase(); bnWant.add(s + '@depth20').add(s + '@trade'); }
-  if (S.keys.fh && fhWant.size) fhS.start(); else fhS.stop();
+  if (S.keys.fh && fhWant.size && !MINI) fhS.start(); else fhS.stop();
   if (bnWant.size) bnS.start(); else bnS.stop();
   syncFh(); syncBn();
 }

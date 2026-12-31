@@ -10,10 +10,12 @@ const defaults = {
   chart: { type: 'candele', tf: '1G', ind: ['vol', 'sma20'] },
   compare: ['X:BTCUSDT', 'X:ETHUSDT'], recent: [], td: { day: '', n: 0 },
 };
+// Finestrella di un widget: legge i dati dell'app aperta a fianco e non li riscrive mai.
+export const MINI = /^#mini\//.test(location.hash);
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 // Versione in uso: va cambiata insieme a `V` in sw.js.
-export const VER = 26;
+export const VER = 27;
 export const S = { ...structuredClone(defaults), ...saved };
 // Due soli aspetti, scuro e chiaro. `look` serve alla versione 21, che senza ripartirebbe dal suo aspetto iniziale.
 S.theme = S.theme === 'chiaro' ? 'chiaro' : 'scuro'; S.look = 21;
@@ -21,7 +23,7 @@ S.theme = S.theme === 'chiaro' ? 'chiaro' : 'scuro'; S.look = 21;
 export const LANGS = { it: 'Italiano', en: 'English', es: 'Español', fr: 'Français' }, LANG = Object.hasOwn(LANGS, S.lang) ? S.lang : 'it', LOC = { it: 'it-IT', en: 'en-GB', es: 'es-ES', fr: 'fr-FR' }[LANG];
 export let dead = false; // dopo "Elimina tutti i dati" non si salva più nulla
 export const hooks = { save: null, desk: null }; // sync.js e desktop.js si fanno avvisare quando qualcosa cambia
-export const save = () => { if (dead) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} hooks.save?.(); hooks.desk?.(); };
+export const save = () => { if (dead || MINI) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} hooks.save?.(); hooks.desk?.(); };
 
 export function exportData() {
   const { keys, td, me, backup, sy, ...rest } = S;

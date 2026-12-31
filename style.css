@@ -158,6 +158,11 @@ main{padding:8px 10px}
 nav{background:var(--bg)}nav a[aria-current]{background:none}
 }
 #gl [aria-pressed=true] .g-aerei{background:var(--on-accent)}
+/* Widget: elenco, anteprima e finestrella. */
+.wg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:10px;align-items:start;margin-bottom:10px}.wg>section{margin:0}.wg .acts{margin:0;padding:0 10px 10px}
+.wc{display:block;margin:10px auto;max-width:calc(100% - 20px);border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--panel)}.wc canvas,#mn canvas{display:block;width:100%;height:auto}
+.steps{margin:0;padding:4px 12px 10px 32px}.steps li{padding:6px 0}.steps .btn{margin-top:6px}
+html.mini header,html.mini nav,html.mini #tape,html.mini #watch{display:none!important}html.mini body{display:block!important;background:var(--panel)}html.mini main{height:100%;padding:0;overflow:hidden}#mn{display:grid;place-items:center;height:100%}
 
 /* Computer: menu a sinistra, contenuto al centro, lista e notizie a destra. Su iPhone non cambia nulla. */
 #brand,#side,#foot,#watch,#cmdk,#wtog{display:none}
