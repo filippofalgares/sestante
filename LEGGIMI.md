@@ -1,0 +1,37 @@
+# Sestante
+
+Terminale di mercato per iPhone: una web app che si installa dalla schermata Condividi di Safari.
+Nome, grafica e comandi sono originali. Non è collegata a Bloomberg L.P.
+
+## Installazione su iPhone
+
+1. Pubblica questa cartella su un indirizzo **https** (GitHub Pages, Netlify, Cloudflare Pages: bastano i file, non c'è nulla da compilare).
+2. Apri l'indirizzo in **Safari**, tocca Condividi, poi **Aggiungi alla schermata Home**.
+3. Apri Sestante dall'icona, vai in **Funzioni, Impostazioni** e incolla le chiavi gratuite:
+   - Finnhub (https://finnhub.io/register): azioni USA in tempo reale, notizie, fondamentali, calendari.
+   - Twelve Data (https://twelvedata.com/register): storico per i grafici di azioni e cambi.
+
+Le chiavi restano sul telefono. Inseriscile dall'app installata: Safari e l'app sulla Home hanno memorie separate.
+Crypto e cambi funzionano senza chiavi.
+
+## Fonti e limiti
+
+| Dato | Fonte | Aggiornamento |
+|---|---|---|
+| Azioni ed ETF USA | Finnhub | in tempo reale, fino a 50 titoli insieme |
+| Crypto | Binance | in tempo reale |
+| Notizie | Finnhub | ogni 60 secondi, in inglese |
+| Cambi | BCE via Frankfurter | una volta al giorno |
+| Storico | Twelve Data | 8 richieste al minuto, 800 al giorno |
+
+- Indici, materie prime, obbligazioni e mercati esteri sono seguiti tramite ETF quotati a New York.
+- Borsa Italiana e le altre borse europee in diretta richiedono un abbonamento a pagamento.
+- Stagionalità e volatilità sono calcolate dall'app sullo storico della fonte.
+- Gli avvisi scattano solo ad app aperta.
+- I piani gratuiti sono per uso personale. I dati sono informativi, non consulenza finanziaria.
+
+## Sviluppo
+
+`python3 -m http.server` nella cartella, poi http://localhost:8000. Dopo una modifica aumenta `V` in `sw.js`.
+
+Librerie incluse: Lightweight Charts™ di TradingView (Apache 2.0) e IBM Plex Sans Condensed (OFL). Le licenze sono in `vendor` e `fonts`.

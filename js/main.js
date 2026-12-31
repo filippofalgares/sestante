@@ -1,0 +1,118 @@
+import { S, save, isX, isStock, cleanId, label, h, price } from './store.js';
+import { api, bus, quotes, conn, stream, reconnect, refreshQuotes, persistQuotes } from './api.js';
+import { views, FUNCS, TAB_WORDS, TAPE, paint, cell, href, openNews, setTheme, resolveId, known, nameOf, learn } from './views.js';
+
+const $ = s => document.querySelector(s), view = $('#view');
+const toast = m => { const d = document.createElement('div'); d.textContent = m; $('#toast').append(d); setTimeout(() => d.remove(), 5000); };
+
+// ---- Navigazione ----
+let token = 0, leave = [], want = [], deep = null;
+const background = () => [...S.positions.map(p => p.id), ...S.alerts.filter(a => !a.hit).map(a => a.id)];
+function sync(force) {
+  const all = [...new Set([...want, ...background(), ...TAPE])];
+  stream(all, deep); refreshQuotes(all, force === true ? 0 : 20000);
+}
+function route() {
+  const [name, ...args] = location.hash.slice(1).split('/').map(x => { try { return decodeURIComponent(x); } catch { return ''; } });
+  const v = views[name] ? name : 'mercati', my = ++token;
+  leave.forEach(f => f()); leave = []; want = []; deep = null; view.onclick = null; view.scrollTop = 0; if ($('#sheet').open) $('#sheet').close();
+  document.querySelectorAll('nav a').forEach(a => { const on = a.hash === '#' + v || (a.hash === '#funzioni' && !['mercati', 'lista', 'notizie', 'portafoglio', 'titolo'].includes(v)); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  const alive = () => my === token;
+  const ctx = {
+    el: view, alive, toast, sync, title: t => { document.title = t + ', Sestante'; },
+    want(ids, d) { want = ids; if (d) deep = d; sync(); },
+    every(ms, fn) { const t = setInterval(() => { if (!document.hidden) fn(); }, ms); leave.push(() => clearInterval(t)); },
+    on(t, fn) { bus.addEventListener(t, fn); leave.push(() => bus.removeEventListener(t, fn)); },
+    leave(fn) { alive() ? leave.push(fn) : fn(); }, click(fn) { view.onclick = e => fn(e.target); },
+    reload: route, go(hash, force) { if (location.hash === hash) return route(); location.hash = hash; },
+  };
+  views[v](ctx, args.filter(Boolean)).catch(e => { console.error(e); if (alive()) view.innerHTML = h`<section><p class="err">Questa schermata non si è aperta. Torna ai <a href="#mercati" style="text-decoration:underline">mercati</a>.</p></section>`; });
+  if (!want.length) sync();
+}
+addEventListener('hashchange', route);
+document.addEventListener('click', e => {
+  const n = e.target.closest('[data-news]'); if (n) return openNews(n.dataset.news);
+  if (e.target.closest('[data-close]') || e.target.id === 'sheet' || e.target.closest('#sheet a[href^="#"]')) return $('#sheet').close();
+  const r = e.target.closest('[data-go]'); if (r && !e.target.closest('a,button')) location.hash = r.dataset.go;
+});
+
+// ---- Prezzi: un solo ridisegno per fotogramma ----
+const dirty = new Set(); let raf = 0;
+bus.addEventListener('quote', e => {
+  dirty.add(e.detail); checkAlerts(e.detail);
+  raf ||= requestAnimationFrame(() => { raf = 0; dirty.forEach(id => paint(id)); dirty.clear(); });
+});
+function checkAlerts(id) {
+  const q = quotes.get(id); if (!q || q.stale) return;
+  for (const a of S.alerts) if (!a.hit && a.id === id && (a.op === '>' ? q.p >= a.price : q.p <= a.price)) {
+    a.hit = Date.now(); save(); const m = `${label(id)} ${a.op === '>' ? 'sopra' : 'sotto'} ${price(a.price)}: ora ${price(q.p)}`; toast(m); beep();
+    if ('Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification('Avviso di prezzo', { body: m, icon: 'icons/192.png', tag: a.k }));
+    bus.dispatchEvent(new CustomEvent('alert'));
+  }
+}
+let audio; addEventListener('pointerdown', () => { try { audio ??= new AudioContext(); audio.resume(); } catch {} }, { once: true });
+function beep() { if (audio?.state !== 'running') return; [0, .18].forEach(t => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.12, audio.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + t + .15); o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .16); }); }
+
+// ---- Stato della connessione ----
+function showConn() {
+  const el = $('#link'), a = [conn.fh, conn.bn].filter(x => x !== 'spento'), live = a.length && a.every(x => x === 'attivo');
+  el.className = !navigator.onLine ? '' : live ? 'on' : 'wait';
+  el.textContent = !navigator.onLine ? 'Offline' : live ? (S.keys.fh ? 'Dal vivo' : 'Solo crypto') : a.includes('attivo') ? 'Parziale' : 'Collego…';
+}
+bus.addEventListener('conn', showConn); addEventListener('offline', showConn); addEventListener('online', () => { showConn(); reconnect(); sync(true); });
+let shown = {}; bus.addEventListener('source', e => { const { src, err } = e.detail, k = src + err.kind; if (Date.now() - (shown[k] || 0) > 120000) { shown[k] = Date.now(); toast(err.message); } });
+let hid = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hid = Date.now(); persistQuotes(); return; }
+  if (Date.now() - hid > 15000) { reconnect(); sync(true); }
+});
+addEventListener('pagehide', persistQuotes);
+setInterval(() => { if (!document.hidden) { const n = want.filter(isStock).length; const all = [...new Set([...want, ...background(), ...TAPE])]; refreshQuotes(all.filter(isStock), n > 25 ? 110000 : 45000, 7); } }, 15000);
+setInterval(persistQuotes, 30000);
+
+// ---- Riga di comando ----
+const q = $('#q'), sug = $('#sug'); let items = [], sel = -1, timer, ask = 0;
+const byName = t => { t = t.trim().toLowerCase(); const k = known(); return t.length > 2 ? k.find(([, n]) => n.toLowerCase() === t) || k.find(([, n]) => n.toLowerCase().startsWith(t + ' ')) : null; };
+function interpret(text) {
+  const w = text.trim().toLowerCase().split(/[\s,]+/).filter(Boolean); if (!w.length) return null;
+  const f = FUNCS.find(f => f.k.split(' ').includes(w[0]) || f.n.toLowerCase() === w.join(' '));
+  if (f) return ['#avvisi', '#portafoglio', '#opzioni'].includes(f.go) && w[1] ? f.go + '/' + encodeURIComponent(resolveId(w[1])) : f.go === '#confronto' && w[1] ? '#confronto/' + w.slice(1, 5).map(x => encodeURIComponent(resolveId(x))).join('/') : f.go;
+  if (TAB_WORDS[w[1]]) return href(resolveId(w[0]), TAB_WORDS[w[1]]);
+  if (w.length === 1 && TAB_WORDS[w[0]] && S.recent.some(isStock)) return href(w[0] === 'book' ? S.recent.find(isX) || 'X:BTCUSDT' : S.recent.find(isStock), TAB_WORDS[w[0]]);
+  if (w.length > 1 && w.length < 5 && w.every(x => x.length < 13) && text === text.toUpperCase()) return '#confronto/' + w.map(x => encodeURIComponent(resolveId(x))).join('/');
+  return w.length === 1 && resolveId(w[0]) ? href(resolveId(w[0])) : null;
+}
+function suggest() {
+  const t = q.value.trim(), l = t.toLowerCase(); $('#qx').hidden = !t; const out = [], add = (go, a, b) => { if (out.length < 9 && !out.some(x => x.go === go)) out.push({ go, a, b }); };
+  if (!t) S.recent.forEach(id => add(href(id), label(id), nameOf(id)));
+  else {
+    const go = interpret(t), names = known();
+    const exact = byName(t);
+    if (exact) add(href(exact[0]), label(exact[0]), exact[1]); else if (go && !/^#titolo/.test(go)) add(go, t, 'esegui comando');
+    names.filter(([id]) => label(id).toLowerCase().startsWith(l)).sort((a, b) => a[0].length - b[0].length).slice(0, 4).forEach(([id, n]) => add(href(id), label(id), n));
+    if (l.length > 1) { names.filter(([, n]) => n.toLowerCase().includes(l)).slice(0, 5).forEach(([id, n]) => add(href(id), label(id), n)); FUNCS.filter(f => (f.n + ' ' + f.k).toLowerCase().split(' ').some(x => x.startsWith(l))).forEach(f => add(f.go, f.n, f.d)); }
+    if (go) add(go, t.toUpperCase(), 'apri');
+  }
+  items = out; draw();
+  clearTimeout(timer); if (S.keys.fh && l.length > 1 && !l.includes(' ')) timer = setTimeout(async () => {
+    const my = ++ask; try { const r = await api.search(l); if (my !== ask || q.value.trim().toLowerCase() !== l) return; for (const x of r.result || []) if (!x.symbol.includes('.') || /\.[AB]$/.test(x.symbol)) { const id = cleanId(x.symbol); if (items.length < 12 && !items.some(i => i.go === href(id))) { items.push({ go: href(id), a: id, b: x.description, name: x.description }); } } draw(); } catch {}
+  }, 300);
+}
+function draw() {
+  sel = Math.min(sel, items.length - 1); const open = document.activeElement === q && items.length > 0; sug.hidden = !open; q.setAttribute('aria-expanded', open);
+  sug.innerHTML = h`${items.map((x, i) => h`<a href="${x.go}" role="option" id="s${i}" aria-selected="${i === sel}"><b>${x.a}</b><span>${x.b}</span></a>`)}`; sel >= 0 ? q.setAttribute('aria-activedescendant', 's' + sel) : q.removeAttribute('aria-activedescendant');
+}
+function run(go) { const x = items.find(i => i.go === go); if (x?.name && isStock(cleanId(x.a))) learn(x.a, x.name); q.value = ''; sel = -1; items = []; q.blur(); sug.hidden = true; $('#qx').hidden = true; location.hash === go ? route() : location.hash = go; }
+q.oninput = () => { sel = -1; suggest(); }; q.onfocus = suggest; q.onblur = () => setTimeout(() => { sug.hidden = true; }, 180);
+q.onkeydown = e => { if (/^Arrow(Up|Down)$/.test(e.key) && items.length) { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; draw(); } if (e.key === 'Escape') { q.value = ''; q.blur(); } };
+sug.onpointerdown = e => e.preventDefault(); sug.onclick = e => { const a = e.target.closest('a'); if (a) { e.preventDefault(); run(a.getAttribute('href')); } };
+$('#cmd').onsubmit = e => {
+  e.preventDefault(); if (sel >= 0) return run(items[sel].go); const t = q.value.trim(); if (!t) return;
+  const exact = byName(t), go = exact ? href(exact[0]) : interpret(t) || items[0]?.go; go ? run(go) : toast('Comando non riconosciuto. Prova con un simbolo, per esempio AAPL.');
+};
+$('#qx').onclick = () => { q.value = ''; q.focus(); suggest(); };
+addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); } });
+
+$('#tape').innerHTML = h`${TAPE.map(id => h`<a href="${href(id)}" tabindex="-1"><b>${nameOf(id)}</b>${cell(id, 'p')}${cell(id, 'pct')}</a>`)}`;
+document.body.classList.toggle('dense', !!S.dense); setTheme(); showConn(); route();
+if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
