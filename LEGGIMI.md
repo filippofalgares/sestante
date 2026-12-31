@@ -11,6 +11,7 @@ Nome, grafica e comandi sono originali. Non è collegata a Bloomberg L.P.
    - Finnhub (https://finnhub.io/register): azioni USA in tempo reale, notizie, fondamentali, calendari.
    - Twelve Data (https://twelvedata.com/register): storico per i grafici di azioni e cambi.
    - FlyItalyADSB (https://flyitalyadsb.com/it/dati/api/): aerei e rotte sul mappamondo.
+   - Claude (https://platform.claude.com/settings/keys), facoltativa e a consumo: conversazione libera con l'assistente.
 
 Le chiavi restano sul telefono. Inseriscile dall'app installata: Safari e l'app sulla Home hanno memorie separate.
 Crypto e cambi funzionano senza chiavi.
@@ -25,6 +26,10 @@ Crypto e cambi funzionano senza chiavi.
 | Titoli flash e calendario economico | widget ufficiali Financial Juice | in tempo reale, senza chiave |
 | Cambi | BCE via Frankfurter | una volta al giorno |
 | Opzioni crypto (volatilità) | Deribit, senza chiave | ogni 10-60 secondi |
+| Tassi a breve in dollari | Federal Reserve Bank of New York | ogni giorno lavorativo |
+| Rendimenti dei Treasury | Federal Reserve H.15, tramite DBnomics | medie settimanali, con qualche settimana di ritardo |
+| Tassi e curva dell'euro, titoli di Stato a 10 anni | Banca centrale europea | giornaliero; mensile per Euribor e decennali |
+| Assistente (facoltativo) | API di Anthropic, con la chiave dell'utente | su richiesta |
 | Mappamondo: aerei e rotte | FlyItalyADSB (chiave gratuita), CC BY-SA 4.0; compagnia da adsbdb | da 9 secondi (zona ingrandita) a circa 2 minuti (mondo), massimo 30 richieste al minuto |
 | Mappamondo: treni, traghetti, pullman | Transitous (orari pubblici, dal vivo dove disponibili) | posizione calcolata, dati ogni 3-4 minuti |
 | Mappamondo: navi | Fintraffic / digitraffic.fi, CC BY 4.0, solo Mar Baltico | ogni minuto |
@@ -33,6 +38,9 @@ Crypto e cambi funzionano senza chiavi.
 - Indici, materie prime, obbligazioni e mercati esteri sono seguiti tramite ETF quotati a New York.
 - Borsa Italiana e le altre borse europee in diretta richiedono un abbonamento a pagamento.
 - Stagionalità e volatilità sono calcolate dall'app sullo storico della fonte.
+- Spread, strategie, rischio, laboratorio e rapporto aziendale sono calcoli dell'app: valori teorici o basati sul passato.
+- Senza la chiave di Claude l'assistente risponde solo con i dati dell'app, sul dispositivo. Con la chiave, la domanda e i dati necessari vanno ad Anthropic.
+- I file Excel sono creati sul telefono e contengono i valori del momento.
 - Gli avvisi scattano solo ad app aperta.
 - I piani gratuiti sono per uso personale. I dati sono informativi, non consulenza finanziaria.
 
@@ -40,7 +48,7 @@ Crypto e cambi funzionano senza chiavi.
 
 `python3 -m http.server` nella cartella, poi http://localhost:8000. Dopo una modifica aumenta `V` in `sw.js`.
 
-Librerie incluse: Lightweight Charts™ di TradingView (Apache 2.0) e IBM Plex Sans Condensed (OFL); per il mappamondo d3-geo, topojson-client e world-atlas (ISC), con i confini di Natural Earth e gli aeroporti di OurAirports. Le licenze sono in `vendor` e `fonts`.
+Librerie incluse: Lightweight Charts™ di TradingView (Apache 2.0) e IBM Plex Sans Condensed (OFL); per il mappamondo d3-geo, topojson-client e world-atlas (ISC), con i confini di Natural Earth e gli aeroporti di OurAirports; per l'assistente l'SDK ufficiale di Anthropic (Apache 2.0), caricato solo quando serve. Le licenze sono in `vendor` e `fonts`.
 
 ## Velocità
 

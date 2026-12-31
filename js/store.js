@@ -1,7 +1,7 @@
 // Stato salvato sul dispositivo + piccoli aiuti di formattazione.
 const KEY = 'sestante.v1';
 const defaults = {
-  keys: { fh: '', td: '', fa: '' },
+  keys: { fh: '', td: '', fa: '', ai: '' },
   lists: [
     { name: 'Principali', ids: ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA', 'X:BTCUSDT', 'X:ETHUSDT'] },
     { name: 'Italia (USA)', ids: ['RACE', 'STLA', 'E', 'STM', 'EWI'] },

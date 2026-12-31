@@ -80,7 +80,8 @@ const byName = t => { t = t.trim().toLowerCase(); const k = known(); return t.le
 function interpret(text) {
   const w = text.trim().toLowerCase().split(/[\s,]+/).filter(Boolean); if (!w.length) return null;
   const f = FUNCS.find(f => f.k.split(' ').includes(w[0]) || f.n.toLowerCase() === w.join(' '));
-  if (f) return ['#avvisi', '#portafoglio', '#opzioni'].includes(f.go) && w[1] ? f.go + '/' + encodeURIComponent(resolveId(w[1])) : f.go === '#confronto' && w[1] ? '#confronto/' + w.slice(1, 5).map(x => encodeURIComponent(resolveId(x))).join('/') : f.go;
+  if (/\?\s*$/.test(text) || (w.length > 2 && !f && text !== text.toUpperCase())) return '#assistente/' + encodeURIComponent(text.trim());
+  if (f) return ['#avvisi', '#portafoglio', '#opzioni', '#strategie', '#laboratorio', '#condividi'].includes(f.go) && w[1] ? f.go + '/' + encodeURIComponent(resolveId(w[1])) : f.go === '#confronto' && w[1] ? '#confronto/' + w.slice(1, 5).map(x => encodeURIComponent(resolveId(x))).join('/') : f.go;
   if (TAB_WORDS[w[1]]) return href(resolveId(w[0]), TAB_WORDS[w[1]]);
   if (w.length === 1 && TAB_WORDS[w[0]] && S.recent.some(isStock)) return href(w[0] === 'book' ? S.recent.find(isX) || 'X:BTCUSDT' : S.recent.find(isStock), TAB_WORDS[w[0]]);
   if (w.length > 1 && w.length < 5 && w.every(x => x.length < 13) && text === text.toUpperCase()) return '#confronto/' + w.map(x => encodeURIComponent(resolveId(x))).join('/');
@@ -92,10 +93,10 @@ function suggest() {
   else {
     const go = interpret(t), names = known();
     const exact = byName(t);
-    if (exact) add(href(exact[0]), label(exact[0]), exact[1]); else if (go && !/^#titolo/.test(go)) add(go, t, 'esegui comando');
+    if (exact) add(href(exact[0]), label(exact[0]), exact[1]); else if (go && !/^#titolo/.test(go)) add(go, t, /^#assistente\/./.test(go) ? 'chiedi all\'assistente' : 'esegui comando');
     names.filter(([id]) => label(id).toLowerCase().startsWith(l)).sort((a, b) => a[0].length - b[0].length).slice(0, 4).forEach(([id, n]) => add(href(id), label(id), n));
     if (l.length > 1) { names.filter(([, n]) => n.toLowerCase().includes(l)).slice(0, 5).forEach(([id, n]) => add(href(id), label(id), n)); FUNCS.filter(f => (f.n + ' ' + f.k).toLowerCase().split(' ').some(x => x.startsWith(l))).forEach(f => add(f.go, f.n, f.d)); }
-    if (go) add(go, t.toUpperCase(), 'apri');
+    if (go) add(go, /^#assistente\/./.test(go) ? t : t.toUpperCase(), 'apri');
   }
   items = out; draw();
   clearTimeout(timer); if (S.keys.fh && l.length > 1 && !l.includes(' ')) timer = setTimeout(async () => {

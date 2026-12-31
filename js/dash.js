@@ -6,17 +6,17 @@ import { option } from './calc.js';
 import { $, $$, sgn, panel, wait, errBox, put, fill, pool, cell, href, nameOf, heat, kv, newsRows, cleanNews, loadFx, IDX, WORLD, COMM, BONDS, SECT, CRY, UNI, FXP, NAMES, resolveId } from './views.js';
 
 const D = 864e5, TABS = { quadro: 'Quadro', volatilita: 'Volatilità', analisi: 'Analisi', book: 'Book' };
-const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), last = a => a[a.length - 1];
+export const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), last = a => a[a.length - 1];
 const dm = t => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
 // Numeri corti per assi e riquadri.
-const ax = v => num(v, Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 10 ? 1 : 4), pa = v => num(v, Number.isInteger(+v.toFixed(6)) ? 0 : 1) + '%';
-const msg = t => h`<p class="note">${t}</p>`;
+export const ax = v => num(v, Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 10 ? 1 : 4), pa = v => num(v, Number.isInteger(+v.toFixed(6)) ? 0 : 1) + '%';
+export const msg = t => h`<p class="note">${t}</p>`;
 
 // ---- Grafico SVG leggero: linee, aree, barre, aree impilate. Si legge scorrendo il dito. ----
 const live = new Set(); addEventListener('resize', () => live.forEach(f => f()));
 function nice(a, b, n = 4) { const s = (b - a) / n || 1, p = 10 ** Math.floor(Math.log10(s)), k = [1, 2, 2.5, 5, 10].find(m => m * p >= s) * p, o = []; for (let v = Math.ceil(a / k - 1e-9) * k; v <= b + k * 1e-6; v += k) o.push(+v.toPrecision(12)); return o; }
-function xy(ctx, el, o) {
+export function xy(ctx, el, o) {
   if (!el) return; for (const s of o.series) s.pts = s.pts.filter(p => isFinite(p[0]) && isFinite(p[1])); o.series = o.series.filter(s => s.pts.length);
   if (!o.series.length) { if (!el._xy) el.innerHTML = msg('Dati non disponibili in questo momento.'); return; } el._o = o; if (el._xy) return el._xy();
   let sel = null; el.classList.add('xy'); el.innerHTML = '<div class="legend"></div><svg role="img"></svg>'; const lg = el.firstChild, svg = el.lastChild; let X, W;
@@ -44,11 +44,11 @@ function xy(ctx, el, o) {
   svg.onpointerdown = svg.onpointermove = e => { if (e.pointerType === 'mouse' || e.type === 'pointerdown' || e.buttons) mv(e); }; svg.onpointerleave = () => { sel = null; draw(); };
   el._xy = draw; live.add(draw); ctx.leave(() => live.delete(draw)); draw();
 }
-const spark = (v, up, w = 100, ht = 30, k) => { if (v.length < 2) return ''; const a = Math.min(...v), b = Math.max(...v), p = v.map((y, i) => `${(i / (v.length - 1) * w).toFixed(1)} ${(2 + (1 - (y - a) / (b - a || 1)) * (ht - 4)).toFixed(1)}`).join('L'), c = `var(${k || (up ? '--up' : '--down')})`; return raw(`<svg class="sp" viewBox="0 0 ${w} ${ht}" preserveAspectRatio="none" aria-hidden="true"><path d="M${p}L${w} ${ht}L0 ${ht}Z" fill="${c}" opacity=".18"/><path d="M${p}" fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`); };
+export const spark = (v, up, w = 100, ht = 30, k) => { if (v.length < 2) return ''; const a = Math.min(...v), b = Math.max(...v), p = v.map((y, i) => `${(i / (v.length - 1) * w).toFixed(1)} ${(2 + (1 - (y - a) / (b - a || 1)) * (ht - 4)).toFixed(1)}`).join('L'), c = `var(${k || (up ? '--up' : '--down')})`; return raw(`<svg class="sp" viewBox="0 0 ${w} ${ht}" preserveAspectRatio="none" aria-hidden="true"><path d="M${p}L${w} ${ht}L0 ${ht}Z" fill="${c}" opacity=".18"/><path d="M${p}" fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`); };
 // Grafico della libreria principale, sostituito senza lasciare copie in memoria.
 async function lc(ctx, el, series, hgt) { if (!el) return; const c = await multi(el, series, ctx.alive, () => el._c?.remove()); if (!c) return; el.style.height = hgt + 'px'; if (!el._l) { el._l = true; ctx.leave(() => { el._c?.remove(); el._c = null; }); } el._c = c; }
 // Mostra subito i dati già visti e poi quelli nuovi, per i grafici che non sono testo.
-async function show(ctx, el, get, draw) {
+export async function show(ctx, el, get, draw) {
   try { const r = await get(); if (!ctx.alive()) return; await draw(r.v ?? r); el.classList.remove('busy'); if (r.fresh) { el.classList.add('stale'); r.fresh.then(async () => { const n = await get(); if (!ctx.alive()) return; await draw(n.v ?? n); el.classList.remove('stale'); }, () => {}); } }
   catch (e) { if (!e.kind) console.error(e); if (ctx.alive() && !el._o && !el._c) el.innerHTML = errBox(e); }
 }

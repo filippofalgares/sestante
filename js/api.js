@@ -143,6 +143,16 @@ export const bn = (path, params, ttl = 0, opt = {}) => {
 const drQ = limiter(120, 5);
 export const dr = (path, params, ttl, opt) => { const u = `https://www.deribit.com/api/v2/public/${path}?${new URLSearchParams(params)}`; const go = (n = 0) => drQ(() => getJson(u)).then(r => r.result, async e => { if (n > 1 || !/fonte|limite/.test(e.kind)) throw e; await sleep(1200 * (n + 1)); return go(n + 1); });
   return read(u, ttl, () => go(), opt); };
+// Tassi ufficiali: Fed (via DBnomics e Fed di New York) e BCE. Si tengono solo gli ultimi cinque anni.
+const slowJson = async (u, ok = r => r.json()) => { let r; try { r = await fetch(u, { signal: AbortSignal.timeout(40000) }); } catch { throw new ApiError('rete', 'Fonte non raggiungibile. Controlla la connessione.'); } if (!r.ok) throw new ApiError('fonte', `La fonte dei tassi ha risposto con un errore (${r.status}).`); return ok(r); };
+const TCM = { M1: 1 / 12, M3: .25, M6: .5, Y1: 1, Y2: 2, Y3: 3, Y5: 5, Y7: 7, Y10: 10, Y20: 20, Y30: 30 };
+export const treasury = (old = 0) => read('tcm', 12 * H, () => slowJson('https://api.db.nomics.world/v22/series/FED/H15?limit=60&observations=1&metadata=false&dimensions=' + encodeURIComponent('{"FREQ":["21"],"INSTRUMENT":["TCMNOM"]}')).then(r => { const v = (r.series?.docs || []).filter(s => TCM[s.dimensions.MATURITY]).map(s => ({ y: TCM[s.dimensions.MATURITY], p: s.period.map((d, i) => [d, s.value[i]]).filter(x => typeof x[1] === 'number').slice(-260) })).filter(s => s.p.length).sort((a, b) => a.y - b.y); if (v.length < 5) throw new ApiError('fonte', 'I rendimenti dei Treasury non sono disponibili in questo momento.'); return v; }), { old, disk: true });
+export const nyfed = () => read('nyfed', H, () => slowJson('https://markets.newyorkfed.org/api/rates/all/latest.json'), { old: 4 * 24 * H, disk: true }).then(r => r.v);
+const ECB = { KEY: ['FM/D.U2.EUR.4F.KR.DFR+MRR_FR+MLFR.LEV', 6, 2], EST: ['EST/B.EU000A2X2A25.WT', 2, 5], EUB: ['FM/M.U2.EUR.RT.MM.EURIBOR3MD_+EURIBOR6MD_+EURIBOR1YD_.HSTA', 6, 13], GOV: ['IRS/M.IT+DE+FR+ES+PT+GR.L.L40.CI.0000.EUR.N.Z', 2, 61], YC: ['YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_3M+SR_1Y+SR_2Y+SR_3Y+SR_5Y+SR_7Y+SR_10Y+SR_15Y+SR_20Y+SR_30Y', 7, 262] };
+export const ecbData = (k, old = 0) => read('ecb-' + k, (k === 'GOV' || k === 'EUB' ? 12 : 3) * H, () => slowJson(`https://data-api.ecb.europa.eu/service/data/${ECB[k][0]}?lastNObservations=${ECB[k][2]}&format=csvdata&detail=dataonly`, r => r.text()).then(t => {
+  const m = new Map(), L = t.trim().split(/\r?\n/).slice(1).map(l => l.split(',')); for (const c of L) { const n = c[0].split('.')[ECB[k][1]], v = parseFloat(c.at(-1)); if (n && isFinite(v)) (m.get(n) || m.set(n, []).get(n)).push([c.at(-2), v]); }
+  const v = [...m].map(([n, p]) => { const y = n.match(/^SR_(\d+)([MY])$/); return { n, ...(y ? { y: y[2] === 'M' ? y[1] / 12 : +y[1] } : {}), p: p.sort((a, b) => a[0] < b[0] ? -1 : 1) }; }); if (!v.length) throw new ApiError('fonte', 'La BCE non ha restituito dati.'); return k === 'YC' ? v.sort((a, b) => a.y - b.y) : v;
+}), { old, disk: true });
 export const ecbInfo = (from, base, symbols, old = 0) =>
   read('ecb' + from + base + symbols, 30 * M, () => getJson(`https://api.frankfurter.dev/v1/${from}..?base=${base}${symbols ? '&symbols=' + symbols : ''}`), { id: 'ecb' + span(from) + base + symbols, old, disk: true });
 export const ecb = (...a) => ecbInfo(...a).then(r => r.v);
@@ -161,6 +171,7 @@ export const api = {
   search: q => fh('search', { q }, { ttl: H, pr: 0, disk: false }),
   status: () => fh('stock/market-status', { exchange: 'US' }, { ttl: M, pr: 1, disk: false }),
   calEarnings: (from, to) => fh('calendar/earnings', { from, to }, { ttl: 30 * M, pr: 1, old: 3 * D, id: 'ce' + span(from, to) }),
+  nextEarnings: (symbol, from, to) => fh('calendar/earnings', { from, to, symbol }, { ttl: 6 * H, pr: 2, old: 3 * D, id: 'ne' + symbol }),
   calIpo: (from, to) => fh('calendar/ipo', { from, to }, { ttl: 6 * H, pr: 1, old: 3 * D, id: 'ci' + span(from, to) }),
   cryptoAll: () => bn('ticker/24hr', { type: 'MINI' }, 30e3, { old: 5 * M }),
 };
@@ -207,7 +218,8 @@ async function snapCrypto(ids) {
 }
 export const waiting = id => !quotes.get(id) && !failed.has(id) && (isX(id) || (isStock(id) && !!S.keys.fh));
 export function refreshQuotes(ids, maxAge = 0, pr = 4) {
-  const old = ids.filter(id => { const q = quotes.get(id); return !q || q.stale || Date.now() - (q.at || 0) >= maxAge; });
+  // Binance rifiuta tutta la richiesta se un simbolo compare due volte.
+  const old = [...new Set(ids)].filter(id => { const q = quotes.get(id); return !q || q.stale || Date.now() - (q.at || 0) >= maxAge; });
   snapCrypto(old.filter(isX));
   if (S.keys.fh) old.filter(isStock).forEach(id => snapStock(id, pr));
 }
@@ -292,6 +304,8 @@ export const TF = {
   '5A': { td: '1week', bn: '1w', n: [260, 260], step: 604800, ttl: 6 * H },
   'Max': { td: '1month', bn: '1M', n: [240, 240], step: 2592000, ttl: 12 * H },
 };
+// Usata da laboratorio ed esportazione, non compare tra i pulsanti dei grafici.
+Object.defineProperty(TF, '4A', { value: { td: '1day', bn: '1d', n: [940, 940], step: 86400, ttl: 6 * H } });
 const WARM = 60; // barre in più, così le medie partono già calcolate
 // Con `old` può tornare prima lo storico già visto (stale) e poi, in `fresh`, avvisare che c'è quello nuovo.
 export async function candles(id, tf, alive, old = 0) {
@@ -315,6 +329,7 @@ export async function testKeys() {
   if (S.keys.fh) out.fh = await fh('quote', { symbol: 'AAPL' }, { pr: 0 }).then(r => r.c ? 'Funziona' : 'Risposta vuota', e => e.message);
   if (S.keys.td) { out.td = await td({ symbol: 'AAPL', interval: '1day', outputsize: 1 }, 0).then(() => 'Funziona', e => e.message); }
   if (S.keys.fa) out.fa = await fetch('https://api.flyitalyadsb.com/v2/lat/45.46/lon/9.19/dist/30?fields=hex', { headers: { 'X-Api-Key': S.keys.fa }, signal: AbortSignal.timeout(15000) }).then(r => r.ok ? 'Funziona' : r.status === 401 ? 'Chiave non valida' : r.status === 429 ? 'Limite raggiunto, riprova tra un minuto' : 'La fonte non risponde', () => 'La fonte non risponde');
+  if (S.keys.ai) out.ai = await import('./aiuto.js').then(m => m.client(S.keys.ai)).then(c => c.models.list({ limit: 1 })).then(() => 'Funziona', e => e.status === 401 ? 'Chiave non valida' : e.status ? `Errore ${e.status}` : 'Non raggiungibile');
   return out;
 }
 export { cleanId };

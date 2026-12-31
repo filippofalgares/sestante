@@ -122,6 +122,12 @@ function juice(el, kind) {
 const juicePanel = (t, kind) => h`${panel(t, raw('<div class="fj" id="fj"></div>'), raw('<a href="https://www.financialjuice.com/" target="_blank" rel="noopener">financialjuice.com</a>'))}<section><p class="note">${kind === 'news' ? 'Titoli in inglese, forniti' : 'Calendario in inglese, fornito'} dal widget ufficiale di Financial Juice. Non serve una chiave. Se il riquadro resta vuoto, apri il loro sito dal collegamento qui sopra.</p>${kind === 'news' ? '' : raw('<div class="pad" style="padding-top:0"><a class="btn" href="https://www.forexfactory.com/calendar" target="_blank" rel="noopener">Apri il calendario di Forex Factory ↗</a></div>')}</section>`;
 
 export { $, $$, sgn, panel, wait, errBox, put, fill, pool, heat, kv, newsRows, IDX, WORLD, COMM, BONDS, SECT, CRY, UNI, FXP, NAMES };
+// Le schermate meno usate si caricano alla prima apertura.
+const lazy = (t, load, fn) => async (ctx, args) => {
+  ctx.title(t); ctx.el.innerHTML = panel(t, wait);
+  try { const m = await load(); if (ctx.alive()) await m[fn](ctx, args); }
+  catch (e) { console.error(e); if (ctx.alive()) ctx.el.innerHTML = panel(t, raw('<p class="err">Questa schermata non si è caricata. Controlla la connessione e riaprila.</p>')); }
+};
 export const views = {
   async mercati(ctx) {
     ctx.title('Mercati');
@@ -219,14 +225,14 @@ export const views = {
     ctx.title(label(id)); ctx.want([id], id);
     S.recent = [id, ...S.recent.filter(x => x !== id)].slice(0, 8); save();
     const T = isX(id) ? { grafico: 'Grafico', book: 'Book e scambi', analisi: 'Analisi', dati: 'Dati' } : isFx(id) ? { grafico: 'Grafico', analisi: 'Analisi' }
-      : { grafico: 'Grafico', notizie: 'Notizie', dati: 'Dati chiave', concorrenti: 'Concorrenti', analisi: 'Analisi', profilo: 'Profilo', utili: 'Utili', analisti: 'Analisti', bilancio: 'Bilancio', documenti: 'Documenti SEC', insider: 'Insider', scambi: 'Scambi' };
+      : { grafico: 'Grafico', rapporto: 'Rapporto', notizie: 'Notizie', dati: 'Dati chiave', concorrenti: 'Concorrenti', analisi: 'Analisi', profilo: 'Profilo', utili: 'Utili e stime', analisti: 'Analisti', bilancio: 'Bilancio', documenti: 'Documenti SEC', insider: 'Insider', scambi: 'Scambi' };
     if (!T[tab]) tab = 'grafico';
     const inList = () => S.lists[S.list]?.ids.includes(id);
     ctx.el.innerHTML = h`<section><div class="quote"><h1>${label(id)} <span class="dim" id="nm" style="font-weight:400">${nameOf(id)}</span></h1><button class="star" id="star">${inList() ? 'In lista' : 'Aggiungi'}</button>
       ${cell(id, 'p', 'px')}<span class="ch">${cell(id, 'chg')}<br>${cell(id, 'pct')}</span></div>
       <div class="ohlc">${[['Apert.', 'o'], ['Max', 'h'], ['Min', 'l'], isX(id) ? ['Vol. 24h', 'v'] : ['Chius. prec.', 'pc']].map(([n, f]) => h`<div><small>${n}</small>${cell(id, f)}</div>`)}</div>
       <p class="note">${isX(id) ? 'Variazione sulle ultime 24 ore. ' : isFx(id) ? 'Riferimento BCE giornaliero. ' : ''}${isFx(id) ? '' : h`Ultimo scambio ${cell(id, 't')}`}</p></section>
-      <div class="tabs">${Object.entries(T).map(([k, v]) => h`<a href="${href(id, k)}" ${k === tab ? raw('aria-current="page"') : ''}>${v}</a>`)}<button data-al>Crea avviso</button><button data-pos>Aggiungi al portafoglio</button></div><div id="tb"></div>`;
+      <div class="tabs">${Object.entries(T).map(([k, v]) => h`<a href="${href(id, k)}" ${k === tab ? raw('aria-current="page"') : ''}>${v}</a>`)}<button data-al>Crea avviso</button><button data-pos>Aggiungi al portafoglio</button><a href="#condividi/${encodeURIComponent(id)}">Condividi</a></div><div id="tb"></div>`;
     $('.tabs [aria-current]', ctx.el)?.scrollIntoView({ block: 'nearest', inline: 'center' });
     $('#star', ctx.el).onclick = e => { const l = S.lists[S.list].ids, i = l.indexOf(id); i < 0 ? l.push(id) : l.splice(i, 1); save(); e.target.textContent = inList() ? 'In lista' : 'Aggiungi'; ctx.toast(inList() ? `Aggiunto a ${S.lists[S.list].name}` : `Tolto da ${S.lists[S.list].name}`); };
     $('[data-al]', ctx.el).onclick = () => ctx.go('#avvisi/' + encodeURIComponent(id));
@@ -243,6 +249,7 @@ export const views = {
     if (tab === 'book' || tab === 'scambi') return tapeTab(ctx, box, id);
     box.innerHTML = h`${panel(T[tab], h`<div id="ct">${wait}</div>`, raw('<span id="cs"></span>'))}`;
     if (tab === 'bilancio') return statementsTab(ctx, box, id);
+    if (tab === 'rapporto' || tab === 'utili') return void fill(ctx, '#ct', async () => { const m = await import('./pro.js'); return tab === 'utili' ? m.stime(ctx, id) : m.rapporto(ctx, id); });
     fill(ctx, '#ct', () => stockTabs[tab](id, ctx));
     if (tab === 'notizie') ctx.every(120000, () => fill(ctx, '#ct', () => stockTabs.notizie(id, ctx)));
   },
@@ -250,7 +257,7 @@ export const views = {
   async portafoglio(ctx, [pre]) {
     ctx.title('Portafoglio');
     pre = pre ? cleanId(pre) : ''; let fx;
-    ctx.el.innerHTML = h`<div id="tot"></div>${panel('Posizioni', raw('<div id="pos"></div>'), raw('<button class="btn" id="cc" style="min-height:32px"></button>'))}
+    ctx.el.innerHTML = h`<div class="tabs"><a href="#portafoglio" aria-current="page">Posizioni</a><a href="#rischio">Rischio</a><a href="#esporta/portafoglio">Porta in Excel</a></div><div id="tot"></div>${panel('Posizioni', raw('<div id="pos"></div>'), raw('<button class="btn" id="cc" style="min-height:32px"></button>'))}
       ${panel('Aggiungi una posizione', h`<form class="f" id="pf"><label class="l full">Titolo<input class="in" id="p-id" value="${pre ? (isStock(pre) ? pre : label(pre)) : ''}" placeholder="es. AAPL o BTC" autocapitalize="characters" autocorrect="off" required></label>
       <label class="l">Quantità<input class="in" id="p-q" inputmode="decimal" required></label><label class="l">Prezzo medio pagato<input class="in" id="p-c" inputmode="decimal" required></label><button class="btn main full">Aggiungi</button></form><p class="note">Resta solo su questo iPhone. Il prezzo va nella valuta del titolo: dollari per le azioni USA.</p>`)}`;
     const conv = (v, c) => { if (c === S.ccy) return v; if (!fx) return NaN; return v / fx.now[c] * fx.now[S.ccy]; };
@@ -280,8 +287,8 @@ export const views = {
 
   async funzioni(ctx) {
     ctx.title('Funzioni');
-    ctx.el.innerHTML = h`${panel('Tutte le funzioni', h`<div class="fn">${FUNCS.map(f => h`<a href="${f.go}"><b>${f.n}</b><span>${f.d}</span></a>`)}</div>`)}
-      ${panel('Comandi rapidi', h`<table><tbody>${[['AAPL', 'apre il titolo'], ['AAPL utili', 'apre una sezione del titolo'], ['BTC book', 'profondità del mercato crypto'], ['EURUSD', 'apre un cambio'], ['AAPL MSFT NVDA', 'confronta più titoli'], ['avviso TSLA', 'crea un avviso di prezzo']].map(([a, b]) => h`<tr><td><b>${a}</b></td><td class="dim">${b}</td></tr>`)}</tbody></table>`)}`;
+    ctx.el.innerHTML = h`${GROUPS.map(([t, F]) => panel(t, h`<div class="fn">${F.map(f => h`<a href="${f.go}"><b>${f.n}</b><span>${f.d}</span></a>`)}</div>`))}
+      ${panel('Comandi rapidi', h`<table><tbody>${[['AAPL', 'apre il titolo'], ['AAPL utili', 'apre una sezione del titolo'], ['BTC book', 'profondità del mercato crypto'], ['EURUSD', 'apre un cambio'], ['AAPL MSFT NVDA', 'confronta più titoli'], ['avviso TSLA', 'crea un avviso di prezzo'], ['AAPL rapporto', 'analisi completa dell\'azienda'], ['laboratorio BTC', 'prova una strategia sul passato'], ['Come vanno i mercati?', 'risponde l\'assistente']].map(([a, b]) => h`<tr><td><b>${a}</b></td><td class="dim">${b}</td></tr>`)}</tbody></table>`)}`;
   },
 
   async calendario(ctx, [mode = 'utili']) {
@@ -320,12 +327,12 @@ export const views = {
     ctx.title('Selezione titoli');
     const ids = [...new Set([...UNI, ...S.lists.flatMap(l => l.ids).filter(isStock)])].slice(0, 45), M = {}, F = { s: 'pct', d: -1 };
     const COL = { pct: ['Oggi', pct, i => quotes.get(i)?.pct], cap: ['Capitaliz.', v => big(v), i => M[i]?.marketCapitalization * 1e6], pe: ['P/E', v => num(v, 1), i => M[i]?.peTTM ?? M[i]?.peBasicExclExtraTTM], y: ['Dividendo', v => v == null ? '–' : num(v) + '%', i => M[i]?.currentDividendYieldTTM ?? M[i]?.dividendYieldIndicatedAnnual], roe: ['ROE', v => v == null ? '–' : num(v, 1) + '%', i => M[i]?.roeTTM], g: ['Crescita ricavi', pct, i => M[i]?.revenueGrowthTTMYoy], yr: ['1 anno', pct, i => M[i]?.['52WeekPriceReturnDaily']], b: ['Beta', v => num(v), i => M[i]?.beta] };
-    ctx.el.innerHTML = h`${panel('Filtri', h`<form class="f" id="sf"><label class="l">P/E massimo<input class="in" id="f-pe" inputmode="decimal"></label><label class="l">Dividendo minimo %<input class="in" id="f-y" inputmode="decimal"></label><label class="l">Capitaliz. minima, mld $<input class="in" id="f-cap" inputmode="decimal"></label><label class="l">Crescita ricavi minima %<input class="in" id="f-g" inputmode="decimal"></label></form>`)}
+    ctx.el.innerHTML = h`${panel('Filtri', h`<form class="f" id="sf"><label class="l">P/E massimo<input class="in" id="f-pe" inputmode="decimal"></label><label class="l">Dividendo minimo %<input class="in" id="f-y" inputmode="decimal"></label><label class="l">Capitaliz. minima, mld $<input class="in" id="f-cap" inputmode="decimal"></label><label class="l">Crescita ricavi minima %<input class="in" id="f-g" inputmode="decimal"></label><label class="l">ROE minimo %<input class="in" id="f-roe" inputmode="decimal"></label><label class="l">Beta massimo<input class="in" id="f-b" inputmode="decimal"></label></form><div class="tabs pad wrap" style="margin:0;padding-top:0">${[['valore', 'Poco care'], ['crescita', 'In crescita'], ['dividendi', 'Dividendi'], ['qualita', 'Redditizie'], ['calme', 'Tranquille'], ['', 'Togli i filtri']].map(([k, n]) => h`<button data-idea="${k}">${n}</button>`)}</div>`)}
       ${panel('Risultati', h`<div id="sr">${wait}</div>`, raw('<span id="sn"></span>'))}`;
     const draw = () => {
       if (!ctx.alive() || !S.keys.fh) return; const v = k => { const x = parse($('#f-' + k, ctx.el).value); return isFinite(x) ? x : null; };
-      const lim = { pe: v('pe'), y: v('y'), cap: v('cap'), g: v('g') }, val = (k, i) => COL[k][2](i);
-      const r = ids.filter(i => (lim.pe == null || (val('pe', i) > 0 && val('pe', i) <= lim.pe)) && (lim.y == null || val('y', i) >= lim.y) && (lim.cap == null || val('cap', i) >= lim.cap * 1e9) && (lim.g == null || val('g', i) >= lim.g))
+      const lim = { pe: v('pe'), y: v('y'), cap: v('cap'), g: v('g'), roe: v('roe'), b: v('b') }, val = (k, i) => COL[k][2](i);
+      const r = ids.filter(i => (lim.pe == null || (val('pe', i) > 0 && val('pe', i) <= lim.pe)) && (lim.y == null || val('y', i) >= lim.y) && (lim.cap == null || val('cap', i) >= lim.cap * 1e9) && (lim.g == null || val('g', i) >= lim.g) && (lim.roe == null || val('roe', i) >= lim.roe) && (lim.b == null || val('b', i) <= lim.b))
         .sort((a, b) => { const x = val(F.s, a), y = val(F.s, b); return (Number.isFinite(x) ? 0 : 1) - (Number.isFinite(y) ? 0 : 1) || F.d * (x - y) || 0; });
       const sc = $('#sr .scroll', ctx.el)?.scrollLeft || 0;
       $('#sr', ctx.el).innerHTML = r.length ? h`<div class="scroll"><table><thead><tr><th>Titolo${Object.entries(COL).map(([k, c]) => h`<th class="r" ${k === F.s ? raw(`aria-sort="${F.d < 0 ? 'descending' : 'ascending'}"`) : ''}><button data-s="${k}">${c[0]}${k === F.s ? (F.d < 0 ? ' ↓' : ' ↑') : ''}</button></th>`)}</tr></thead><tbody>${r.map(i => h`<tr data-go="${href(i, 'dati')}"><td><a href="${href(i, 'dati')}"><b>${i}</b></a></td>${Object.keys(COL).map(k => h`<td class="r ${'pct yr g'.includes(k) ? sgn(val(k, i)) : ''}">${COL[k][1](val(k, i))}</td>`)}</tr>`)}</tbody></table></div>` : h`<p class="err">Nessun titolo rispetta tutti i filtri.</p>`;
@@ -333,7 +340,7 @@ export const views = {
     };
     if (!S.keys.fh) return void ($('#sr', ctx.el).innerHTML = errBox({ kind: 'manca-fh', message: 'Serve la chiave gratuita Finnhub.' }));
     ctx.want(ids); draw(); ctx.every(2500, draw); $('#sf', ctx.el).oninput = draw; $('#sf', ctx.el).onsubmit = e => e.preventDefault();
-    ctx.click(t => { const k = t.closest('[data-s]')?.dataset.s; if (k) { F.d = F.s === k ? -F.d : -1; F.s = k; draw(); } });
+    ctx.click(t => { const idea = t.closest('[data-idea]')?.dataset.idea; if (idea != null) { const I = { valore: { pe: 18, roe: 10 }, crescita: { g: 15 }, dividendi: { y: 2.5 }, qualita: { roe: 25, g: 5 }, calme: { b: .8 } }[idea] || {}; for (const x of ['pe', 'y', 'cap', 'g', 'roe', 'b']) $('#f-' + x, ctx.el).value = I[x] == null ? '' : num(I[x], I[x] % 1 ? 1 : 0); return draw(); } const k = t.closest('[data-s]')?.dataset.s; if (k) { F.d = F.s === k ? -F.d : -1; F.s = k; draw(); } });
     await pool(ids, ctx.alive, async i => { try { M[i] = (await api.metric(i, 6, r => { M[i] = r.metric; })).metric || {}; } catch (e) { if (/chiave|rete/.test(e.kind)) return false; } });
   },
 
@@ -387,7 +394,7 @@ export const views = {
   async opzioni(ctx, [pre]) {
     ctx.title('Opzioni'); pre = pre ? cleanId(pre) : ''; const p0 = quotes.get(pre)?.p || 100, k = v => num(v).replace(/\./g, '');
     const f = (id, n, v) => h`<label class="l">${n}<input class="in" id="o-${id}" inputmode="decimal" value="${v}"></label>`;
-    ctx.el.innerHTML = panel('Calcolatore di opzioni', h`<form class="f" id="of"><label class="l">Tipo<select class="in" id="o-type"><option value="call">Call</option><option value="put">Put</option></select></label>${f('S', 'Prezzo del titolo', k(p0))}${f('K', 'Prezzo di esercizio', k(p0))}${f('days', 'Giorni alla scadenza', 30)}${f('vol', 'Volatilità %', 25)}${f('r', 'Tasso annuo %', '4')}${f('div', 'Dividendo annuo %', 0)}${f('mkt', 'Prezzo di mercato (facoltativo)', '')}</form><div class="res"><span>Valore teorico</span><b id="o-out"></b></div><div class="kv" id="o-g"></div><div class="pad"><b>Risultato alla scadenza, per azione</b><svg id="o-pf" role="img" aria-label="Guadagno o perdita alla scadenza" style="display:block;width:100%;height:190px;touch-action:pan-y"></svg><p class="note" id="o-pt" style="padding:4px 0">Scorri sul grafico per leggere i valori.</p></div><p class="note">Modello Black-Scholes per opzioni europee. Indica il prezzo di mercato per ricavare la volatilità implicita.</p>`);
+    ctx.el.innerHTML = String(raw('<div class="tabs"><a href="#opzioni" aria-current="page">Una opzione</a><a href="#strategie">Strategie</a><a href="#dashboard/volatilita">Superficie</a></div>')) + panel('Calcolatore di opzioni', h`<form class="f" id="of"><label class="l">Tipo<select class="in" id="o-type"><option value="call">Call</option><option value="put">Put</option></select></label>${f('S', 'Prezzo del titolo', k(p0))}${f('K', 'Prezzo di esercizio', k(p0))}${f('days', 'Giorni alla scadenza', 30)}${f('vol', 'Volatilità %', 25)}${f('r', 'Tasso annuo %', '4')}${f('div', 'Dividendo annuo %', 0)}${f('mkt', 'Prezzo di mercato (facoltativo)', '')}</form><div class="res"><span>Valore teorico</span><b id="o-out"></b></div><div class="kv" id="o-g"></div><div class="pad"><b>Risultato alla scadenza, per azione</b><svg id="o-pf" role="img" aria-label="Guadagno o perdita alla scadenza" style="display:block;width:100%;height:190px;touch-action:pan-y"></svg><p class="note" id="o-pt" style="padding:4px 0">Scorri sul grafico per leggere i valori.</p></div><p class="note">Modello Black-Scholes per opzioni europee. Indica il prezzo di mercato per ricavare la volatilità implicita.</p>`);
     const calc = () => {
       const v = Object.fromEntries(['S', 'K', 'days', 'vol', 'r', 'div', 'mkt'].map(x => [x, parse($('#o-' + x).value)])); v.type = $('#o-type').value; v.div ||= 0; v.r ||= 0;
       const o = option(v), iv = v.mkt > 0 ? impliedVol(v, v.mkt) : undefined; $('#o-out').textContent = o ? num(o.price, 4) : '–';
@@ -399,7 +406,7 @@ export const views = {
 
   async obbligazioni(ctx) {
     ctx.title('Obbligazioni'); const f = (id, n, v) => h`<label class="l">${n}<input class="in" id="b-${id}" inputmode="decimal" value="${v}"></label>`;
-    ctx.el.innerHTML = panel('Calcolatore di obbligazioni', h`<form class="f" id="bf"><label class="l full">Calcola<select class="in" id="b-mode"><option value="y">il prezzo dal rendimento</option><option value="p">il rendimento dal prezzo</option></select></label>${f('coupon', 'Cedola annua %', '3,5')}${f('years', 'Anni alla scadenza', 10)}<label class="l">Cedole l'anno<select class="in" id="b-freq"><option>1</option><option selected>2</option><option>4</option></select></label><label class="l"><span id="b-l"></span><input class="in" id="b-x" inputmode="decimal" value="3,8"></label></form><div class="res"><span id="b-n"></span><b id="b-out"></b></div><div class="kv" id="b-g"></div><p class="note">Per 100 di valore nominale, a inizio cedola e senza rateo.</p>`);
+    ctx.el.innerHTML = String(raw('<div class="tabs"><a href="#tassi">Tassi</a><a href="#spread">Spread</a><a href="#obbligazioni" aria-current="page">Calcolatore</a></div>')) + panel('Calcolatore di obbligazioni', h`<form class="f" id="bf"><label class="l full">Calcola<select class="in" id="b-mode"><option value="y">il prezzo dal rendimento</option><option value="p">il rendimento dal prezzo</option></select></label>${f('coupon', 'Cedola annua %', '3,5')}${f('years', 'Anni alla scadenza', 10)}<label class="l">Cedole l'anno<select class="in" id="b-freq"><option>1</option><option selected>2</option><option>4</option></select></label><label class="l"><span id="b-l"></span><input class="in" id="b-x" inputmode="decimal" value="3,8"></label></form><div class="res"><span id="b-n"></span><b id="b-out"></b></div><div class="kv" id="b-g"></div><p class="note">Per 100 di valore nominale, a inizio cedola e senza rateo.</p>`);
     const calc = () => {
       const m = $('#b-mode').value, p = { coupon: parse($('#b-coupon').value), years: parse($('#b-years').value), freq: +$('#b-freq').value }, x = parse($('#b-x').value);
       $('#b-l').textContent = m === 'y' ? 'Rendimento %' : 'Prezzo'; $('#b-n').textContent = m === 'y' ? 'Prezzo' : 'Rendimento a scadenza';
@@ -434,6 +441,9 @@ export const views = {
     catch (e) { console.error(e); if (ctx.alive()) ctx.el.innerHTML = panel('Dashboard', raw('<p class="err">La dashboard non si è caricata. Controlla la connessione e riapri questa schermata.</p>')); }
   },
 
+  tassi: lazy('Tassi', () => import('./pro.js'), 'tassi'), spread: lazy('Spread', () => import('./pro.js'), 'spread'), strategie: lazy('Strategie con opzioni', () => import('./pro.js'), 'strategie'), rischio: lazy('Rischio di portafoglio', () => import('./pro.js'), 'rischio'), laboratorio: lazy('Laboratorio', () => import('./pro.js'), 'laboratorio'),
+  assistente: lazy('Assistente', () => import('./aiuto.js'), 'assistente'), condividi: lazy('Condividi', () => import('./aiuto.js'), 'condividi'), esporta: lazy('Dati per Excel', () => import('./aiuto.js'), 'esporta'), scuola: lazy('Scuola', () => import('./aiuto.js'), 'scuola'),
+
   // Il mappamondo si carica solo quando serve.
   async mappamondo(ctx, [place]) {
     ctx.title('Mappamondo'); ctx.el.innerHTML = panel('Mappamondo', wait);
@@ -463,7 +473,8 @@ export const views = {
     ctx.el.innerHTML = h`<div class="grid">${step('1. Azioni e notizie: Finnhub', 'finnhub.io', 'https://finnhub.io/register', 'fh', S.keys.fh, 'Quotazioni USA in tempo reale, notizie, bilanci, analisti e calendari. Registrati, copia la chiave dalla pagina iniziale e incollala qui.')}
       ${step('2. Grafici storici: Twelve Data', 'twelvedata.com', 'https://twelvedata.com/register', 'td', S.keys.td, 'Serve per i grafici di azioni e cambi. Senza, i grafici crypto funzionano comunque.')}
       ${step('3. Aerei sul mappamondo: FlyItalyADSB', 'flyitalyadsb.com', 'https://flyitalyadsb.com/it/dati/api/#api-key', 'fa', S.keys.fa || '', 'Aerei e rotte in volo. Entra con Google o con la tua email: la chiave compare una volta sola, copiala e incollala qui.')}
-      ${panel('Fonti e aggiornamento', h`<table><tbody>${[['Azioni USA', 'Finnhub, flusso in tempo reale fino a 50 titoli'], ['Mappamondo', 'FlyItalyADSB (aerei), Transitous (treni e traghetti), Digitraffic (navi del Baltico)'], ['Crypto', 'Binance, flusso in tempo reale'], ['Opzioni crypto', 'Deribit, ogni 10-60 secondi'], ['Notizie', 'Finnhub, ogni 60 secondi, e Financial Juice dal vivo, in inglese'], ['Cambi', 'BCE via Frankfurter, una volta al giorno'], ['Storico', `Twelve Data, ${tdUsed()} richieste su 800 usate oggi`]].map(([a, b]) => h`<tr><td><b>${a}</b></td><td class="dim">${b}</td></tr>`)}</tbody></table>`)}
+      ${step('4. Assistente: Claude (facoltativo, a pagamento)', 'platform.claude.com', 'https://platform.claude.com/settings/keys', 'ai', S.keys.ai || '', 'Serve per parlare liberamente con l\'assistente. È a consumo: si carica un credito sul sito e ogni risposta costa in genere pochi centesimi. È separato dall\'abbonamento a Claude. Imposta un limite di spesa sul sito e non dare la chiave a nessuno.')}
+      ${panel('Fonti e aggiornamento', h`<table><tbody>${[['Azioni USA', 'Finnhub, flusso in tempo reale fino a 50 titoli'], ['Mappamondo', 'FlyItalyADSB (aerei), Transitous (treni e traghetti), Digitraffic (navi del Baltico)'], ['Crypto', 'Binance, flusso in tempo reale'], ['Opzioni crypto', 'Deribit, ogni 10-60 secondi'], ['Tassi', 'Fed di New York, BCE e Fed tramite DBnomics (Treasury, con qualche settimana di ritardo)'], ['Notizie', 'Finnhub, ogni 60 secondi, e Financial Juice dal vivo, in inglese'], ['Cambi', 'BCE via Frankfurter, una volta al giorno'], ['Storico', `Twelve Data, ${tdUsed()} richieste su 800 usate oggi`]].map(([a, b]) => h`<tr><td><b>${a}</b></td><td class="dim">${b}</td></tr>`)}</tbody></table>`)}
       ${panel('Aspetto', h`<div class="pad"><label class="l" style="margin-bottom:10px">Tema<select class="in" id="th">${[['cobalto', 'Cobalto'], ['notte', 'Notte'], ['petrolio', 'Petrolio']].map(([k, n]) => h`<option value="${k}" ${k === (S.theme || 'cobalto') ? raw('selected') : ''}>${n}</option>`)}</select></label><button class="btn" id="dn" aria-pressed="${!!S.dense}">${S.dense ? 'Usa righe comode' : 'Usa la vista compatta'}</button><p class="note" style="padding:8px 0 0">La vista compatta mostra molte più righe per schermata.</p></div>`)}
       ${panel('Copia dei tuoi dati', h`<div class="pad"><label class="l">Liste, posizioni e avvisi, senza chiavi<textarea id="bk" spellcheck="false">${exportData()}</textarea></label><div class="acts"><button class="btn" id="cp">Copia</button><button class="btn" id="im">Ripristina da questo testo</button></div></div>`)}</div>
       <section><p class="note">Le chiavi restano su questo dispositivo e vengono inviate solo alla fonte a cui appartengono. Dati a scopo informativo, non consulenza finanziaria. Grafici: Lightweight Charts™, © TradingView, Inc. <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="text-decoration:underline">tradingview.com</a></p></section>`;
@@ -486,18 +497,50 @@ export function setTheme() {
   const r = document.documentElement; r.dataset.theme = S.theme || 'cobalto';
   $('meta[name=theme-color]').content = getComputedStyle(r).getPropertyValue('--bg').trim();
 }
-export const FUNCS = [
-  { n: 'Mercati', d: 'Quadro generale dal vivo', go: '#mercati', k: 'mercati indici borse settori' }, { n: 'Lista', d: 'I titoli che segui', go: '#lista', k: 'lista preferiti' },
-  { n: 'Dashboard', d: 'Quadro, volatilità, analisi, book', go: '#dashboard', k: 'dashboard cruscotto quadro' }, { n: 'Superficie di volatilità', d: 'Opzioni crypto in 3D, curve e scambi', go: '#dashboard/volatilita', k: 'volatilita volatilità superficie sorriso' }, { n: 'Analisi grafica', d: 'Volumi per prezzo, distribuzione, correlazioni', go: '#dashboard/analisi', k: 'analisi distribuzione correlazioni' }, { n: 'Libro degli ordini', d: 'Profondità e scambi crypto', go: '#dashboard/book', k: 'book ordini profondita profondità' },
-  { n: 'Notizie', d: 'Ultime notizie per tema', go: '#notizie', k: 'notizie news' }, { n: 'Portafoglio', d: 'Guadagni e perdite dal vivo', go: '#portafoglio', k: 'portafoglio posizioni' },
-  { n: 'Selezione titoli', d: 'Filtra per P/E, dividendo, crescita', go: '#selezione', k: 'selezione filtri screener classifica' }, { n: 'Confronto', d: 'Fino a quattro rendimenti', go: '#confronto', k: 'confronto confronta' },
-  { n: 'Mappa del mercato', d: 'Riquadri per peso e variazione', go: '#mappa', k: 'mappa heatmap' }, { n: 'Multigrafico', d: 'Fino a sei grafici insieme', go: '#multigrafico', k: 'multigrafico multi' },
-  { n: 'Mappamondo', d: 'Aerei, treni e navi in movimento', go: '#mappamondo', k: 'mappamondo globo voli aerei treni navi rotte trasporti' }, { n: 'Classifica crypto', d: 'Rialzi, ribassi, volumi', go: '#crypto', k: 'crypto criptovalute classifica' }, { n: 'Cambi', d: 'Convertitore e tabella', go: '#cambi', k: 'cambi valute convertitore' },
-  { n: 'Utili in arrivo', d: 'Calendario delle trimestrali', go: '#calendario', k: 'calendario trimestrali utili' }, { n: 'Nuove quotazioni', d: 'Calendario delle IPO', go: '#calendario/ipo', k: 'ipo quotazioni' },
-  { n: 'Dati economici', d: 'Inflazione, lavoro, banche centrali', go: '#calendario/macro', k: 'macro economia inflazione tassi' }, { n: 'Financial Juice', d: 'Titoli flash in tempo reale', go: '#notizie/flash', k: 'flash juice squawk' },
-  { n: 'Avvisi', d: 'Soglie di prezzo', go: '#avvisi', k: 'avvisi avviso allarme' }, { n: 'Opzioni', d: 'Valore, greche, volatilità', go: '#opzioni', k: 'opzioni greche call put' },
-  { n: 'Obbligazioni', d: 'Prezzo, rendimento, duration', go: '#obbligazioni', k: 'obbligazioni bond duration rendimento' }, { n: 'Impostazioni', d: 'Chiavi, fonti, copia dati', go: '#impostazioni', k: 'impostazioni chiave fonti' },
+export const GROUPS = [
+  ['Mercati e macro', [
+    { n: 'Mercati', d: 'Quadro generale dal vivo', go: '#mercati', k: 'mercati indici borse settori' },
+    { n: 'Dashboard', d: 'Quadro, volatilità, analisi, book', go: '#dashboard', k: 'dashboard cruscotto quadro' },
+    { n: 'Lista', d: 'I titoli che segui', go: '#lista', k: 'lista preferiti' },
+    { n: 'Notizie', d: 'Ultime notizie per tema', go: '#notizie', k: 'notizie news' },
+    { n: 'Financial Juice', d: 'Titoli flash in tempo reale', go: '#notizie/flash', k: 'flash juice squawk' },
+    { n: 'Mappa del mercato', d: 'Riquadri per peso e variazione', go: '#mappa', k: 'mappa heatmap' },
+    { n: 'Tassi', d: 'Fed, BCE, curve e spread BTP-Bund', go: '#tassi', k: 'tassi tasso treasury bund btp euribor curva fed bce monetario' },
+    { n: 'Dati economici', d: 'Inflazione, lavoro, banche centrali', go: '#calendario/macro', k: 'macro economia inflazione tassi' },
+    { n: 'Cambi', d: 'Convertitore e tabella', go: '#cambi', k: 'cambi valute convertitore' },
+    { n: 'Classifica crypto', d: 'Rialzi, ribassi, volumi', go: '#crypto', k: 'crypto criptovalute classifica' },
+    { n: 'Mappamondo', d: 'Aerei, treni e navi in movimento', go: '#mappamondo', k: 'mappamondo globo voli aerei treni navi rotte trasporti' },
+  ]],
+  ['Aziende', [
+    { n: 'Selezione titoli', d: 'Filtra per P/E, dividendo, crescita', go: '#selezione', k: 'selezione filtri screener classifica' },
+    { n: 'Confronto', d: 'Fino a quattro rendimenti', go: '#confronto', k: 'confronto confronta' },
+    { n: 'Utili in arrivo', d: 'Calendario delle trimestrali', go: '#calendario', k: 'calendario trimestrali utili' },
+    { n: 'Nuove quotazioni', d: 'Calendario delle IPO', go: '#calendario/ipo', k: 'ipo quotazioni' },
+    { n: 'Analisi grafica', d: 'Volumi per prezzo, distribuzione, correlazioni', go: '#dashboard/analisi', k: 'analisi distribuzione correlazioni' },
+    { n: 'Multigrafico', d: 'Fino a sei grafici insieme', go: '#multigrafico', k: 'multigrafico multi' },
+  ]],
+  ['Reddito fisso, derivati e rischio', [
+    { n: 'Obbligazioni', d: 'Prezzo, rendimento, duration', go: '#obbligazioni', k: 'obbligazioni bond duration rendimento' },
+    { n: 'Spread obbligazionario', d: 'Rendimento in più rispetto ai titoli di Stato', go: '#spread', k: 'spread zspread' },
+    { n: 'Opzioni', d: 'Valore, greche, volatilità', go: '#opzioni', k: 'opzioni greche call put' },
+    { n: 'Strategie con opzioni', d: 'Più opzioni insieme, guadagni e perdite', go: '#strategie', k: 'strategie strategia straddle condor' },
+    { n: 'Superficie di volatilità', d: 'Opzioni crypto in 3D, curve e scambi', go: '#dashboard/volatilita', k: 'volatilita volatilità superficie sorriso' },
+    { n: 'Libro degli ordini', d: 'Profondità e scambi crypto', go: '#dashboard/book', k: 'book ordini profondita profondità' },
+    { n: 'Portafoglio', d: 'Guadagni e perdite dal vivo', go: '#portafoglio', k: 'portafoglio posizioni' },
+    { n: 'Rischio di portafoglio', d: 'Perdita possibile e prove di stress', go: '#rischio', k: 'rischio var stress' },
+  ]],
+  ['Strumenti e dati', [
+    { n: 'Assistente', d: 'Fai una domanda in italiano', go: '#assistente', k: 'assistente chiedi domanda claude ai' },
+    { n: 'Laboratorio', d: 'Prova una strategia sul passato', go: '#laboratorio', k: 'laboratorio backtest quantitativa quant' },
+    { n: 'Avvisi', d: 'Soglie di prezzo', go: '#avvisi', k: 'avvisi avviso allarme' },
+    { n: 'Condividi', d: 'Invia una scheda con WhatsApp o Mail', go: '#condividi', k: 'condividi invia messaggio chat' },
+    { n: 'Dati per Excel', d: 'Prezzi, storico, bilanci in un file', go: '#esporta', k: 'esporta excel fogli scarica' },
+    { n: 'Scuola', d: 'Percorsi guidati e domande', go: '#scuola', k: 'scuola impara corso guida aiuto' },
+    { n: 'Glossario', d: 'I termini spiegati in breve', go: '#scuola/glossario', k: 'glossario termini significato' },
+    { n: 'Impostazioni', d: 'Chiavi, fonti, copia dati', go: '#impostazioni', k: 'impostazioni chiave fonti' },
+  ]],
 ];
+export const FUNCS = GROUPS.flatMap(g => g[1]);
 
 export const parse = s => { s = String(s ?? '').trim().replace(/[\s']/g, ''); if (!s) return NaN; const c = s.lastIndexOf(','), d = s.lastIndexOf('.'); s = c > d ? s.replace(/\./g, '').replace(',', '.') : c >= 0 ? s.replace(/,/g, '') : s; return Number(s); };
 const FIAT = ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'CNY', 'CAD', 'AUD', 'SEK', 'NOK', 'DKK', 'PLN', 'NZD', 'TRY', 'BRL', 'INR', 'MXN', 'KRW', 'ZAR', 'HKD', 'SGD'];
@@ -656,10 +699,6 @@ const stockTabs = {
       ${g('Redditività e solidità', [['Margine lordo', P(m.grossMarginTTM)], ['Margine operativo', P(m.operatingMarginTTM)], ['Margine netto', P(m.netProfitMarginTTM)], ['ROE', P(m.roeTTM)], ['ROA', P(m.roaTTM)], ['Debito / patrimonio', num(m['totalDebt/totalEquityQuarterly'])], ['Liquidità corrente', num(m.currentRatioQuarterly)], ['Crescita ricavi', pct(m.revenueGrowthTTMYoy)]])}
       ${g('Andamento', [['5 giorni', pct(m['5DayPriceReturnDaily'])], ['13 settimane', pct(m['13WeekPriceReturnDaily'])], ['26 settimane', pct(m['26WeekPriceReturnDaily'])], ['1 anno', pct(m['52WeekPriceReturnDaily'])], ['Da inizio anno', pct(m.yearToDatePriceReturnDaily)], ['Beta', num(m.beta)], ['Volume medio 10 gg', big(m['10DayAverageTradingVolume'] * 1e6)], ['Volume medio 3 mesi', big(m['3MonthAverageTradingVolume'] * 1e6)]])}`;
   },
-  async utili(id) {
-    const r = await api.earnings(id); if (!r.length) return h`<p class="err">Nessun dato sugli utili.</p>`;
-    return h`<table><thead><tr><th>Trimestre<th class="r">Previsto<th class="r">Effettivo<th class="r">Sorpresa</tr></thead><tbody>${r.map(x => h`<tr><td>${day(x.period)}</td><td class="r">${num(x.estimate)}</td><td class="r"><b>${num(x.actual)}</b></td><td class="r"><span class="pill ${sgn(x.surprisePercent)}">${pct(x.surprisePercent)}</span></td></tr>`)}</tbody></table><p class="note">Utile per azione, in dollari.</p>`;
-  },
   async analisti(id) {
     const r = (await api.recs(id)).slice(0, 4); if (!r.length) return h`<p class="err">Nessun giudizio degli analisti.</p>`;
     const K = [['strongBuy', 'Compra con forza', 'var(--up)'], ['buy', 'Compra', '#23806c'], ['hold', 'Mantieni', '#6d8583'], ['sell', 'Vendi', '#a94a3c'], ['strongSell', 'Vendi con forza', 'var(--down)']];
@@ -675,4 +714,4 @@ const stockTabs = {
     return h`<table><tbody>${r.map(x => { const u = safeUrl(x.reportUrl) || safeUrl(x.filingUrl); return h`<tr><td><b>${x.form}</b><small>${N[x.form] || ''}</small></td><td class="r">${day(x.filedDate)}</td><td class="r">${u ? h`<a class="btn" href="${u}" target="_blank" rel="noopener">Apri</a>` : ''}</td></tr>`; })}</tbody></table>`;
   },
 };
-export const TAB_WORDS = { analisi: 'analisi', stagionalità: 'analisi', rischio: 'analisi', concorrenti: 'concorrenti',  grafico: 'grafico', notizie: 'notizie', news: 'notizie', dati: 'dati', profilo: 'profilo', utili: 'utili', analisti: 'analisti', bilancio: 'bilancio', bilanci: 'bilancio', documenti: 'documenti', sec: 'documenti', insider: 'insider', scambi: 'scambi', book: 'book' };
+export const TAB_WORDS = { rapporto: 'rapporto', ricerca: 'rapporto', stime: 'utili', analisi: 'analisi', stagionalità: 'analisi', rischio: 'analisi', concorrenti: 'concorrenti',  grafico: 'grafico', notizie: 'notizie', news: 'notizie', dati: 'dati', profilo: 'profilo', utili: 'utili', analisti: 'analisti', bilancio: 'bilancio', bilanci: 'bilancio', documenti: 'documenti', sec: 'documenti', insider: 'insider', scambi: 'scambi', book: 'book' };
