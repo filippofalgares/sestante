@@ -15,6 +15,17 @@
 <link rel="apple-touch-icon" href="icons/180.png">
 <link rel="icon" href="icons/192.png">
 <link rel="stylesheet" href="style.css">
+<link rel="preload" href="fonts/plex-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/plex-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/store.js">
+<link rel="modulepreload" href="js/api.js">
+<link rel="modulepreload" href="js/views.js">
+<link rel="modulepreload" href="js/charts.js">
+<link rel="modulepreload" href="js/calc.js">
+<link rel="preconnect" href="https://finnhub.io" crossorigin>
+<link rel="preconnect" href="https://data-api.binance.vision" crossorigin>
+<link rel="preconnect" href="https://api.twelvedata.com" crossorigin>
 </head>
 <body>
 <header>
@@ -33,7 +44,6 @@
 </nav>
 <dialog id="sheet"></dialog>
 <div id="toast" role="status"></div>
-<script src="vendor/lightweight-charts.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

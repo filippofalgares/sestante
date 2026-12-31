@@ -36,3 +36,7 @@ Crypto e cambi funzionano senza chiavi.
 `python3 -m http.server` nella cartella, poi http://localhost:8000. Dopo una modifica aumenta `V` in `sw.js`.
 
 Librerie incluse: Lightweight Charts™ di TradingView (Apache 2.0) e IBM Plex Sans Condensed (OFL). Le licenze sono in `vendor` e `fonts`.
+
+## Velocità
+
+I file dell'app e le ultime risposte delle fonti restano sul dispositivo. All'apertura compaiono subito gli ultimi dati visti, con il loro orario, e vengono sostituiti appena arrivano quelli nuovi. A ogni pubblicazione va aumentato il numero `V` in `sw.js`: senza, chi ha già l'app non riceve i file nuovi.

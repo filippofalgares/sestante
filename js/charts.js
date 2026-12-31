@@ -1,6 +1,12 @@
 import { S, save, h, num, price, big, isFx, isX } from './store.js';
-import { candles, quotes, TF, bus } from './api.js';
-const LC = window.LightweightCharts;
+import { candles, quotes, TF, bus, ApiError } from './api.js';
+// La libreria dei grafici si carica al primo uso, o in anticipo quando l'app è ferma.
+let LC = window.LightweightCharts, lib;
+export const loadCharts = () => lib ??= LC ? Promise.resolve() : new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = 'vendor/lightweight-charts.js';
+  s.onload = () => { LC = window.LightweightCharts; ok(); }; s.onerror = () => { lib = null; s.remove(); no(new ApiError('rete', 'Non riesco a caricare i grafici. Controlla la connessione.')); };
+  document.head.append(s);
+});
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const tzShift = t => t - new Date(t * 1000).getTimezoneOffset() * 60;
 
@@ -69,13 +75,14 @@ export function slotOf(last, step, ms, stock) {
   if (step === 604800) return last + Math.floor((d - last) / step) * step;
   const m = new Date(d * 1000); return Math.max(last, Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), 1) / 1000);
 }
-export async function priceChart(el, legend, id, alive) {
-  const { tf, ind } = S.chart, data = await candles(id, tf, alive);
+// `before` toglie il grafico precedente solo quando quello nuovo è pronto.
+export async function priceChart(el, legend, id, alive, old, before) {
+  const { tf, ind } = S.chart, [data] = await Promise.all([candles(id, tf, alive, old), loadCharts()]);
   const type = data.daily ? 'area' : TYPES[S.chart.type] ? S.chart.type : 'candele'; // la BCE dà un solo valore al giorno: niente candele
   if (!alive() || !data.bars.length) return data.bars.length ? null : { empty: true };
   const intraday = data.step < 86400;
   const bars = data.bars.map(b => ({ ...b, time: intraday ? tzShift(b.time) : b.time }));
-  el.textContent = '';
+  before?.(); el.textContent = ''; el.classList.remove('busy');
   const chart = base(el), up = css('--up'), dn = css('--down');
   const last = bars.at(-1).close, digits = isFx(id) ? (last >= 20 ? 3 : 5) : last >= 1 ? 2 : last >= .01 ? 4 : 8;
   const fmt = { priceFormat: { type: 'custom', minMove: 10 ** -digits, formatter: v => num(v, digits) } };
@@ -142,7 +149,7 @@ export async function priceChart(el, legend, id, alive) {
 
   let lastCalc = 0;
   const onQuote = e => {
-    if (e.detail !== id || data.daily) return;
+    if (e.detail !== id || data.daily || data.fresh) return; // uno storico vecchio non si allunga con il prezzo di adesso
     const q = quotes.get(id); if (!q?.p || q.stale || !q.t) return;
     let b = bars.at(-1);
     const slot = slotOf(b.time, data.step, q.t, !isX(id));
@@ -154,12 +161,13 @@ export async function priceChart(el, legend, id, alive) {
     if (cross < 0) showLegend(-1);
   };
   bus.addEventListener('quote', onQuote);
-  return { src: data.src, bars, intraday, digits, place(done) { placing = done; }, destroy() { bus.removeEventListener('quote', onQuote); chart.remove(); } };
+  let gone = false;
+  return { at: data.at, fresh: data.fresh, src: data.src, bars, intraday, digits, place(done) { placing = done; }, destroy() { if (gone) return; gone = true; bus.removeEventListener('quote', onQuote); chart.remove(); } };
 }
 
 // Confronto: ogni serie parte da 0% all'inizio del periodo comune.
 export async function compareChart(el, ids, tf, alive) {
-  const res = await Promise.allSettled(ids.map(i => candles(i, tf, alive)));
+  const [res] = await Promise.all([Promise.allSettled(ids.map(i => candles(i, tf, alive))), loadCharts()]);
   if (!alive()) return null;
   const ok = res.map((r, i) => r.status === 'fulfilled' && r.value.bars.length ? { id: ids[i], k: i, bars: r.value.bars.slice(-r.value.show), step: r.value.step } : null).filter(Boolean);
   const errors = res.map((r, i) => r.status === 'rejected' ? { id: ids[i], msg: r.reason.message } : null).filter(Boolean);
@@ -192,13 +200,13 @@ export function correlation(A, B) {
   const mean = a => a.reduce((s, v) => s + v, 0) / a.length, mx = mean(x), my = mean(y); let xy = 0, xx = 0, yy = 0;
   x.forEach((v, i) => { xy += (v - mx) * (y[i] - my); xx += (v - mx) ** 2; yy += (y[i] - my) ** 2; }); return xx && yy ? xy / Math.sqrt(xx * yy) : null;
 }
-export async function miniChart(el, id, tf, alive) {
-  const d = await candles(id, tf, alive); if (!alive()) return; el.textContent = ''; if (!d.bars.length) return;
+export async function miniChart(el, id, tf, alive, old, before) {
+  const [d] = await Promise.all([candles(id, tf, alive, old), loadCharts()]); if (!alive()) return; before?.(); el.textContent = ''; el.classList.toggle('stale', !!d.fresh); if (!d.bars.length) return;
   const chart = base(el), bars = d.bars.slice(-d.show).map(b => ({ ...b, time: d.step < 86400 ? tzShift(b.time) : b.time })), up = css('--up'), dn = css('--down');
   chart.applyOptions({ handleScroll: false, handleScale: false, layout: { attributionLogo: false } });
   const s = chart.addSeries(LC.CandlestickSeries, { upColor: up, downColor: dn, wickUpColor: up, wickDownColor: dn, borderVisible: false, priceFormat: { type: 'custom', minMove: 1e-8, formatter: v => price(v, id) } });
   s.setData(bars); chart.timeScale().fitContent();
-  const on = e => { if (e.detail !== id || d.daily) return; const q = quotes.get(id); let b = bars.at(-1); if (!q?.p || q.stale || !q.t) return; const t = slotOf(b.time, d.step, q.t, !isX(id)); if (t == null) return; if (t > b.time) bars.push(b = { time: t, open: q.p, high: q.p, low: q.p, close: q.p }); b.close = q.p; b.high = Math.max(b.high, q.p); b.low = Math.min(b.low, q.p); s.update(b); };
-  bus.addEventListener('quote', on); return () => { bus.removeEventListener('quote', on); chart.remove(); };
+  const on = e => { if (e.detail !== id || d.daily || d.fresh) return; const q = quotes.get(id); let b = bars.at(-1); if (!q?.p || q.stale || !q.t) return; const t = slotOf(b.time, d.step, q.t, !isX(id)); if (t == null) return; if (t > b.time) bars.push(b = { time: t, open: q.p, high: q.p, low: q.p, close: q.p }); b.close = q.p; b.high = Math.max(b.high, q.p); b.low = Math.min(b.low, q.p); s.update(b); };
+  bus.addEventListener('quote', on); return Object.assign(() => { bus.removeEventListener('quote', on); chart.remove(); }, { fresh: d.fresh });
 }
 export { TF };

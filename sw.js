@@ -1,10 +1,16 @@
-// Conserva solo i file dell'app. Le risposte delle fonti dati non passano mai dalla cache.
-const V = 'sestante-8';
+// I file dell'app si leggono dalla copia sul dispositivo: l'apertura non aspetta la rete.
+// Una versione nuova si scarica in disparte e parte alla riapertura, o subito se l'utente tocca "Aggiorna".
+// Le risposte delle fonti dati non passano mai da qui.
+const V = 'sestante-9';
 const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'vendor/lightweight-charts.js', 'fonts/plex-400.woff2', 'fonts/plex-600.woff2', 'icons/180.png', 'icons/192.png', ...['main', 'views', 'charts', 'api', 'store', 'calc'].map(f => `js/${f}.js`)];
-self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
+// `?v=` evita di mescolare file di versioni diverse rimasti nelle cache intermedie.
+self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => Promise.all(FILES.map(async f => {
+  const r = await fetch(`${f}?v=${V}`, { cache: 'reload' }); if (!r.ok) throw Error(f + ' ' + r.status); await c.put(f, r);
+})))));
+self.addEventListener('message', e => { if (e.data === 'aggiorna') self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(fetch(e.request.url, { cache: 'no-cache' }).then(r => { if (r.ok) { const c = r.clone(); e.waitUntil(caches.open(V).then(x => x.put(e.request, c))); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true })));
+  e.respondWith(caches.open(V).then(c => c.match(e.request, { ignoreSearch: true })).then(r => r || fetch(e.request)));
 });
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then(c => c[0] ? c[0].focus() : self.clients.openWindow('./'))); });

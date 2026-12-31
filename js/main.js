@@ -1,5 +1,6 @@
 import { S, save, isX, isStock, cleanId, label, h, price } from './store.js';
 import { api, bus, quotes, conn, stream, reconnect, refreshQuotes, persistQuotes } from './api.js';
+import { loadCharts } from './charts.js';
 import { views, FUNCS, TAB_WORDS, TAPE, paint, cell, href, openNews, setTheme, resolveId, known, nameOf, learn } from './views.js';
 
 const $ = s => document.querySelector(s), view = $('#view');
@@ -42,7 +43,7 @@ document.addEventListener('click', e => {
 const dirty = new Set(); let raf = 0;
 bus.addEventListener('quote', e => {
   dirty.add(e.detail); checkAlerts(e.detail);
-  raf ||= requestAnimationFrame(() => { raf = 0; dirty.forEach(id => paint(id)); dirty.clear(); });
+  raf ||= requestAnimationFrame(() => { raf = 0; paint(dirty); dirty.clear(); });
 });
 function checkAlerts(id) {
   const q = quotes.get(id); if (!q || q.stale) return;
@@ -126,4 +127,21 @@ function fitScreen() {
 }
 fitScreen(); addEventListener('resize', fitScreen); addEventListener('orientationchange', () => setTimeout(fitScreen, 300)); addEventListener('pageshow', fitScreen);
 showConn(); route();
-if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+setTimeout(() => loadCharts().catch(() => {}), 1200);
+
+// ---- Versione nuova dell'app ----
+// Si scarica in disparte e parte da sola alla riapertura; il pulsante la applica subito.
+if ('serviceWorker' in navigator && isSecureContext) {
+  const sw = navigator.serviceWorker; let asked = false, told = null, seen = Date.now();
+  sw.addEventListener('controllerchange', () => { if (asked) location.reload(); });
+  sw.register('sw.js').then(reg => {
+    if (!reg) return;
+    const tell = () => {
+      const w = reg.waiting; if (!w || !sw.controller || told === w) return; told = w;
+      const d = document.createElement('div'), b = document.createElement('button'); d.append('Nuova versione pronta', b); b.className = 'btn'; b.textContent = 'Aggiorna';
+      b.onclick = () => { asked = true; b.disabled = true; w.postMessage('aggiorna'); }; $('#toast').append(d); setTimeout(() => d.remove(), 20000);
+    };
+    tell(); reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') tell(); }); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - seen > 6e5) { seen = Date.now(); reg.update().catch(() => {}); } });
+  }, () => {});
+}

@@ -66,12 +66,16 @@ export const big = v => {
   for (const [n, s] of [[1e12, ' bln'], [1e9, ' mld'], [1e6, ' mln'], [1e3, ' mila']]) if (a >= n) return num(v / n, 2) + s;
   return num(v, a < 10 && a % 1 ? 2 : 0);
 };
-export const hm = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-export const hms = t => new Date(t).toLocaleTimeString('it-IT');
+const df = o => { const f = new Intl.DateTimeFormat('it-IT', o); return t => f.format(t); };
+export const hm = df({ hour: '2-digit', minute: '2-digit' });
+export const hms = df({ hour: 'numeric', minute: 'numeric', second: 'numeric' });
+const dLong = df({ day: 'numeric', month: 'short', year: 'numeric' }), dShort = df({ day: 'numeric', month: 'short' });
+// Ora di un dato: solo l'ora se è di oggi, altrimenti anche il giorno.
+export const when = t => (new Date(t).toDateString() === new Date().toDateString() ? 'delle ' : `del ${dShort(t)}, `) + hm(t);
 export const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); };
-export const day = s => { if (!s) return '–'; const d = new Date(String(s).slice(0, 10) + 'T12:00'); return isNaN(d) ? '–' : d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }); };
+export const day = s => { if (!s) return '–'; const d = new Date(String(s).slice(0, 10) + 'T12:00'); return isNaN(d) ? '–' : dLong(d); };
 export const ago = ts => {
   const m = Math.max(0, (Date.now() - ts) / 6e4);
-  return m < 1 ? 'adesso' : m < 60 ? `${m | 0} min fa` : m < 1440 ? `${m / 60 | 0} h fa` : new Date(ts).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+  return m < 1 ? 'adesso' : m < 60 ? `${m | 0} min fa` : m < 1440 ? `${m / 60 | 0} h fa` : dShort(ts);
 };

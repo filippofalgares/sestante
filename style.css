@@ -104,3 +104,5 @@ html.app,html.app body{height:var(--vh,100vh)}html.app header{padding-top:calc(e
 @media(orientation:landscape){html.app header{padding-top:calc(env(safe-area-inset-top,0px) + 8px)}}
 .chart.busy{padding:16px;text-align:center}
 .fj iframe{display:block;width:100%;border:0;background:var(--panel);color-scheme:light}
+.cw{position:relative}#cn{position:absolute;z-index:4;left:8px;top:6px;margin:0;padding:3px 8px;font-size:13px;color:var(--ink);background:var(--head);border-radius:4px;pointer-events:none}#cn:empty{display:none}
+#toast .btn{pointer-events:auto;margin-left:12px;color:inherit;background:none;border-color:currentColor}

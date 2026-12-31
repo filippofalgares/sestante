@@ -1,5 +1,5 @@
-import { S, save, uid, cleanId, isX, isFx, isStock, label, ccyOf, cryptoParts, h, raw, safeUrl, num, price, pct, big, hm, hms, day, daysAgo, ymd, ago, exportData, importData } from './store.js';
-import { api, candles, ecb, quotes, failed, bus, waiting, tdUsed, tdEta, testKeys, clearCache } from './api.js';
+import { S, save, uid, cleanId, isX, isFx, isStock, label, ccyOf, cryptoParts, h, raw, safeUrl, num, price, pct, big, hm, hms, day, when, daysAgo, ymd, ago, exportData, importData } from './store.js';
+import { api, candles, ecb, watch, spare, OLD, quotes, failed, bus, waiting, tdUsed, tdEta, testKeys, clearCache } from './api.js';
 import { priceChart, compareChart, ratioChart, correlation, miniChart, IND, TF, TYPES, SCALES } from './charts.js';
 import { option, impliedVol, bond, bondYield } from './calc.js';
 
@@ -18,31 +18,49 @@ export const cell = (id, f, cls = '') => {
 };
 const range = id => h`<span class="rng" data-q="${id}" data-f="rng" role="img" aria-label="Posizione tra minimo e massimo"><i style="${quotes.get(id)?.h ? '' : 'display:none;'}left:${rngPos(quotes.get(id))}%"></i></span>`;
 const rngPos = q => q && q.h > q.l ? Math.max(0, Math.min(100, (q.p - q.l) / (q.h - q.l) * 100)) : 50;
-export function paint(id, root = document) {
-  const q = quotes.get(id);
-  for (const e of $$(`[data-q="${id}"]`, root)) {
-    const f = e.dataset.f;
+// `ids` è un titolo o un insieme di titoli: una sola passata sulla pagina e un solo ricalcolo per tutti.
+export function paint(ids, root = document) {
+  const one = typeof ids === 'string', flash = [];
+  for (const e of $$(one ? `[data-q="${ids}"]` : '[data-q]', root)) {
+    const id = e.dataset.q; if (!one && !ids.has(id)) continue;
+    const q = quotes.get(id), f = e.dataset.f;
     if (f === 'rng') { e.firstChild.style.display = q?.h ? '' : 'none'; e.firstChild.style.left = rngPos(q) + '%'; continue; }
     if (q?.p == null) { e.textContent = failed.get(id) || '–'; continue; }
     const t = FIELD[f](q, id), old = e.textContent; if (t === old && !e.classList.contains('stale')) continue;
     e.textContent = t;
     e.className = `${e.dataset.c || ''} ${f === 'pct' || f === 'chg' ? sgn(q.chg) : ''}`;
-    if (f === 'p' && q.dir && old !== '–') { void e.offsetWidth; e.classList.add(q.dir > 0 ? 'f1' : 'f2'); }
+    if (f === 'p' && q.dir && old !== '–') flash.push([e, q.dir > 0 ? 'f1' : 'f2']);
   }
+  if (flash.length) { void flash[0][0].offsetWidth; flash.forEach(([e, c]) => e.classList.add(c)); }
 }
 
 const panel = (title, body, note = '', cls = '') => h`<section class="${cls}"><h2>${title}<small>${note}</small></h2>${body}</section>`;
 const wait = raw('<p class="note">Carico…</p>');
 const errBox = e => h`<p class="err">${e.message || 'Errore imprevisto.'} ${/^manca|chiave/.test(e.kind || '') ? raw('<a class="btn" style="margin-top:8px" href="#impostazioni">Inserisci la chiave</a>') : ''}</p>`;
-const fill = async (ctx, sel, fn) => {
-  let out; try { out = await fn(); } catch (e) {
+// Riscrive un riquadro solo se il contenuto è cambiato.
+const put = (el, out) => { const s = String(out); if (el._h !== s) { el.innerHTML = s; el._h = s; } };
+// Riempie un riquadro: subito con gli ultimi dati visti, se ci sono, poi con quelli nuovi.
+// `state` riceve 'vecchio', 'ok' o 'errore' con l'ora dei dati mostrati.
+const fill = async (ctx, sel, fn, state) => {
+  const at = () => ctx.alive() && $(sel, ctx.el), show = out => { const el = at(); if (el && out) put(el, out); };
+  try {
+    const { out, old } = await watch(fn); show(out);
+    if (!old.length) return state?.('ok');
+    const t = Math.min(...old.map(x => x.t)); state?.('vecchio', t);
+    const r = await Promise.allSettled(old.map(x => x.p)), bad = r.find(x => x.status === 'rejected'); if (!at()) return;
+    if (r.some(x => x.status === 'fulfilled')) show(await fn());
+    if (!bad) return state?.('ok');
+    if (state) return state('errore', t);
+    const el = at(); if (el) { el.insertAdjacentHTML('beforeend', h`<p class="note">Dati ${when(t)}, non aggiornati. ${bad.reason?.message || ''}</p>`); el._h = null; }
+  } catch (e) {
     if (!e.kind) console.error(e);
     // Un aggiornamento fallito non cancella le notizie già a schermo.
-    if (ctx.alive() && $(sel + ' [data-news]', ctx.el)) return false;
-    out = errBox(e);
+    if (ctx.alive() && $(sel + ' [data-news]', ctx.el)) return state?.('errore');
+    show(errBox(e)); state?.('errore');
   }
-  const el = ctx.alive() && $(sel, ctx.el); if (el && out) el.innerHTML = out;
 };
+// Lavora su più elementi insieme, pochi per volta, e si ferma se si cambia schermata.
+const pool = (ids, alive, fn, n = 6) => { const q = [...ids]; return Promise.all(Array.from({ length: n }, async () => { while (q.length && alive()) if (await fn(q.shift()) === false) q.length = 0; })); };
 const keyBanner = () => S.keys.fh ? '' : h`<section class="banner wide"><h2>Attiva azioni e notizie in tempo reale</h2><div class="pad"><p>Crypto e cambi funzionano già. Per azioni, notizie, bilanci e calendari serve una chiave gratuita: bastano due minuti.</p><a class="btn main" href="#impostazioni">Inserisci la chiave</a></div></section>`;
 
 const NAMES = { SPY: 'S&P 500', QQQ: 'Nasdaq 100', DIA: 'Dow Jones', IWM: 'Russell 2000', EWI: 'Italia', EWG: 'Germania', EWQ: 'Francia', EWU: 'Regno Unito', FEZ: 'Euro Stoxx 50', EWJ: 'Giappone', MCHI: 'Cina', INDA: 'India', EEM: 'Emergenti',
@@ -65,12 +83,12 @@ const qRow = id => h`<tr data-go="${href(id)}"><td class="nm"><a href="${href(id
 const qTable = ids => h`<table><thead class="vh"><tr><th>Titolo<th>Ultimo<th>Variazione</tr></thead><tbody>${ids.map(qRow)}</tbody></table>`;
 
 // ---- Cambi BCE ----
-async function rates() {
-  const r = await ecb(daysAgo(10), 'EUR', ''), ds = Object.keys(r.rates).sort(), get = d => ({ EUR: 1, ...r.rates[d] });
+async function rates(old) {
+  const r = await ecb(daysAgo(10), 'EUR', '', old), ds = Object.keys(r.rates).sort(), get = d => ({ EUR: 1, ...r.rates[d] });
   return { date: ds.at(-1), now: get(ds.at(-1)), prev: get(ds.at(-2) ?? ds.at(-1)) };
 }
-export async function loadFx() {
-  const r = await rates();
+export async function loadFx(old) {
+  const r = await rates(old);
   for (const p of FXP) {
     const [a, b] = [p.slice(0, 3), p.slice(3)], v = r.now[b] / r.now[a], pc = r.prev[b] / r.prev[a];
     quotes.set('FX:' + p, { p: v, pc, chg: v - pc, pct: (v / pc - 1) * 100, date: r.date });
@@ -126,7 +144,7 @@ export const views = {
     let us; const ex = () => { const e = $('#ex', ctx.el); if (e) e.innerHTML = exchanges(us) + '<p class="note">Orari standard, senza festività (tranne New York con chiave attiva).</p>'; };
     const st = () => api.status().then(r => { us = r; if (ctx.alive()) ex(); }, () => {});
     ex(); st(); ctx.every(30000, () => { ex(); st(); });
-    fill(ctx, '#fx', async () => { const r = await loadFx(); if (ctx.alive()) $('#fxd', ctx.el).textContent = 'BCE, ' + day(r.date); return qTable(FXP.map(p => 'FX:' + p)); });
+    fill(ctx, '#fx', async () => { const r = await loadFx(OLD); if (ctx.alive()) $('#fxd', ctx.el).textContent = 'BCE, ' + day(r.date); return qTable(FXP.map(p => 'FX:' + p)); });
     const news = () => fill(ctx, '#nw', async () => newsRows(cleanNews(await api.news('general', 3)).slice(0, 8)));
     news(); ctx.every(60000, news); ctx.on('resume', news);
   },
@@ -174,10 +192,10 @@ export const views = {
       const f = ($('#nf', ctx.el)?.value || '').toLowerCase(), r = items.filter(n => !f || (n.headline + n.summary + n.related + n.source).toLowerCase().includes(f));
       return r.length ? newsRows(r.slice(0, 120), seen) : h`<p class="err">${f ? 'Nessuna notizia con questa parola.' : cat === 'mie' ? 'Nessuna notizia negli ultimi tre giorni. Aggiungi azioni USA alla tua lista per seguirne altre.' : 'La fonte non ha notizie recenti su questo tema.'}</p>`;
     };
-    const status = t => { if (ctx.alive()) $('#nu', ctx.el).textContent = t; };
+    const state = (s, t) => { if (ctx.alive()) $('#nu', ctx.el).textContent = !items.length ? '' : s === 'ok' ? 'aggiornate alle ' + hm(Date.now()) : s === 'vecchio' ? when(t) + ', aggiorno…' : 'non aggiornate, riprovo'; };
     const load = async () => {
-      const show = () => { if (ctx.alive()) $('#nw', ctx.el).innerHTML = draw(); };
-      const ok = await fill(ctx, '#nw', async () => {
+      const show = () => { if (ctx.alive()) put($('#nw', ctx.el), draw()); };
+      await fill(ctx, '#nw', async () => {
         if (cat === 'mie') {
           const ids = [...new Set([...S.positions.map(p => p.id), ...S.lists.flatMap(l => l.ids)])].filter(isStock).slice(0, 15);
           const got = [], old = items; let bad = 0, err;
@@ -188,11 +206,10 @@ export const views = {
         } else items = cleanNews(await api.news(C[cat][1], 1));
         const out = draw(); seen = new Set([...(seen || []), ...items.map(n => n.id)]);
         return out;
-      });
-      status(ok === false ? 'non aggiornate, riprovo' : items.length ? 'aggiornate alle ' + hm(Date.now()) : '');
+      }, state);
     };
     ctx.on('resume', load);
-    $('#nf', ctx.el).oninput = () => { if (items.length) $('#nw', ctx.el).innerHTML = draw(); };
+    $('#nf', ctx.el).oninput = () => { if (items.length) put($('#nw', ctx.el), draw()); };
     await load(); ctx.every(cat === 'mie' ? 150000 : 60000, load);
   },
 
@@ -214,6 +231,8 @@ export const views = {
     $('[data-al]', ctx.el).onclick = () => ctx.go('#avvisi/' + encodeURIComponent(id));
     $('[data-pos]', ctx.el).onclick = () => ctx.go('#portafoglio/' + encodeURIComponent(id));
     if (isStock(id)) api.profile(id).then(p => { if (p.name) { learn(id, p.name); if (ctx.alive()) $('#nm', ctx.el).textContent = p.name; } }, () => {});
+    // Con quota libera prepara le due sezioni più aperte, così si aprono all'istante.
+    if (isStock(id) && S.keys.fh) { const t = setTimeout(() => { if (spare() > 20) for (const p of [api.metric(id, 5), api.companyNews(id, daysAgo(14), ymd(new Date()), 5)]) p.catch(() => {}); }, 1500); ctx.leave(() => clearTimeout(t)); }
     if (isFx(id)) loadFx().then(async () => {
       if (!quotes.get(id)) { const r = await rates(), a = id.slice(3, 6), b = id.slice(6), v = r.now[b] / r.now[a], pc = r.prev[b] / r.prev[a]; if (v) quotes.set(id, { p: v, pc, chg: v - pc, pct: (v / pc - 1) * 100 }); else failed.set(id, 'n.d.'); }
       if (ctx.alive()) paint(id);
@@ -314,7 +333,7 @@ export const views = {
     if (!S.keys.fh) return void ($('#sr', ctx.el).innerHTML = errBox({ kind: 'manca-fh', message: 'Serve la chiave gratuita Finnhub.' }));
     ctx.want(ids); draw(); ctx.every(2500, draw); $('#sf', ctx.el).oninput = draw; $('#sf', ctx.el).onsubmit = e => e.preventDefault();
     ctx.click(t => { const k = t.closest('[data-s]')?.dataset.s; if (k) { F.d = F.s === k ? -F.d : -1; F.s = k; draw(); } });
-    for (const i of ids) { if (!ctx.alive()) return; try { M[i] = (await api.metric(i, 6)).metric || {}; } catch (e) { if (/chiave|rete/.test(e.kind)) return; } }
+    await pool(ids, ctx.alive, async i => { try { M[i] = (await api.metric(i, 6, r => { M[i] = r.metric; })).metric || {}; } catch (e) { if (/chiave|rete/.test(e.kind)) return false; } });
   },
 
   async cambi(ctx) {
@@ -393,16 +412,18 @@ export const views = {
   async mappa(ctx, [mode = S.keys.fh ? 'azioni' : 'crypto']) {
     ctx.title('Mappa');
     ctx.el.innerHTML = h`<div class="tabs">${[['azioni', 'Azioni USA'], ['crypto', 'Crypto']].map(([k, n]) => h`<a href="#mappa/${k}" ${k === mode ? raw('aria-current="page"') : ''}>${n}</a>`)}</div>${panel('Mappa del mercato', raw('<div class="map" id="mp"><p class="note">Carico…</p></div>'), mode === 'crypto' ? 'area: volume 24 ore' : 'area: capitalizzazione')}<section><p class="note">Colore: rosso in calo, verde in rialzo, più intenso oltre il 3%. Tocca un riquadro per aprire il titolo.${mode === 'crypto' ? '' : ' Al primo avvio la mappa si completa in un paio di minuti, per restare nei limiti gratuiti.'}</p></section>`;
-    const draw = r => { const el = $('#mp', ctx.el); if (el && r.length) el.innerHTML = treemap(r).map(x => h`<a href="${href(x.id)}" title="${label(x.id)} ${pct(x.c)}" style="left:${x.x}%;top:${x.y}%;width:${x.w}%;height:${x.h}%;background:${heat(x.c, 3)}">${x.w > 13 && x.h > 5 ? h`<b>${isX(x.id) ? cryptoParts(x.id)[0] : x.id}</b>${x.h > 9 && x.w > 15 ? h`<span>${pct(x.c)}</span>` : ''}` : ''}</a>`).join(''); };
+    const html = r => raw(treemap(r).map(x => h`<a href="${href(x.id)}" title="${label(x.id)} ${pct(x.c)}" style="left:${x.x}%;top:${x.y}%;width:${x.w}%;height:${x.h}%;background:${heat(x.c, 3)}">${x.w > 13 && x.h > 5 ? h`<b>${isX(x.id) ? cryptoParts(x.id)[0] : x.id}</b>${x.h > 9 && x.w > 15 ? h`<span>${pct(x.c)}</span>` : ''}` : ''}</a>`).join(''));
+    const draw = r => { const el = $('#mp', ctx.el); if (el && r.length) put(el, html(r)); };
     if (mode === 'crypto') {
-      const load = async () => { try { const r = await api.cryptoAll(); if (ctx.alive()) draw(r.filter(x => /^[A-Z0-9]+USDT$/.test(x.symbol) && !/^(USDC|FDUSD|TUSD|USD1|DAI|EUR|USDE|XUSD|BFUSD)USDT$/.test(x.symbol) && +x.openPrice).map(x => ({ id: 'X:' + x.symbol, c: (x.lastPrice / x.openPrice - 1) * 100, v: +x.quoteVolume })).sort((a, b) => b.v - a.v).slice(0, 36)); } catch (e) { if (ctx.alive()) $('#mp', ctx.el).innerHTML = errBox(e); } };
+      const load = () => fill(ctx, '#mp', async () => html((await api.cryptoAll()).filter(x => /^[A-Z0-9]+USDT$/.test(x.symbol) && !/^(USDC|FDUSD|TUSD|USD1|DAI|EUR|USDE|XUSD|BFUSD)USDT$/.test(x.symbol) && +x.openPrice).map(x => ({ id: 'X:' + x.symbol, c: (x.lastPrice / x.openPrice - 1) * 100, v: +x.quoteVolume })).sort((a, b) => b.v - a.v).slice(0, 36)));
       load(); return ctx.every(31000, load);
     }
     if (!S.keys.fh) return void ($('#mp', ctx.el).innerHTML = errBox({ kind: 'manca-fh', message: 'Serve la chiave gratuita Finnhub.' }));
     let caps = {}; try { const c = JSON.parse(localStorage.getItem('sestante.caps')); if (Date.now() - c.t < 6048e5) caps = c.v; } catch {}
     ctx.want(UNI); const go = () => draw(UNI.filter(i => caps[i] && quotes.get(i)?.pct != null).map(i => ({ id: i, v: caps[i], c: quotes.get(i).pct })).sort((a, b) => b.v - a.v));
     go(); ctx.every(2500, go);
-    for (const i of UNI) { if (!ctx.alive()) return; if (caps[i]) continue; try { const m = (await api.metric(i, 6)).metric; if (m?.marketCapitalization) caps[i] = m.marketCapitalization; } catch (e) { if (/chiave|rete/.test(e.kind)) { if (ctx.alive()) $('#mp', ctx.el).innerHTML = errBox(e); return; } } }
+    let stop; await pool(UNI.filter(i => !caps[i]), ctx.alive, async i => { try { const m = (await api.metric(i, 6)).metric; if (m?.marketCapitalization) caps[i] = m.marketCapitalization; } catch (e) { if (/chiave|rete/.test(e.kind)) { stop = e; return false; } } });
+    if (!ctx.alive()) return; if (stop) { if (!Object.keys(caps).length) put($('#mp', ctx.el), errBox(stop)); return; }
     try { localStorage.setItem('sestante.caps', JSON.stringify({ t: Date.now(), v: caps })); } catch {}
   },
 
@@ -412,7 +433,14 @@ export const views = {
       ${panel('Titoli', h`<form class="f" id="mf" style="grid-template-columns:1fr auto"><label class="l">Fino a sei, separati da spazio<input class="in" id="mi" value="${ids.map(i => isStock(i) ? i : label(i)).join(' ')}" autocapitalize="characters" autocorrect="off" spellcheck="false"></label><button class="btn main" style="align-self:end">Mostra</button></form><p class="note">Grafici: Lightweight Charts™ di TradingView.</p>`)}`;
     ctx.want(ids); $('#mf', ctx.el).onsubmit = e => { e.preventDefault(); const r = [...new Set($('#mi').value.split(/[\s,;]+/).map(resolveId).filter(Boolean))].slice(0, 6); if (r.length) { S.multi = r; save(); ctx.reload(); } };
     ctx.click(t => { if (t.dataset.tf) { S.multiTf = t.dataset.tf; save(); ctx.reload(); } });
-    ids.forEach(async (id, i) => { const el = $('#m' + i, ctx.el); try { const off = await miniChart(el, id, tf, ctx.alive); if (off) ctx.leave(off); } catch (e) { if (ctx.alive()) el.innerHTML = errBox(e); } });
+    ids.forEach((id, i) => {
+      const el = $('#m' + i, ctx.el); let off; ctx.leave(() => off?.());
+      const show = async old => {
+        try { const n = await miniChart(el, id, tf, ctx.alive, old, () => { off?.(); off = null; }); if (!n) return; off = n; n.fresh?.then(() => ctx.alive() && show(0), () => {}); }
+        catch (e) { if (ctx.alive() && !off) el.innerHTML = errBox(e); }
+      };
+      show(OLD);
+    });
   },
 
   async impostazioni(ctx) {
@@ -484,9 +512,11 @@ function payoff(svg, out, v, o) {
 }
 
 const kv = r => h`${r.map(([a, b]) => h`<div><span>${a}</span><b>${b}</b></div>`)}`;
-const plain = s => new DOMParser().parseFromString(String(s ?? ''), 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+const plain = s => !/[&<]/.test(s ?? '') ? String(s ?? '').replace(/\s+/g, ' ').trim() : new DOMParser().parseFromString(String(s ?? ''), 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
 // Testo semplice, niente titoli vuoti, una sola copia di ogni notizia, dalla più recente.
+const cleaned = new WeakMap();
 export function cleanNews(list) {
+  if (list && cleaned.has(list)) return cleaned.get(list);
   const m = new Map();
   for (const n of list || []) {
     const headline = plain(n.headline); if (!headline || !(n.datetime > 0)) continue;
@@ -494,7 +524,8 @@ export function cleanNews(list) {
     const rel = [...new Set([...(old?.related || '').split(','), ...String(n.related || '').split(',')].map(x => x.trim()).filter(Boolean))].slice(0, 6).join(',');
     m.set(k, old && old.datetime <= n.datetime ? { ...old, related: rel } : { ...n, headline, summary: plain(n.summary), source: plain(n.source), related: rel });
   }
-  return [...m.values()].sort((a, b) => b.datetime - a.datetime);
+  const r = [...m.values()].sort((a, b) => b.datetime - a.datetime); if (list) cleaned.set(list, r);
+  return r;
 }
 const newsStore = new Map();
 function newsRows(list, seen) {
@@ -511,17 +542,28 @@ export function openNews(id) {
 async function chartTab(ctx, box, id) {
   const C = S.chart; let cur, run = 0, retry;
   box.innerHTML = h`<div class="tabs">${Object.keys(TF).map(t => h`<button data-tf="${t}" aria-pressed="${t === C.tf}">${t}</button>`)}</div><div class="tabs"><label class="vh" for="ty">Tipo di grafico</label><select class="sel" id="ty">${Object.entries(TYPES).map(([k, n]) => h`<option value="${k}" ${k === C.type ? raw('selected') : ''}>${n}</option>`)}</select><label class="vh" for="sc">Scala</label><select class="sel" id="sc">${Object.entries(SCALES).map(([k, n]) => h`<option value="${k}" ${k === (C.scale || 'norm') ? raw('selected') : ''}>${n}</option>`)}</select><button data-lv>Segna livello</button><button data-lx>Togli livelli</button></div>
-    <section><div class="legend" id="lg"></div><div class="chart" id="ch"></div></section><div class="tabs">${Object.entries(IND).map(([k, n]) => h`<button data-in="${k}" aria-pressed="${C.ind.includes(k)}">${n}</button>`)}<button data-tb>Tabella</button></div><div id="tbl"></div>`;
-  const draw = async () => {
-    const my = ++run, el = $('#ch', box); clearTimeout(retry); cur?.destroy?.(); cur = null; el.className = 'chart busy'; el.textContent = 'Carico il grafico…'; $('#lg', box).textContent = ''; $('#tbl', box).innerHTML = '';
-    const ok = () => ctx.alive() && my === run;
-    const tick = setInterval(() => { if (!ok()) return clearInterval(tick); const s = isX(id) ? 0 : tdEta(); if (s > 1) el.textContent = `La fonte gratuita consente 8 grafici al minuto. Arriva tra ${s} secondi.`; }, 1000);
+    <section><div class="legend" id="lg"></div><div class="cw"><div class="chart" id="ch"></div><p id="cn" role="status"></p></div></section><div class="tabs">${Object.entries(IND).map(([k, n]) => h`<button data-in="${k}" aria-pressed="${C.ind.includes(k)}">${n}</button>`)}<button data-tb>Tabella</button></div><div id="tbl"></div>`;
+  // `quiet`: aggiorna senza far sparire il grafico che c'è già.
+  const draw = async quiet => {
+    const my = ++run, el = $('#ch', box), nota = $('#cn', box), prev = cur; clearTimeout(retry); nota.textContent = ''; quiet = quiet && !!prev;
+    if (!quiet) { prev?.destroy(); cur = null; el.className = 'chart busy'; el.textContent = 'Carico il grafico…'; $('#lg', box).textContent = ''; $('#tbl', box).innerHTML = ''; }
+    const ok = () => ctx.alive() && my === run, secs = () => isX(id) ? 0 : tdEta(), again = e => e.kind === 'limite' && tdUsed() < 800;
+    const every = f => { const t = setInterval(() => ok() ? f(secs()) : clearInterval(t), 1000); return () => clearInterval(t); };
+    const stop = every(s => { if (!quiet && s > 1) el.textContent = `La fonte gratuita consente 8 grafici al minuto. Arriva tra ${s} secondi.`; });
     try {
-      const c = await priceChart(el, $('#lg', box), id, ok).finally(() => clearInterval(tick)); if (!ok()) return c?.destroy?.();
-      el.classList.remove('busy'); if (c?.empty) { el.classList.add('busy'); el.textContent = 'Nessuno storico per questo simbolo.'; } else { cur = c; $('#lg', box).title = 'Fonte: ' + c.src; }
-    } catch (e) { if (ok()) { el.innerHTML = h`<div>${errBox(e)}${e.kind === 'limite' && tdUsed() < 800 ? raw('<p class="note">Riprovo da solo tra 20 secondi.</p>') : ''}</div>`; if (e.kind === 'limite' && tdUsed() < 800) retry = setTimeout(() => ok() && draw(), 20000); if (!e.kind) console.error(e); } }
+      const c = await priceChart(el, $('#lg', box), id, ok, OLD, () => { prev?.destroy(); }).finally(stop); if (!ok()) return c?.destroy?.();
+      if (c?.empty) { prev?.destroy(); cur = null; el.className = 'chart busy'; el.textContent = 'Nessuno storico per questo simbolo.'; return; }
+      cur = c; $('#lg', box).title = 'Fonte: ' + c.src; if (!c.fresh) return;
+      // Sullo schermo c'è l'ultimo grafico visto: lo dico, e lo sostituisco appena arriva quello nuovo.
+      const wait = s => { nota.textContent = `Grafico ${when(c.at)}, ${s > 1 ? `nuovo tra ${s} s` : 'aggiorno…'}`; }; wait(0); const off = every(wait);
+      c.fresh.finally(off).then(() => ok() && draw(true), e => { if (!ok()) return; nota.textContent = `Grafico ${when(c.at)}, non aggiornato`; if (again(e)) retry = setTimeout(() => ok() && draw(true), 20000); });
+    } catch (e) {
+      if (!ok()) return; if (!e.kind) console.error(e);
+      if (quiet) nota.textContent = `Grafico ${when(prev.at)}, non aggiornato`; else el.innerHTML = h`<div>${errBox(e)}${again(e) ? raw('<p class="note">Riprovo da solo tra 20 secondi.</p>') : ''}</div>`;
+      if (again(e)) retry = setTimeout(() => ok() && draw(quiet), 20000);
+    }
   };
-  ctx.leave(() => { run++; clearTimeout(retry); cur?.destroy?.(); }); ctx.on('resume', draw);
+  ctx.leave(() => { run++; clearTimeout(retry); cur?.destroy(); }); ctx.on('resume', () => draw(true));
   $('#ty', box).onchange = e => { C.type = e.target.value; save(); draw(); }; $('#sc', box).onchange = e => { C.scale = e.target.value; save(); draw(); };
   box.onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
@@ -573,7 +615,7 @@ const stockTabs = {
     return h`<div class="scroll"><table><thead><tr><th>Titolo${C.map(c => h`<th class="r">${c[0]}`)}</tr></thead><tbody>${ids.map((i, k) => h`<tr ${i === id ? raw('style="background:var(--head)"') : ''}><td><a href="${href(i, 'dati')}"><b>${i}</b></a></td>${C.map(c => h`<td class="r">${c[1](M[k])}</td>`)}</tr>`)}<tr><td><b>Mediana</b></td>${C.map(c => h`<td class="r">${c[2] ? num(med(c[2]), 1) : ''}</td>`)}</tr></tbody></table></div>`;
   },
   async analisi(id, ctx) {
-    const d = await candles(id, '1A', ctx.alive), mo = await candles(id, 'Max', ctx.alive), c = d.bars.slice(-d.show).map(b => b.close); if (c.length < 30) return h`<p class="err">Storico troppo breve per l'analisi.</p>`;
+    const [d, mo] = await Promise.all([candles(id, '1A', ctx.alive, OLD), candles(id, 'Max', ctx.alive, OLD)]), c = d.bars.slice(-d.show).map(b => b.close); if (c.length < 30) return h`<p class="err">Storico troppo breve per l'analisi.</p>`;
     const r = c.slice(1).map((x, i) => Math.log(x / c[i])), sd = a => { const m = a.reduce((s, v) => s + v, 0) / a.length; return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)); }, Y = Math.sqrt(isX(id) ? 365 : 252);
     let pk = c[0], dd = 0; c.forEach(x => { pk = Math.max(pk, x); dd = Math.min(dd, x / pk - 1); }); const s = [...r].sort((a, b) => a - b), P = v => pct((Math.exp(v) - 1) * 100);
     const mx = Math.max(-s[0], s.at(-1)) * 100, w = [.25, .5, 1, 2, 5].find(x => mx / x <= 9) || 10, n = Math.max(1, Math.ceil(mx / w)), H = Array.from({ length: n * 2 }, (_, i) => ({ a: (i - n) * w, k: 0 })); r.forEach(v => { H[Math.max(0, Math.min(n * 2 - 1, Math.floor(v * 100 / w) + n))].k++; }); const hm = Math.max(...H.map(x => x.k));

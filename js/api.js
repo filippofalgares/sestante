@@ -21,10 +21,11 @@ async function getJson(url) {
 
 // Coda con priorità e finestra mobile: resta sotto il limite al minuto della fonte.
 // `bg` è la quota lasciata al lavoro di sfondo (priorità 4 in su): il resto è riservato a ciò che l'utente apre.
-function limiter(perMin, gap, bg = perMin, times = []) {
+// `perSec` limita solo le raffiche: sotto quella soglia le richieste partono insieme.
+function limiter(perMin, perSec, bg = perMin, times = []) {
   const q = []; let busy = false, pausedTo = 0;
   async function run() {
-    if (busy) return; busy = true;
+    if (busy) return; busy = true; await sleep(0); // il tempo di mettere in ordine le richieste nate insieme
     while (q.length) {
       const now = Date.now();
       while (times.length && now - times[0] > 60500) times.shift();
@@ -33,9 +34,9 @@ function limiter(perMin, gap, bg = perMin, times = []) {
       q.sort((a, b) => a.pr - b.pr || a.n - b.n);
       if (q[0].skip?.()) { q.shift().ok(null); continue; }
       if (q[0].pr >= 4 && times.length >= bg) { await sleep(150); continue; }
-      const j = q.shift(); times.push(Date.now());
+      const top = q[0].pr >= 4 ? Math.ceil(perSec * .6) : perSec, burst = 1000 - (now - (times[times.length - top] ?? 0)); if (burst > 0) { await sleep(Math.min(burst, 50)); continue; }
+      const j = q.shift(); times.push(now);
       j.fn().then(j.ok, e => { if (e.kind === 'limite') pausedTo = Date.now() + 15000; j.no(e); });
-      await sleep(gap);
     }
     busy = false;
   }
@@ -47,38 +48,82 @@ function limiter(perMin, gap, bg = perMin, times = []) {
   add.eta = () => { const now = Date.now(); return q.length ? Math.ceil(Math.max(pausedTo - now, times.length >= perMin ? 60500 - (now - times[0]) : 0, 0) / 1000) : 0; };
   return add;
 }
-const fhQ = limiter(55, 45, 42), tdQ = limiter(8, 120, 8, (S.td.times || []).filter(t => Date.now() - t < 60500)), bnQ = limiter(300, 20);
+const recent = a => (Array.isArray(a) ? a : []).filter(t => t <= Date.now() && Date.now() - t < 60500);
+let fhPast; try { fhPast = JSON.parse(localStorage.getItem('sestante.fhq')); } catch {}
+const fhQ = limiter(55, 25, 42, recent(fhPast)), tdQ = limiter(8, 8, 8, recent(S.td.times)), bnQ = limiter(300, 40);
+// Richieste di sfondo ancora disponibili in questo minuto.
+export const spare = () => 42 - recent(fhQ.times).length;
 
-const cache = new Map();
-function cached(key, ttl, fn) {
-  const c = cache.get(key);
-  if (c && Date.now() - c.t < ttl) return c.p;
-  const p = fn(); cache.set(key, { t: Date.now(), p });
-  p.catch(() => { if (cache.get(key)?.p === p) cache.delete(key); });
-  return p;
+// ---- Memoria delle risposte ----
+// In memoria e sul dispositivo (IndexedDB). Un dato scaduto si può mostrare subito mentre arriva quello nuovo.
+const db = (() => {
+  let con;
+  const open = () => con ??= new Promise((ok, no) => {
+    const r = indexedDB.open('sestante', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('v'); r.result.createObjectStore('t'); };
+    r.onsuccess = () => { r.result.onclose = r.result.onversionchange = () => { con = null; }; ok(r.result); }; r.onerror = () => no(r.error);
+  });
+  // Se il deposito non risponde o è pieno si va avanti senza: è solo una scorciatoia.
+  const tx = async (mode, fn) => { try { const t = (await open()).transaction(['v', 't'], mode); return await new Promise((ok, no) => { const r = fn(t.objectStore('v'), t.objectStore('t')); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); } catch { con = null; } };
+  return {
+    get: id => Promise.race([tx('readonly', v => v.get(id)), sleep(400)]),
+    put: (id, e) => tx('readwrite', (v, t) => { v.put(e, id); t.put(e.t, id); }),
+    clear: () => tx('readwrite', (v, t) => { v.clear(); t.clear(); }),
+    // Tiene al massimo 400 risposte e nessuna più vecchia di due settimane.
+    async prune() {
+      const ks = await tx('readonly', (v, t) => t.getAllKeys()), ts = await tx('readonly', (v, t) => t.getAll()); if (!ks || ks.length !== ts?.length) return;
+      const del = ks.map((k, i) => [k, ts[i]]).sort((a, b) => b[1] - a[1]).filter(([, t], i) => i >= 400 || Date.now() - t > 12096e5);
+      if (del.length) await tx('readwrite', (v, t) => { del.forEach(([k]) => { v.delete(k); t.delete(k); }); });
+    },
+  };
+})();
+setTimeout(db.prune, 15000);
+
+const mem = new Map(), watchers = new Set();
+// Esegue fn e dice quali dati scaduti ha usato, con la promessa di quelli nuovi.
+export async function watch(fn) { const old = []; watchers.add(old); try { return { out: await fn(), old }; } finally { watchers.delete(old); } }
+// `id` identifica il contenuto anche quando cambiano le date nella richiesta; `old` è l'età massima mostrabile durante l'aggiornamento.
+async function read(key, ttl, fn, { id = key, old = 0, disk = false, join } = {}) {
+  let e = mem.get(id);
+  if (!e) {
+    const d = disk ? await db.get(id) : null; e = mem.get(id);
+    if (!e) { if (mem.size > 400) for (const [k, x] of mem) { if (!x.p) mem.delete(k); if (mem.size <= 300) break; } mem.set(id, e = d && d.t <= Date.now() ? { ...d } : {}); }
+  }
+  const age = Date.now() - e.t, has = 'v' in e;
+  if (has && e.k === key && age < ttl) return { v: e.v, t: e.t };
+  if (e.p && e.pk === key) join?.();
+  else {
+    const p = fn().then(v => { if (e.p === p) { e.k = key; e.t = Date.now(); e.v = v; if (disk) db.put(id, { k: key, t: e.t, v }); } return v; }).finally(() => { if (e.p === p) e.p = null; });
+    p.catch(() => {}); e.p = p; e.pk = key;
+  }
+  const p = e.p;
+  if (has && age < old) { watchers.forEach(w => w.push({ p, t: e.t })); return { v: e.v, t: e.t, fresh: p }; }
+  return { v: await p, t: Date.now() };
 }
-export const clearCache = () => cache.clear();
+export const clearCache = () => { mem.clear(); db.clear(); };
 
-const M = 6e4, H = 36e5;
-export function fh(path, params = {}, { ttl = 0, pr = 3, skip } = {}) {
+const M = 6e4, H = 36e5, D = 864e5;
+// Per i grafici: fin dove si può mostrare quello vecchio mentre arriva il nuovo (copre un fine settimana lungo).
+export const OLD = 4 * D;
+export function fh(path, params = {}, { ttl = 0, pr = 3, skip, id, old, disk = true, pick, onFresh } = {}) {
   if (!S.keys.fh) return Promise.reject(new ApiError('manca-fh', 'Serve la chiave gratuita Finnhub.'));
   const qs = new URLSearchParams(params);
   const go = () => fhQ(() => getJson(`https://finnhub.io/api/v1/${path}?${qs}&token=${encodeURIComponent(S.keys.fh)}`), pr, skip, path + qs);
   if (!ttl) return go();
-  fhQ.bump(path + qs, pr);
-  return cached('fh' + path + qs, ttl, go);
+  const join = () => fhQ.bump(path + qs, pr); join();
+  return read('fh' + path + qs, ttl, pick ? () => go().then(pick) : go, { id: id && 'fh' + id, old, disk, join }).then(r => { if (onFresh) r.fresh?.then(onFresh, () => {}); return r.v; });
 }
 const utcDay = () => new Date().toISOString().slice(0, 10);
 export const tdUsed = () => S.td.day === utcDay() ? S.td.n : 0;
 // Secondi di attesa per il limite gratuito al minuto dello storico.
 export const tdEta = () => tdQ.eta();
 const tdWant = new Map();
-function td(params, ttl, alive = () => true) {
+function td(params, ttl, alive = () => true, opt) {
   if (!S.keys.td) return Promise.reject(new ApiError('manca-td', 'Serve la chiave gratuita Twelve Data per lo storico.'));
   const qs = new URLSearchParams(params);
   // Una richiesta in coda parte solo se qualcuno la sta ancora aspettando.
   const key = '' + qs, w = tdWant.get(key) || []; w.push(alive); tdWant.set(key, w.slice(-8));
-  return cached('td' + qs, ttl, () => tdQ(async () => {
+  return read('td' + qs, ttl, () => tdQ(async () => {
     S.td = { day: utcDay(), n: tdUsed() + 1, times: tdQ.times.slice(-8) }; save();
     const b = await getJson(`https://api.twelvedata.com/time_series?${qs}&apikey=${encodeURIComponent(S.keys.td)}`);
     if (b.status === 'error') {
@@ -86,37 +131,40 @@ function td(params, ttl, alive = () => true) {
       throw new ApiError(k, { chiave: 'Chiave Twelve Data non valida.', piano: 'Storico non incluso nel piano gratuito.', limite: 'Limite Twelve Data raggiunto (8 al minuto, 800 al giorno).', fonte: 'Storico non disponibile per questo simbolo.' }[k]);
     }
     return b;
-  }, 5, () => !tdWant.get(key).some(f => f())).then(b => { if (!b) throw new ApiError('annullato', 'Richiesta annullata.'); return b; }));
+  }, 5, () => !tdWant.get(key).some(f => f())).then(b => { if (!b) throw new ApiError('annullato', 'Richiesta annullata.'); return b; }), opt);
 }
-export const bn = (path, params, ttl = 0) => {
+// Le date nella richiesta cambiano ogni giorno: conta l'ampiezza del periodo.
+const span = (from, to = Date.now()) => Math.round((new Date(to) - new Date(from)) / D);
+export const bn = (path, params, ttl = 0, opt = {}) => {
   const u = `https://data-api.binance.vision/api/v3/${path}?${new URLSearchParams(params)}`;
-  return ttl ? cached(u, ttl, () => bnQ(() => getJson(u))) : bnQ(() => getJson(u));
+  return ttl ? read(u, ttl, () => bnQ(() => getJson(u)), opt).then(r => opt.info ? r : r.v) : bnQ(() => getJson(u));
 };
-export const ecb = (from, base, symbols) =>
-  cached('ecb' + from + base + symbols, 30 * M, () => getJson(`https://api.frankfurter.dev/v1/${from}..?base=${base}${symbols ? '&symbols=' + symbols : ''}`));
+export const ecbInfo = (from, base, symbols, old = 0) =>
+  read('ecb' + from + base + symbols, 30 * M, () => getJson(`https://api.frankfurter.dev/v1/${from}..?base=${base}${symbols ? '&symbols=' + symbols : ''}`), { id: 'ecb' + span(from) + base + symbols, old, disk: true });
+export const ecb = (...a) => ecbInfo(...a).then(r => r.v);
 
 export const api = {
-  news: (cat, pr) => fh('news', { category: cat }, { ttl: 45e3, pr }),
-  companyNews: (s, from, to, pr) => fh('company-news', { symbol: s, from, to }, { ttl: 2 * M, pr }),
-  profile: s => fh('stock/profile2', { symbol: s }, { ttl: 24 * H, pr: 2 }),
-  metric: (s, pr = 3) => fh('stock/metric', { symbol: s, metric: 'all' }, { ttl: 12 * H, pr }),
-  recs: s => fh('stock/recommendation', { symbol: s }, { ttl: 12 * H }),
-  earnings: s => fh('stock/earnings', { symbol: s }, { ttl: 12 * H }),
-  peers: s => fh('stock/peers', { symbol: s }, { ttl: 24 * H }),
-  insider: s => fh('stock/insider-transactions', { symbol: s }, { ttl: 6 * H }),
-  filings: s => fh('stock/filings', { symbol: s }, { ttl: 6 * H }),
-  statements: (s, freq) => fh('stock/financials-reported', { symbol: s, freq }, { ttl: 24 * H }),
-  search: q => fh('search', { q }, { ttl: H, pr: 0 }),
-  status: () => fh('stock/market-status', { exchange: 'US' }, { ttl: M, pr: 1 }),
-  calEarnings: (from, to) => fh('calendar/earnings', { from, to }, { ttl: 30 * M, pr: 1 }),
-  calIpo: (from, to) => fh('calendar/ipo', { from, to }, { ttl: 6 * H, pr: 1 }),
-  cryptoAll: () => bn('ticker/24hr', { type: 'MINI' }, 30e3),
+  news: (cat, pr) => fh('news', { category: cat }, { ttl: 45e3, pr, old: 3 * D }),
+  companyNews: (s, from, to, pr) => fh('company-news', { symbol: s, from, to }, { ttl: 2 * M, pr, old: 3 * D, id: `cn${s} ${span(from, to)}` }),
+  profile: s => fh('stock/profile2', { symbol: s }, { ttl: 24 * H, pr: 2, old: 14 * D }),
+  metric: (s, pr = 3, onFresh) => fh('stock/metric', { symbol: s, metric: 'all' }, { ttl: 12 * H, pr, old: 7 * D, onFresh, pick: r => ({ metric: r.metric || {} }) }),
+  recs: s => fh('stock/recommendation', { symbol: s }, { ttl: 12 * H, old: 7 * D }),
+  earnings: s => fh('stock/earnings', { symbol: s }, { ttl: 12 * H, old: 7 * D }),
+  peers: s => fh('stock/peers', { symbol: s }, { ttl: 24 * H, old: 14 * D }),
+  insider: s => fh('stock/insider-transactions', { symbol: s }, { ttl: 6 * H, old: 7 * D }),
+  filings: s => fh('stock/filings', { symbol: s }, { ttl: 6 * H, old: 7 * D }),
+  statements: (s, freq) => fh('stock/financials-reported', { symbol: s, freq }, { ttl: 24 * H, old: 14 * D, pick: r => ({ data: (r.data || []).slice(0, 4) }) }),
+  search: q => fh('search', { q }, { ttl: H, pr: 0, disk: false }),
+  status: () => fh('stock/market-status', { exchange: 'US' }, { ttl: M, pr: 1, disk: false }),
+  calEarnings: (from, to) => fh('calendar/earnings', { from, to }, { ttl: 30 * M, pr: 1, old: 3 * D, id: 'ce' + span(from, to) }),
+  calIpo: (from, to) => fh('calendar/ipo', { from, to }, { ttl: 6 * H, pr: 1, old: 3 * D, id: 'ci' + span(from, to) }),
+  cryptoAll: () => bn('ticker/24hr', { type: 'MINI' }, 30e3, { old: 5 * M }),
 };
 
 // ---- Quotazioni ----
 export const quotes = new Map();
-try { for (const [k, v] of JSON.parse(localStorage.getItem('sestante.quotes')) || []) quotes.set(k, { ...v, stale: true }); } catch {}
-export function persistQuotes() { try { localStorage.setItem('sestante.quotes', JSON.stringify([...quotes].slice(-150))); } catch {} }
+try { for (const [k, v] of JSON.parse(localStorage.getItem('sestante.quotes')) || []) quotes.set(k, { ...v, stale: !(Date.now() - v.at < 45e3) }); } catch {}
+export function persistQuotes() { try { localStorage.setItem('sestante.quotes', JSON.stringify([...quotes].slice(-150))); localStorage.setItem('sestante.fhq', JSON.stringify(recent(fhQ.times))); } catch {} }
 
 function setQuote(id, patch) {
   const old = quotes.get(id), q = { ...old, ...patch, stale: false };
@@ -241,26 +289,27 @@ export const TF = {
   'Max': { td: '1month', bn: '1M', n: [240, 240], step: 2592000, ttl: 12 * H },
 };
 const WARM = 60; // barre in più, così le medie partono già calcolate
-export async function candles(id, tf, alive) {
+// Con `old` può tornare prima lo storico già visto (stale) e poi, in `fresh`, avvisare che c'è quello nuovo.
+export async function candles(id, tf, alive, old = 0) {
   const c = TF[tf], x = isX(id) ? 1 : 0, show = c.n[x], step = Array.isArray(c.step) ? c.step[x] : c.step;
   if (x) {
-    const r = await bn('klines', { symbol: id.slice(2), interval: c.bn, limit: show + WARM }, Math.min(c.ttl, 5 * M));
-    return { step, show, src: 'Binance', bars: r.map(k => ({ time: k[0] / 1000, open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] })) };
+    const i = await bn('klines', { symbol: id.slice(2), interval: c.bn, limit: show + WARM }, Math.min(c.ttl, 5 * M), { old, disk: true, info: true }), r = i.v;
+    return { at: i.t, fresh: i.fresh, step, show, src: 'Binance', bars: r.map(k => ({ time: k[0] / 1000, open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] })) };
   }
   if (isFx(id) && !S.keys.td) {
     const days = { '2H': 14, 'Max': 5500, '1G': 14, '1S': 14, '1M': 31, '6M': 183, '1A': 366, '5A': 1830 }[tf], d = new Date(Date.now() - days * 864e5);
-    const base = id.slice(3, 6), to = id.slice(6), r = await ecb(d.toISOString().slice(0, 10), base, to);
+    const base = id.slice(3, 6), to = id.slice(6), i = await ecbInfo(d.toISOString().slice(0, 10), base, to, old), r = i.v;
     const bars = Object.entries(r.rates).map(([k, v]) => ({ time: Date.parse(k) / 1000, open: v[to], high: v[to], low: v[to], close: v[to], volume: 0 }));
-    return { step: 86400, show: bars.length, src: 'BCE, un valore al giorno', bars, daily: true };
+    return { at: i.t, fresh: i.fresh, step: 86400, show: bars.length, src: 'BCE, un valore al giorno', bars, daily: true };
   }
-  const r = await td({ symbol: isFx(id) ? id.slice(3, 6) + '/' + id.slice(6) : id, interval: c.td, outputsize: show + WARM, timezone: 'UTC' }, c.ttl, alive);
+  const i = await td({ symbol: isFx(id) ? id.slice(3, 6) + '/' + id.slice(6) : id, interval: c.td, outputsize: show + WARM, timezone: 'UTC' }, c.ttl, alive, { old, disk: true }), r = i.v;
   const bars = (r.values || []).map(v => ({ time: Date.parse(v.datetime.length > 10 ? v.datetime.replace(' ', 'T') + 'Z' : v.datetime) / 1000, open: +v.open, high: +v.high, low: +v.low, close: +v.close, volume: +v.volume || 0 })).reverse();
-  return { step, show, src: 'Twelve Data', bars };
+  return { at: i.t, fresh: i.fresh, step, show, src: 'Twelve Data', bars };
 }
 export async function testKeys() {
   const out = {};
   if (S.keys.fh) out.fh = await fh('quote', { symbol: 'AAPL' }, { pr: 0 }).then(r => r.c ? 'Funziona' : 'Risposta vuota', e => e.message);
-  if (S.keys.td) { cache.clear(); out.td = await td({ symbol: 'AAPL', interval: '1day', outputsize: 1 }, 1).then(() => 'Funziona', e => e.message); }
+  if (S.keys.td) { out.td = await td({ symbol: 'AAPL', interval: '1day', outputsize: 1 }, 0).then(() => 'Funziona', e => e.message); }
   return out;
 }
 export { cleanId };
