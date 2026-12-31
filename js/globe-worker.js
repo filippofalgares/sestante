@@ -1,11 +1,11 @@
 // Scarica ed elabora fuori dallo schermo i dati pesanti del mappamondo.
 const RAIL = { HIGHSPEED_RAIL: 1, LONG_DISTANCE: 1, NIGHT_RAIL: 1, REGIONAL_FAST_RAIL: 1, REGIONAL_RAIL: 1, SUBURBAN: 1, SUBWAY: 1, FERRY: 2, COACH: 3 };
 const fail = kind => { throw { kind }; };
-async function get(url, page) {
+async function get(url, page, headers) {
   let r;
   // Transitous chiede di sapere da quale app arriva la richiesta: basta l'indirizzo della pagina. Le altre fonti non lo ricevono.
-  try { r = await fetch(url, { signal: AbortSignal.timeout(30000), ...(page ? { referrer: page, referrerPolicy: 'no-referrer-when-downgrade' } : { referrerPolicy: 'no-referrer' }) }); } catch { fail('rete'); }
-  if (r.status === 429) fail('limite'); if (r.status === 422) fail('troppi');
+  try { r = await fetch(url, { signal: AbortSignal.timeout(30000), headers, ...(page ? { referrer: page, referrerPolicy: 'no-referrer-when-downgrade' } : { referrerPolicy: 'no-referrer' }) }); } catch { fail('rete'); }
+  if (r.status === 401) fail('chiave'); if (r.status === 429) fail('limite'); if (r.status === 422) fail('troppi');
   if (!r.ok) fail('fonte');
   return r.json().catch(() => fail('fonte'));
 }
@@ -37,9 +37,17 @@ async function transit({ url, page, prec }) {
   const P = new Float32Array(pts), C = new Float32Array(cum);
   return [{ n, kind, live, late, dep, arr, end, off, pts: P, cum: C, id, name, from, to }, [kind.buffer, live.buffer, late.buffer, dep.buffer, arr.buffer, end.buffer, off.buffer, P.buffer, C.buffer]];
 }
-async function sky({ url }) {
-  const d = await get(url), S = (d.states || []).filter(s => s[5] != null && s[6] != null && !s[8] && d.time - (s[3] || s[4]) < 300), n = S.length, f = k => Float32Array.from(S, s => s[k] ?? NaN);
-  const o = { n, lon: f(5), lat: f(6), alt: Float32Array.from(S, s => s[13] ?? s[7] ?? NaN), v: f(9), trk: f(10), vr: f(11), t: Float64Array.from(S, s => (s[3] || s[4]) * 1000), id: S.map(s => s[0]), name: S.map(s => (s[1] || '').trim()), from: S.map(s => s[2] || '') };
+// Aerei: ogni risposta copre una zona o un modello; qui si uniscono tutte e si tolgono quelli non più ricevuti.
+const planes = new Map(), dist = (a, b, c, d) => { const r = Math.PI / 180; return 12742 * Math.asin(Math.min(1, Math.sqrt(Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2))); };
+async function air({ url, key, box, circle }) {
+  const d = await get(url, null, { 'X-Api-Key': key }), now = Date.now(), N = v => typeof v === 'number' ? v : NaN; let got = 0, hit = ''; if (!Array.isArray(d.ac)) fail('fonte');
+  for (const x of d.ac) {
+    if (typeof x.lat !== 'number' || typeof x.lon !== 'number' || x.alt_baro === 'ground') { planes.delete(x.hex); continue; }
+    got++; hit = x.hex; const r = x.route || {}; planes.set(x.hex, { lon: x.lon, lat: x.lat, alt: N(x.alt_geom ?? x.alt_baro) * .3048, v: N(x.gs) * .514444, trk: N(x.track), vr: N(x.baro_rate) * .00508, t: now - (x.seen_pos || 0) * 1000, name: String(x.flight || x.r || '').trim(), reg: String(x.r || ''), ty: String(x.t || ''), a: String(r.from || ''), b: String(r.to || ''), up: now });
+  }
+  for (const [k, p] of planes) if (now - p.t > 3e5 || p.up !== now && (box && p.lat > box[0] && p.lat < box[1] && p.lon > box[2] && p.lon < box[3] || circle && dist(circle[0], circle[1], p.lat, p.lon) < circle[2] - 20)) planes.delete(k);
+  const S = [...planes.values()], f = k => Float32Array.from(S, s => s[k]), o = { got, hit, n: S.length, lon: f('lon'), lat: f('lat'), alt: f('alt'), v: f('v'), trk: f('trk'), vr: f('vr'), t: Float64Array.from(S, s => s.t), id: [...planes.keys()] };
+  for (const k of ['name', 'reg', 'ty', 'a', 'b']) o[k] = S.map(s => s[k]);
   return [o, [o.lon, o.lat, o.alt, o.v, o.trk, o.vr, o.t].map(a => a.buffer)];
 }
 async function ships({ url }) {
@@ -47,7 +55,7 @@ async function ships({ url }) {
   const o = { n: S.length, lon: Float32Array.from(S, x => x.geometry.coordinates[0]), lat: Float32Array.from(S, x => x.geometry.coordinates[1]), v: Float32Array.from(S, x => x.properties.sog * .514444), trk: Float32Array.from(S, x => x.properties.cog < 360 ? x.properties.cog : NaN), t: Float64Array.from(S, x => x.properties.timestampExternal), id: S.map(x => String(x.properties.mmsi)), name: S.map(() => ''), from: S.map(() => '') };
   return [o, []];
 }
-const jobs = { transit, sky, ships };
+const jobs = { transit, air, ships };
 onmessage = async ({ data: m }) => {
   try { const [v, move] = await jobs[m.job](m); postMessage({ n: m.n, v }, move); }
   catch (e) { if (!e?.kind) console.error(e); postMessage({ n: m.n, err: e?.kind || 'fonte' }); }

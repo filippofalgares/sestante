@@ -310,6 +310,7 @@ export async function testKeys() {
   const out = {};
   if (S.keys.fh) out.fh = await fh('quote', { symbol: 'AAPL' }, { pr: 0 }).then(r => r.c ? 'Funziona' : 'Risposta vuota', e => e.message);
   if (S.keys.td) { out.td = await td({ symbol: 'AAPL', interval: '1day', outputsize: 1 }, 0).then(() => 'Funziona', e => e.message); }
+  if (S.keys.fa) out.fa = await fetch('https://api.flyitalyadsb.com/v2/lat/45.46/lon/9.19/dist/30?fields=hex', { headers: { 'X-Api-Key': S.keys.fa }, signal: AbortSignal.timeout(15000) }).then(r => r.ok ? 'Funziona' : r.status === 401 ? 'Chiave non valida' : r.status === 429 ? 'Limite raggiunto, riprova tra un minuto' : 'La fonte non risponde', () => 'La fonte non risponde');
   return out;
 }
 export { cleanId };

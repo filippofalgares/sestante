@@ -10,6 +10,7 @@ Nome, grafica e comandi sono originali. Non è collegata a Bloomberg L.P.
 3. Apri Sestante dall'icona, vai in **Funzioni, Impostazioni** e incolla le chiavi gratuite:
    - Finnhub (https://finnhub.io/register): azioni USA in tempo reale, notizie, fondamentali, calendari.
    - Twelve Data (https://twelvedata.com/register): storico per i grafici di azioni e cambi.
+   - FlyItalyADSB (https://flyitalyadsb.com/it/dati/api/): aerei e rotte sul mappamondo.
 
 Le chiavi restano sul telefono. Inseriscile dall'app installata: Safari e l'app sulla Home hanno memorie separate.
 Crypto e cambi funzionano senza chiavi.
@@ -23,7 +24,7 @@ Crypto e cambi funzionano senza chiavi.
 | Notizie | Finnhub | ogni 60 secondi, in inglese |
 | Titoli flash e calendario economico | widget ufficiali Financial Juice | in tempo reale, senza chiave |
 | Cambi | BCE via Frankfurter | una volta al giorno |
-| Mappamondo: aerei | OpenSky Network, rotte da adsbdb | ogni 15-60 secondi, quota gratuita giornaliera |
+| Mappamondo: aerei e rotte | FlyItalyADSB (chiave gratuita), CC BY-SA 4.0; compagnia da adsbdb | da 9 secondi (zona ingrandita) a circa 2 minuti (mondo), massimo 30 richieste al minuto |
 | Mappamondo: treni, traghetti, pullman | Transitous (orari pubblici, dal vivo dove disponibili) | posizione calcolata, dati ogni 3-4 minuti |
 | Mappamondo: navi | Fintraffic / digitraffic.fi, CC BY 4.0, solo Mar Baltico | ogni minuto |
 | Storico | Twelve Data | 8 richieste al minuto, 800 al giorno |
@@ -38,7 +39,7 @@ Crypto e cambi funzionano senza chiavi.
 
 `python3 -m http.server` nella cartella, poi http://localhost:8000. Dopo una modifica aumenta `V` in `sw.js`.
 
-Librerie incluse: Lightweight Charts™ di TradingView (Apache 2.0) e IBM Plex Sans Condensed (OFL); per il mappamondo d3-geo, topojson-client e world-atlas (ISC), con i confini di Natural Earth. Le licenze sono in `vendor` e `fonts`.
+Librerie incluse: Lightweight Charts™ di TradingView (Apache 2.0) e IBM Plex Sans Condensed (OFL); per il mappamondo d3-geo, topojson-client e world-atlas (ISC), con i confini di Natural Earth e gli aeroporti di OurAirports. Le licenze sono in `vendor` e `fonts`.
 
 ## Velocità
 
