@@ -36,14 +36,19 @@
     <input id="q" type="text" inputmode="text" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Titolo o comando, es. AAPL utili" role="combobox" aria-expanded="false" aria-controls="sug">
     <button type="button" id="qx" aria-label="Cancella" hidden>×</button>
   </form>
+  <kbd id="cmdk" aria-hidden="true">⌘ K</kbd>
   <a id="link" href="#impostazioni" aria-live="polite"></a>
+  <button type="button" id="wtog" aria-label="Lista a destra" title="Lista a destra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14"/></svg></button>
   <div id="sug" role="listbox" aria-label="Suggerimenti" hidden></div>
 </header>
 <div id="tape" aria-hidden="true"></div>
 <main id="view" tabindex="-1"></main>
 <nav aria-label="Principale">
+  <div id="brand" translate="no"><img src="icons/192.png" alt="" width="26" height="26">Blackglass</div>
   <a href="#mercati"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V11M10 19V5M16 19v-6M21 19V8"/></svg><span>Mercati</span></a><a href="#dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg><span>Dashboard</span></a><a href="#lista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Lista</span></a><a href="#notizie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/></svg><span>Notizie</span></a><a href="#mappamondo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg><span>Mappamondo</span></a><a href="#portafoglio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/></svg><span>Portafoglio</span></a><a href="#funzioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z"/></svg><span>Funzioni</span></a>
+  <div id="side"></div><div id="foot"></div>
 </nav>
+<aside id="watch" aria-label="Lista e notizie"></aside>
 <dialog id="sheet"></dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="js/main.js"></script>

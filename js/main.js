@@ -25,7 +25,7 @@ function route() {
   const [name, ...args] = location.hash.slice(1).split('/').map(x => { try { return decodeURIComponent(x); } catch { return ''; } });
   const v = views[name] ? name : 'mercati', my = ++token;
   leave.forEach(f => f()); leave = []; want = []; deep = null; view.onclick = null; view.scrollTop = 0; if ($('#sheet').open) $('#sheet').close();
-  document.querySelectorAll('nav a').forEach(a => { const on = a.hash === '#' + v || (a.hash === '#funzioni' && !['mercati', 'dashboard', 'lista', 'notizie', 'mappamondo', 'portafoglio', 'titolo'].includes(v)); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  document.querySelectorAll('nav>a').forEach(a => { const on = a.hash === '#' + v || (a.hash === '#funzioni' && !['mercati', 'dashboard', 'lista', 'notizie', 'mappamondo', 'portafoglio', 'titolo'].includes(v)); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   const alive = () => my === token;
   const ctx = {
     el: view, alive, toast, sync, title: s => { document.title = t(s) + ', Blackglass'; },
@@ -142,6 +142,9 @@ function fitScreen() {
 }
 fitScreen(); addEventListener('resize', fitScreen); addEventListener('orientationchange', () => setTimeout(fitScreen, 300)); addEventListener('pageshow', fitScreen);
 showConn(); route();
+// Sul computer si aggiungono menu completo, lista laterale e scorciatoie.
+const wide = matchMedia('(min-width:1000px) and (min-height:500px)'), desk = () => { if (wide.matches) import('./desktop.js').then(m => m.start({ sync, reload: route })).catch(e => console.warn(e)); };
+desk(); wide.addEventListener('change', desk);
 // Dati arrivati da un altro dispositivo. Con chiavi o lingua diverse conviene ripartire da capo.
 bus.addEventListener('synced', e => {
   if (e.detail === 'riapri') return location.reload(); document.body.classList.toggle('dense', !!S.dense); setTheme(); route(); toast('Aggiornato da un altro dispositivo');

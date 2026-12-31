@@ -298,7 +298,7 @@ export async function start(ctx, place) {
   });
 
   function size() {
-    if (!ctx.alive()) return; W = box.clientWidth; const top = ctx.el.clientHeight; H = Math.round(G.big ? Math.max(320, top - 64) : Math.max(280, Math.min(W * 1.05, top * .62))); dpr = Math.min(2, devicePixelRatio || 1); box.style.height = H + 'px'; R0 = Math.min(W, H) / 2 - 8;
+    if (!ctx.alive()) return; W = box.clientWidth; const top = ctx.el.clientHeight; H = Math.round(G.big ? Math.max(320, top - 64) : Math.max(280, Math.min(W * 1.05, top * (W > 700 ? .84 : .62)))); dpr = Math.min(2, devicePixelRatio || 1); box.style.height = H + 'px'; R0 = Math.min(W, H) / 2 - 8;
     for (const c of [c0, c1]) { c.width = W * dpr; c.height = H * dpr; } $('[data-big]').setAttribute('aria-pressed', !!G.big); paint();
   }
   const ro = new ResizeObserver(() => { if (box.clientWidth !== W) size(); }); ro.observe(box); addEventListener('resize', size); size();

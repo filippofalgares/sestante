@@ -1,6 +1,6 @@
 # Blackglass
 
-Terminale di mercato per iPhone: una web app che si installa dalla schermata Condividi di Safari.
+Terminale di mercato per iPhone e computer: una web app che si installa da Safari o da Chrome.
 Nome, icona, grafica e comandi sono originali. Non è collegata a Bloomberg L.P.
 Fino alla versione 20 si chiamava Sestante: indirizzo, copie di sicurezza e dati salvati mantengono il vecchio nome interno, così continuano a funzionare.
 
@@ -16,6 +16,14 @@ Fino alla versione 20 si chiamava Sestante: indirizzo, copie di sicurezza e dati
 
 Le chiavi restano sul telefono. Inseriscile dall'app installata: Safari e l'app sulla Home hanno memorie separate.
 Crypto e cambi funzionano senza chiavi.
+
+## Installazione su Mac
+
+1. Apri lo stesso indirizzo in **Safari** (macOS Sonoma 14 o più recente), poi **File, Aggiungi al Dock**. In Chrome o Edge usa l'icona di installazione nella barra dell'indirizzo.
+2. Apri Blackglass dal Dock. I dati sono separati da quelli dell'iPhone: in **Profilo** collega i dispositivi oppure ripristina una copia di sicurezza.
+
+Da 1000 pixel di larghezza `js/desktop.js` aggiunge il menu completo, la lista con le notizie a destra e le scorciatoie da tastiera (tasto `?` per l'elenco). Una finestra più stretta usa la versione per telefono.
+La chiave gratuita Finnhub regge un collegamento dal vivo per volta: con due dispositivi aperti insieme, uno dei due passa agli aggiornamenti periodici.
 
 ## Fonti e limiti
 

@@ -275,7 +275,7 @@ export const views = {
     pre = pre ? cleanId(pre) : ''; let fx;
     ctx.el.innerHTML = h`<div class="tabs"><a href="#portafoglio" aria-current="page">Posizioni</a><a href="#rischio">Rischio</a><a href="#pac">PAC</a><a href="#esporta/portafoglio">Porta in Excel</a></div><div id="tot"></div>${panel('Posizioni', raw('<div id="pos"></div>'), raw('<button class="btn" id="cc" style="min-height:32px"></button>'))}
       ${panel('Aggiungi una posizione', h`<form class="f" id="pf"><label class="l full">Titolo<input class="in" id="p-id" value="${pre ? (isStock(pre) ? pre : label(pre)) : ''}" placeholder="es. AAPL o BTC" autocapitalize="characters" autocorrect="off" required></label>
-      <label class="l">Quantità<input class="in" id="p-q" inputmode="decimal" required></label><label class="l">Prezzo medio pagato<input class="in" id="p-c" inputmode="decimal" required></label><button class="btn main full">Aggiungi</button></form><p class="note">Resta solo su questo iPhone. Il prezzo va nella valuta del titolo: dollari per le azioni USA.</p>`)}`;
+      <label class="l">Quantità<input class="in" id="p-q" inputmode="decimal" required></label><label class="l">Prezzo medio pagato<input class="in" id="p-c" inputmode="decimal" required></label><button class="btn main full">Aggiungi</button></form><p class="note">Resta solo su questo dispositivo. Il prezzo va nella valuta del titolo: dollari per le azioni USA.</p>`)}`;
     const conv = (v, c) => { if (c === S.ccy) return v; if (!fx) return NaN; return v / fx.now[c] * fx.now[S.ccy]; };
     const draw = () => {
       if (!ctx.alive()) return;
@@ -623,7 +623,7 @@ export function openNews(id) {
 // ---- Sezioni del titolo ----
 async function chartTab(ctx, box, id) {
   const C = S.chart; let cur, run = 0, retry;
-  box.innerHTML = h`<div class="tabs">${Object.keys(TF).map(t => h`<button data-tf="${t}" aria-pressed="${t === C.tf}">${t}</button>`)}</div><div class="tabs"><label class="vh" for="ty">Tipo di grafico</label><select class="sel" id="ty">${Object.entries(TYPES).map(([k, n]) => h`<option value="${k}" ${k === C.type ? raw('selected') : ''}>${n}</option>`)}</select><label class="vh" for="sc">Scala</label><select class="sel" id="sc">${Object.entries(SCALES).map(([k, n]) => h`<option value="${k}" ${k === (C.scale || 'norm') ? raw('selected') : ''}>${n}</option>`)}</select><button data-lv>Segna livello</button><button data-lx>Togli livelli</button></div>
+  box.innerHTML = h`<div class="ctl"><div class="tabs">${Object.keys(TF).map(t => h`<button data-tf="${t}" aria-pressed="${t === C.tf}">${t}</button>`)}</div><div class="tabs"><label class="vh" for="ty">Tipo di grafico</label><select class="sel" id="ty">${Object.entries(TYPES).map(([k, n]) => h`<option value="${k}" ${k === C.type ? raw('selected') : ''}>${n}</option>`)}</select><label class="vh" for="sc">Scala</label><select class="sel" id="sc">${Object.entries(SCALES).map(([k, n]) => h`<option value="${k}" ${k === (C.scale || 'norm') ? raw('selected') : ''}>${n}</option>`)}</select><button data-lv>Segna livello</button><button data-lx>Togli livelli</button></div></div>
     <section><div class="legend" id="lg"></div><div class="cw"><div class="chart" id="ch"></div><p id="cn" role="status"></p></div></section><div class="tabs">${Object.entries(IND).map(([k, n]) => h`<button data-in="${k}" aria-pressed="${C.ind.includes(k)}">${n}</button>`)}<button data-tb>Tabella</button></div><div id="tbl"></div>`;
   // `quiet`: aggiorna senza far sparire il grafico che c'è già.
   const draw = async quiet => {

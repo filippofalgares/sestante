@@ -227,18 +227,20 @@ export function refreshQuotes(ids, maxAge = 0, pr = 4) {
 // ---- Flussi WebSocket ----
 export const conn = { fh: 'spento', bn: 'spento' };
 function socket(name, url, { onOpen, onMsg, idle }) {
-  let ws, tries = 0, timer, last = 0, on = false;
+  let ws, tries = 0, timer, last = 0, on = false, born = 0;
   const set = s => { if (conn[name] !== s) { conn[name] = s; emit('conn', name); } };
   function open() {
     clearTimeout(timer);
     if (!on || (ws && ws.readyState < 2)) return;
     set('collego'); last = Date.now();
     const me = ws = new WebSocket(url());
-    me.onopen = () => { if (me !== ws) return; tries = 0; set('attivo'); onOpen(); };
+    me.onopen = () => { if (me !== ws) return; born = Date.now(); set('attivo'); onOpen(); };
     me.onmessage = e => { if (me !== ws) return; last = Date.now(); let m; try { m = JSON.parse(e.data); } catch { return; } onMsg(m); };
     me.onclose = () => {
       if (me !== ws) return;
       ws = null; if (!on) return set('spento');
+      // Una chiave gratuita regge un collegamento per volta: se un altro dispositivo lo prende, si riprova sempre più di rado.
+      if (born && Date.now() - born > 30000) tries = 0; born = 0;
       set('riprovo'); timer = setTimeout(open, Math.min(60000, 1500 * 2 ** tries++) + Math.random() * 500);
     };
   }
