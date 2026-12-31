@@ -105,7 +105,7 @@ export async function priceChart(el, legend, id, alive, old, before, prev) {
   const ohlc = ['candele', 'vuote', 'heikin', 'barre'].includes(type);
   const points = () => type === 'heikin' ? heikin(bars) : ohlc ? bars : bars.map(b => ({ time: b.time, value: b.close }));
   chart.priceScale('right').applyOptions({ mode: { log: 1, perc: 2 }[S.chart.scale] || 0 });
-  const levels = (S.levels ??= {})[id] ||= [], drawLevel = p => main.createPriceLine({ price: p, color: css('--accent'), lineWidth: 1, lineStyle: 2, axisLabelVisible: true });
+  const levels = (S.levels ??= {})[id] ||= [], drawLevel = p => main.createPriceLine({ price: p, color: css('--s6'), lineWidth: 1, lineStyle: 2, axisLabelVisible: true });
   let placing = null;
   chart.subscribeClick(p => { if (!placing || !p.point || p.paneIndex) return; const v = main.coordinateToPrice(p.point.y); if (v > 0) { levels.push(v); save(); drawLevel(v); } placing(); placing = null; });
   const has = k => ind.includes(k), out = [], extra = [];
@@ -113,10 +113,10 @@ export async function priceChart(el, legend, id, alive, old, before, prev) {
   let pane = 1;
   if (has('sma20')) add('M20', line(css('--s4')), c => sma(c, 20), '--s4', digits);
   if (has('sma50')) add('M50', line(css('--s1')), c => sma(c, 50), '--s1', digits);
-  if (has('ema12')) add('ME12', line(css('--accent')), c => ema(c, 12), '--accent', digits);
-  if (has('bb')) { add('B+', line(css('--dim'), 0, 1), c => boll(c)[0], '--dim', digits); add('B−', line(css('--dim'), 0, 1), c => boll(c)[1], '--dim', digits); }
+  if (has('ema12')) add('ME12', line(css('--s6')), c => ema(c, 12), '--s6', digits);
+  if (has('bb')) { add('B+', line(css('--s5'), 0, 1), c => boll(c)[0], '--s5', digits); add('B−', line(css('--s5'), 0, 1), c => boll(c)[1], '--s5', digits); }
   if (has('vwap') && intraday && bars.some(b => b.volume)) add('VWAP', line(css('--s2')), () => vwap(bars), '--s2', digits);
-  if (has('sar')) add('SAR', line(css('--ink'), 0, 1, { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5 }), () => sar(bars), '--ink', digits);
+  if (has('sar')) add('SAR', line(css('--s6'), 0, 1, { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5 }), () => sar(bars), '--s6', digits);
   let vol;
   if (has('vol') && bars.some(b => b.volume)) { vol = chart.addSeries(LC.HistogramSeries, { priceLineVisible: false, lastValueVisible: false, priceFormat: { type: 'custom', minMove: 1, formatter: big } }, pane++); }
   if (has('rsi')) {

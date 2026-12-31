@@ -132,11 +132,13 @@ addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/
 
 $('#tape').innerHTML = h`${TAPE.map(id => h`<a href="${href(id)}" tabindex="-1"><b>${nameOf(id)}</b>${cell(id, 'p')}${cell(id, 'pct')}</a>`)}`;
 document.body.classList.toggle('dense', !!S.dense); setTheme();
-// iOS, nelle web app a schermo intero, può dichiarare un'altezza più corta della parte occupata dall'orologio.
+// Nelle installazioni vecchie l'app disegna anche dietro l'orologio e iOS può dichiarare un'altezza più corta:
+// lì il margine di sicurezza in alto è maggiore di zero. In quelle nuove l'app comincia sotto l'orologio e l'altezza dichiarata è giusta.
 function fitScreen() {
   if (!navigator.standalone) return;
-  const full = matchMedia('(orientation: portrait)').matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height), gap = full - innerHeight;
-  document.documentElement.classList.add('app'); document.documentElement.style.setProperty('--vh', (gap > 0 && gap <= 90 ? full : innerHeight) + 'px');
+  const r = document.documentElement, full = matchMedia('(orientation: portrait)').matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height), gap = full - innerHeight;
+  const under = parseFloat(getComputedStyle($('header')).scrollMarginTop) > 0, below = !under && gap >= 20;
+  r.classList.add('app'); r.classList.toggle('sotto', below); r.style.setProperty('--vh', (under && gap > 0 && gap <= 90 ? full : innerHeight) + 'px');
 }
 fitScreen(); addEventListener('resize', fitScreen); addEventListener('orientationchange', () => setTimeout(fitScreen, 300)); addEventListener('pageshow', fitScreen);
 showConn(); route();

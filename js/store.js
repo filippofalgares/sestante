@@ -13,7 +13,7 @@ const defaults = {
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 // Versione in uso: va cambiata insieme a `V` in sw.js.
-export const VER = 22;
+export const VER = 23;
 export const S = { ...structuredClone(defaults), ...saved };
 // Due soli aspetti, scuro e chiaro. `look` serve alla versione 21, che senza ripartirebbe dal suo aspetto iniziale.
 S.theme = S.theme === 'chiaro' ? 'chiaro' : 'scuro'; S.look = 21;
