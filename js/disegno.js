@@ -65,24 +65,24 @@ export function disegna(g, tg, M, c, at) {
   const tinta = v => v > 0 ? c.up : v < 0 ? c.down : c.dim;
   const grafico = (L, x, y, w, h, col, sp = 2) => { if (!L) return; const a = Math.min(...L), b = Math.max(...L), n = Math.min(L.length, Math.round(w)), P = Array.from({ length: n }, (_, i) => [x + i / (n - 1) * w, y + h - ((L[Math.round(i / (n - 1) * (L.length - 1))] - a) / (b - a || 1) * (h - sp * 2) + sp)]); g.area(P, y + h, col, .2); g.linea(P, col, sp); };
   const targa = (t, v, x, y, w = 62, h = 20) => { g.box(x, y, w, h, 5, v == null || !v ? c.line : v > 0 ? c.bup : c.bdn); scrivi(t, x + 4, y + 2.5, w - 8, 12, { a: 'c', b: true, c: v ? '#ffffff' : c.ink }); };
-  const ora = (y = 14) => at && scrivi(at, W - X - 60, y, 60, 11, { a: 'd', c: c.dim });
+  const pz = tg === 'p' ? 58 : 98, ora = () => (at || tg !== 'p') && scrivi(tg === 'p' ? at : `${M.tf}   ${at}`.trim(), W - X - pz + 4, 14, pz - 4, 11, { a: 'd', c: c.dim }); // periodo e ora dell'ultimo prezzo
   if (M.vuoto) {
     scrivi(M.titolo, X, 14, U, 13, { b: true }); let r = '', y = 44; const giu = () => { g.testo(r, X, y, U, 's', 13, false, c.dim); y += 18; };
     for (const p of M.vuoto.split(' ')) { if (r && largo(r + ' ' + p, 13) > U) { giu(); r = p; } else r = r ? r + ' ' + p : p; } giu(); return;
   }
   if (M.t === 'titolo' || M.t === 'portafoglio') {
     const p = tg === 'p', meta = p ? U : M.lato ? 206 : U - 70;
-    scrivi(M.nome && !p && M.nome !== M.titolo ? `${M.titolo}  ${M.nome}` : M.titolo, X, 13, U - 58, 13, { b: true, min: 11 }); ora();
+    scrivi(M.nome && !p && M.nome !== M.titolo ? `${M.titolo}  ${M.nome}` : M.titolo, X, 13, U - pz, 13, { b: true, min: 11 }); ora();
     scrivi(M.grande, X, 32, meta, p ? 24 : 27, { b: true, min: 13 }); scrivi(M.cambio, X, p ? 62 : 66, meta, 13, { b: true, c: tinta(M.segno), min: 9 });
     if (!p && M.lato) { const [n, v, q, s] = M.lato; scrivi(n, X + 206, 34, U - 206, 11, { a: 'd', c: c.dim }); scrivi(v, X + 206, 48, U - 206, 14, { a: 'd', b: true, c: tinta(s) }); scrivi(q, X + 206, 67, U - 206, 12, { a: 'd', c: tinta(s) }); }
     const n = Math.min(5, M.righe?.length || 0), alto = tg !== 'g' ? H - 14 - 92 : M.t === 'titolo' ? 236 : 264 - n * 32, y = 92; grafico(M.linea, X, y, U, alto, c.s1); if (!M.linea) g.linea([[X, y + alto / 2], [W - X, y + alto / 2]], c.line, 1);
-    if (tg !== 'g') return; scrivi(M.tf, X + 4, y + 2, 40, 11, { c: c.dim });
+    if (tg !== 'g') return;
     if (M.t === 'titolo') return (M.sotto || []).forEach(([n, v], i) => { scrivi(n, i ? W / 2 + 8 : X, 344, 40, 12, { c: c.dim }); scrivi(v, i ? W / 2 + 46 : X + 38, 343, 110, 14, { b: true }); });
     M.righe.slice(0, n).forEach((r, i) => { const v = 372 - (n - i) * 32; g.linea([[X, v - 5], [W - X, v - 5]], c.line, .7); scrivi(r.n, X, v + 1, 110, 14, { b: true }); scrivi(r.p, X + 112, v + 1, 150, 14, { a: 'd' }); targa(r.pt, r.pct, W - X - 62, v); });
     return;
   }
   if (M.t === 'lista' || tg === 'p') {
-    const p = tg === 'p', n = p ? 4 : tg === 'm' ? 4 : 10, h = p || tg === 'm' ? 30 : 33; scrivi(M.titolo, X, 13, U - 58, 13, { b: true, min: 11 }); ora();
+    const p = tg === 'p', n = p ? 4 : tg === 'm' ? 4 : 10, h = p || tg === 'm' ? 30 : 33; scrivi(M.titolo, X, 13, U - pz, 13, { b: true, min: 11 }); ora();
     M.righe.slice(0, n).forEach((r, i) => {
       const y = 38 + i * h; if (i) g.linea([[X, y - 4], [W - X, y - 4]], c.line, .7);
       if (p) { scrivi(r.n, X, y + 2, 74, 13, { b: true }); scrivi(r.pt, X + 74, y + 2, U - 74, 13, { a: 'd', b: true, c: tinta(r.pct) }); return; }
@@ -92,7 +92,7 @@ export function disegna(g, tg, M, c, at) {
   }
   // Dashboard: riquadri con una linea ciascuno.
   const g8 = tg === 'g', col = g8 ? 2 : 3, rig = g8 ? 4 : 2, y0 = g8 ? 40 : 12, w = (U - (col - 1) * 14) / col, h = (H - y0 - 12) / rig;
-  if (g8) { scrivi(M.titolo, X, 13, U - 58, 13, { b: true, min: 11 }); ora(); }
+  if (g8) { scrivi(M.titolo, X, 13, U - pz, 13, { b: true, min: 11 }); ora(); }
   M.righe.slice(0, col * rig).forEach((r, i) => {
     const x = X + i % col * (w + 14), k = Math.floor(i / col), y = y0 + k * h; if (k) g.linea([[x, y - 3], [x + w, y - 3]], c.line, .7);
     scrivi(r.nome, x, y + 1, w, 11, { c: c.dim, min: 10 }); scrivi(r.p, x, y + 15, w * .56, g8 ? 16 : 13, { b: true, min: 9 }); scrivi(r.pt, x + w * .56, y + (g8 ? 18 : 16), w * .44, g8 ? 13 : 11.5, { a: 'd', b: true, c: tinta(r.pct), min: 9 });
