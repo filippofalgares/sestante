@@ -1,0 +1,54 @@
+// Scarica ed elabora fuori dallo schermo i dati pesanti del mappamondo.
+const RAIL = { HIGHSPEED_RAIL: 1, LONG_DISTANCE: 1, NIGHT_RAIL: 1, REGIONAL_FAST_RAIL: 1, REGIONAL_RAIL: 1, SUBURBAN: 1, SUBWAY: 1, FERRY: 2, COACH: 3 };
+const fail = kind => { throw { kind }; };
+async function get(url, page) {
+  let r;
+  // Transitous chiede di sapere da quale app arriva la richiesta: basta l'indirizzo della pagina. Le altre fonti non lo ricevono.
+  try { r = await fetch(url, { signal: AbortSignal.timeout(30000), ...(page ? { referrer: page, referrerPolicy: 'no-referrer-when-downgrade' } : { referrerPolicy: 'no-referrer' }) }); } catch { fail('rete'); }
+  if (r.status === 429) fail('limite'); if (r.status === 422) fail('troppi');
+  if (!r.ok) fail('fonte');
+  return r.json().catch(() => fail('fonte'));
+}
+// Tracciato compresso in coppie longitudine, latitudine; salta i punti ripetuti.
+function decode(s, prec, out) {
+  const k = 10 ** -prec; let i = 0, a = 0, b = 0, x = NaN, y = NaN;
+  const next = () => { let r = 0, m = 1, c; do { c = s.charCodeAt(i++) - 63; r += (c & 31) * m; m *= 32; } while (c >= 32); return r % 2 ? -(r + 1) / 2 : r / 2; };
+  while (i < s.length) { a += next(); b += next(); if (a !== x || b !== y) out.push((y = b, x = a, b * k), a * k); }
+}
+const len = (p, i) => { const c = Math.cos(p[i + 1] * Math.PI / 180); return Math.hypot((p[i + 2] - p[i]) * c, p[i + 3] - p[i + 1]); };
+
+async function transit({ url, page, prec }) {
+  const d = await get(url, page), by = new Map();
+  for (const x of d) { const kind = RAIL[x.mode], t = x.trips?.[0]; if (!kind || !t || !x.polyline) continue; const a = by.get(t.tripId); a ? a.push(x) : by.set(t.tripId, [x]); }
+  const n = [...by.values()].reduce((s, a) => s + a.length, 0), kind = new Uint8Array(n), live = new Uint8Array(n), late = new Int16Array(n), dep = new Float64Array(n), arr = new Float64Array(n), end = new Float64Array(n), off = new Uint32Array(n + 1), pts = [], cum = [], id = [], name = [], from = [], to = [];
+  let i = 0;
+  for (const [trip, a] of by) {
+    a.sort((x, y) => x.departure < y.departure ? -1 : 1);
+    a.forEach((x, j) => {
+      const s = pts.length; decode(x.polyline, prec, pts); if (pts.length - s < 2) pts.push(x.from.lon, x.from.lat);
+      let l = 0; cum.push(0); for (let q = s; q + 3 < pts.length; q += 2) cum.push(l += len(pts, q));
+      off[i + 1] = pts.length / 2; kind[i] = RAIL[x.mode]; live[i] = x.realTime ? 1 : 0;
+      dep[i] = Date.parse(x.departure); arr[i] = Date.parse(x.arrival); late[i] = Math.round((arr[i] - Date.parse(x.scheduledArrival)) / 6e4) || 0;
+      // Durante la sosta resta fermo in stazione fino alla ripartenza.
+      const nx = a[j + 1] && Date.parse(a[j + 1].departure); end[i] = nx && nx - arr[i] < 24e5 ? Math.max(nx, arr[i]) : arr[i] + 6e4;
+      id.push(trip); name.push(x.trips[0].displayName || ''); from.push(x.from.name); to.push(x.to.name); i++;
+    });
+  }
+  const P = new Float32Array(pts), C = new Float32Array(cum);
+  return [{ n, kind, live, late, dep, arr, end, off, pts: P, cum: C, id, name, from, to }, [kind.buffer, live.buffer, late.buffer, dep.buffer, arr.buffer, end.buffer, off.buffer, P.buffer, C.buffer]];
+}
+async function sky({ url }) {
+  const d = await get(url), S = (d.states || []).filter(s => s[5] != null && s[6] != null && !s[8] && d.time - (s[3] || s[4]) < 300), n = S.length, f = k => Float32Array.from(S, s => s[k] ?? NaN);
+  const o = { n, lon: f(5), lat: f(6), alt: Float32Array.from(S, s => s[13] ?? s[7] ?? NaN), v: f(9), trk: f(10), vr: f(11), t: Float64Array.from(S, s => (s[3] || s[4]) * 1000), id: S.map(s => s[0]), name: S.map(s => (s[1] || '').trim()), from: S.map(s => s[2] || '') };
+  return [o, [o.lon, o.lat, o.alt, o.v, o.trk, o.vr, o.t].map(a => a.buffer)];
+}
+async function ships({ url }) {
+  const d = await get(url), S = (d.features || []).filter(x => { const p = x.properties; return p.sog > .5 && p.sog < 80 && Date.now() - p.timestampExternal < 9e5; });
+  const o = { n: S.length, lon: Float32Array.from(S, x => x.geometry.coordinates[0]), lat: Float32Array.from(S, x => x.geometry.coordinates[1]), v: Float32Array.from(S, x => x.properties.sog * .514444), trk: Float32Array.from(S, x => x.properties.cog < 360 ? x.properties.cog : NaN), t: Float64Array.from(S, x => x.properties.timestampExternal), id: S.map(x => String(x.properties.mmsi)), name: S.map(() => ''), from: S.map(() => '') };
+  return [o, []];
+}
+const jobs = { transit, sky, ships };
+onmessage = async ({ data: m }) => {
+  try { const [v, move] = await jobs[m.job](m); postMessage({ n: m.n, v }, move); }
+  catch (e) { if (!e?.kind) console.error(e); postMessage({ n: m.n, err: e?.kind || 'fonte' }); }
+};

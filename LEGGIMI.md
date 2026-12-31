@@ -23,6 +23,9 @@ Crypto e cambi funzionano senza chiavi.
 | Notizie | Finnhub | ogni 60 secondi, in inglese |
 | Titoli flash e calendario economico | widget ufficiali Financial Juice | in tempo reale, senza chiave |
 | Cambi | BCE via Frankfurter | una volta al giorno |
+| Mappamondo: aerei | OpenSky Network, rotte da adsbdb | ogni 15-60 secondi, quota gratuita giornaliera |
+| Mappamondo: treni, traghetti, pullman | Transitous (orari pubblici, dal vivo dove disponibili) | posizione calcolata, dati ogni 3-4 minuti |
+| Mappamondo: navi | Fintraffic / digitraffic.fi, CC BY 4.0, solo Mar Baltico | ogni minuto |
 | Storico | Twelve Data | 8 richieste al minuto, 800 al giorno |
 
 - Indici, materie prime, obbligazioni e mercati esteri sono seguiti tramite ETF quotati a New York.
@@ -35,8 +38,12 @@ Crypto e cambi funzionano senza chiavi.
 
 `python3 -m http.server` nella cartella, poi http://localhost:8000. Dopo una modifica aumenta `V` in `sw.js`.
 
-Librerie incluse: Lightweight Charts™ di TradingView (Apache 2.0) e IBM Plex Sans Condensed (OFL). Le licenze sono in `vendor` e `fonts`.
+Librerie incluse: Lightweight Charts™ di TradingView (Apache 2.0) e IBM Plex Sans Condensed (OFL); per il mappamondo d3-geo, topojson-client e world-atlas (ISC), con i confini di Natural Earth. Le licenze sono in `vendor` e `fonts`.
 
 ## Velocità
 
 I file dell'app e le ultime risposte delle fonti restano sul dispositivo. All'apertura compaiono subito gli ultimi dati visti, con il loro orario, e vengono sostituiti appena arrivano quelli nuovi. A ogni pubblicazione va aumentato il numero `V` in `sw.js`: senza, chi ha già l'app non riceve i file nuovi.
+
+## Licenza
+
+Il codice di Sestante ha licenza MIT (file `LICENSE`). Le librerie, i caratteri e i dati inclusi mantengono le loro licenze, in `vendor` e `fonts`.

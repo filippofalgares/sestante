@@ -1,0 +1,271 @@
+// Mappamondo: aerei, treni, navi e pullman in movimento.
+import { S, save, h, raw, num, hm, when } from './store.js';
+import { bus } from './api.js';
+import { geoOrthographic, geoPath, geoGraticule10, geoInterpolate, geoDistance, geoCircle, feature, mesh } from '../vendor/geo.js';
+
+const RAD = Math.PI / 180, KM = 6371, MIN = 6e4;
+const LAYERS = { aerei: 'Aerei', treni: 'Treni', navi: 'Navi', pullman: 'Pullman' }, KIND = { 1: 'treni', 2: 'navi', 3: 'pullman' };
+const PLACES = { Mondo: [15, 25, 1], Europa: [12, 49, 3.6], Italia: [12.3, 42.3, 11], 'Nord America': [-97, 40, 2.3], Asia: [105, 32, 2], 'Sud America': [-60, -18, 2], Africa: [20, 3, 1.9], Oceania: [140, -25, 2.2] };
+const CITY = `Roma 12.5 41.9 1|Milano 9.19 45.46 1|Napoli 14.25 40.85 2|Torino 7.68 45.07 3|Palermo 13.36 38.12 2|Bologna 11.34 44.49 3|Firenze 11.25 43.77 3|Bari 16.87 41.12 3|Cagliari 9.11 39.22 3|Venezia 12.33 45.44 3|Londra -0.13 51.5 1|Parigi 2.35 48.86 1|Madrid -3.7 40.42 1|Barcellona 2.17 41.39 2|Lisbona -9.14 38.72 2|Berlino 13.4 52.52 1|Francoforte 8.68 50.11 3|Monaco 11.58 48.14 2|Amburgo 9.99 53.55 3|Vienna 16.37 48.21 2|Zurigo 8.54 47.37 3|Amsterdam 4.9 52.37 2|Bruxelles 4.35 50.85 3|Copenaghen 12.57 55.68 2|Stoccolma 18.07 59.33 2|Oslo 10.75 59.91 2|Helsinki 24.94 60.17 2|Varsavia 21.01 52.23 2|Praga 14.42 50.09 3|Budapest 19.04 47.5 2|Atene 23.73 37.98 2|Istanbul 28.98 41.01 1|Kiev 30.52 50.45 2|Mosca 37.62 55.75 1|Dublino -6.26 53.35 2|Il Cairo 31.24 30.04 1|Casablanca -7.59 33.57 2|Lagos 3.38 6.52 1|Nairobi 36.82 -1.29 1|Johannesburg 28.05 -26.2 1|Dubai 55.27 25.2 1|Riad 46.68 24.71 2|Teheran 51.39 35.69 2|Mumbai 72.88 19.08 1|Delhi 77.21 28.61 1|Bangkok 100.5 13.76 1|Singapore 103.82 1.35 1|Giacarta 106.85 -6.21 1|Hong Kong 114.17 22.32 1|Shanghai 121.47 31.23 1|Pechino 116.4 39.9 1|Seul 126.98 37.57 1|Tokyo 139.69 35.69 1|Osaka 135.5 34.69 3|Manila 120.98 14.6 2|Sydney 151.21 -33.87 1|Melbourne 144.96 -37.81 2|Perth 115.86 -31.95 2|Auckland 174.76 -36.85 1|New York -74.01 40.71 1|Boston -71.06 42.36 3|Washington -77.04 38.91 2|Chicago -87.63 41.88 1|Miami -80.19 25.76 2|Atlanta -84.39 33.75 2|Dallas -96.8 32.78 2|Denver -104.99 39.74 2|Los Angeles -118.24 34.05 1|San Francisco -122.42 37.77 2|Seattle -122.33 47.61 2|Toronto -79.38 43.65 2|Montréal -73.57 45.5 3|Vancouver -123.12 49.28 3|Città del Messico -99.13 19.43 1|Bogotà -74.07 4.71 2|Lima -77.04 -12.05 1|Santiago -70.67 -33.45 2|Buenos Aires -58.38 -34.6 1|San Paolo -46.63 -23.55 1`
+  .split('|').map(s => { const [, n, x, y, r] = s.match(/^(.*) (\S+) (\S+) (\S+)$/); return { n, x: +x, y: +y, r: +r }; });
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const DIR = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'];
+const norm = s => String(s).toUpperCase().replace(/[^A-Z0-9]/g, '');
+const lonFix = x => ((x + 540) % 360 + 360) % 360 - 180;
+
+const atlas = {}, land = res => atlas[res] ??= fetch(`vendor/mondo-${res}.json`).then(r => r.json()).then(w => ({ land: feature(w, w.objects.land), edge: mesh(w, w.objects.countries, (a, b) => a !== b) })).catch(() => { atlas[res] = null; return null; });
+
+// Notte: metà del globo opposta al Sole.
+function night(now) {
+  const d = (now / 864e5) - 10957.5, g = (357.529 + .98560028 * d) * RAD, L = (280.459 + .98564736 * d + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * RAD, e = 23.439 * RAD;
+  const dec = Math.asin(Math.sin(e) * Math.sin(L)) / RAD, ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)) / RAD, gmst = 280.46062 + 360.98564737 * d;
+  return geoCircle().center([lonFix(ra - gmst + 180), -dec]).radius(90)();
+}
+
+export async function start(ctx, place) {
+  const G = S.globe ??= {}; G.on ??= { aerei: true, treni: true, navi: true, pullman: false };
+  const p0 = PLACES[Object.keys(PLACES).find(k => norm(k) === norm(place || ''))], cam = { x: 12, y: 40, k: 1, ...(p0 ? { x: p0[0], y: p0[1], k: p0[2] } : G.cam) };
+  ctx.el.innerHTML = h`<div class="tabs" id="gl">${Object.entries(LAYERS).map(([k, n]) => h`<button data-ly="${k}" aria-pressed="${!!G.on[k]}"><i class="g-${k}"></i>${n}</button>`)}</div>
+    <section class="globe" id="gs"><div class="gc"><canvas id="g0"></canvas><canvas id="g1" role="img" aria-label="Mappamondo con i mezzi in movimento. Per trovare un mezzo usa la ricerca qui sotto."></canvas>
+      <div class="gz"><button data-z="1.7" aria-label="Ingrandisci">+</button><button data-z=".588" aria-label="Riduci">−</button><button data-big aria-label="Mappa più alta">⤢</button></div></div>
+      <p class="note" id="gn" role="status">Carico il mappamondo…</p></section>
+    <div id="gi"></div>
+    <div class="tabs">${Object.keys(PLACES).map(k => h`<button data-pl="${k}">${k}</button>`)}</div>
+    <section><form class="f" id="gf" style="grid-template-columns:1fr auto"><label class="l">Cerca un volo o un treno<input class="in" id="gq" placeholder="es. FR816 o FR 9560" autocapitalize="characters" autocorrect="off" spellcheck="false"></label><button class="btn main" style="align-self:end">Trova</button></form></section>
+    <section><h2>Da dove arrivano i dati</h2><p class="note"><b>Aerei:</b> posizioni ricevute da antenne volontarie, <a href="https://opensky-network.org" target="_blank" rel="noopener">OpenSky Network</a>. Su oceani e zone senza antenne molti non si vedono. Partenza e arrivo vengono da <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>, che li ricava dal numero del volo.<br>
+      <b>Treni, traghetti e pullman:</b> <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous e le sue fonti</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. La posizione è calcolata tra una stazione e l'altra in base agli orari: simbolo pieno se l'orario è aggiornato dal vivo con i ritardi, vuoto se è solo quello previsto. Metropolitane e bus urbani non sono inclusi, e alcuni paesi mancano.<br>
+      <b>Navi:</b> segnali AIS del Mar Baltico, <a href="https://www.digitraffic.fi/en/marine-traffic/" target="_blank" rel="noopener">Fintraffic / digitraffic.fi</a>, licenza CC BY 4.0. Per il resto del mondo ci sono solo i traghetti di linea, visibili ingrandendo. Confini: Natural Earth.<br>
+      Ingrandendo compaiono anche i treni regionali. La mappa può usare circa 50 MB l'ora: con la rete cellulare spegni i mezzi che non ti servono. Solo a scopo informativo, non per la navigazione. <a href="https://github.com/filippofalgares/sestante/issues" target="_blank" rel="noopener">Contatti e codice</a></p></section>`;
+  const $ = s => ctx.el.querySelector(s), box = $('.gc'), c0 = $('#g0'), c1 = $('#g1'), g0 = c0.getContext('2d'), g1 = c1.getContext('2d');
+  const C = { sea: css('--bg'), land: css('--head'), line: css('--line'), grid: css('--grid'), ink: css('--ink'), dim: css('--dim'), panel: css('--panel'), aerei: css('--ink'), treni: css('--g-treni'), navi: css('--g-navi'), pullman: css('--g-pullman') };
+  let W = 0, H = 0, R0 = 1, dpr = 1, moving = false, idle, raf = 0, sel = null, A = null, B = null;
+  const proj = geoOrthographic().clipAngle(90), path0 = geoPath(proj, g0), path1 = geoPath(proj, g1), grat = geoGraticule10();
+  land(110).then(a => { A = a; if (ctx.alive()) { if (!a) $('#gn').textContent = 'Non riesco a caricare la carta. Controlla la connessione.'; paint(); } });
+
+  // ---- Geometria ----
+  const R = () => R0 * cam.k;
+  let sy, cy, px, py;
+  function aim() { proj.scale(R()).translate([W / 2, H / 2]).rotate([-cam.x, -cam.y]).clipExtent([[-4, -4], [W + 4, H + 4]]); sy = Math.sin(cam.y * RAD); cy = Math.cos(cam.y * RAD); }
+  // Proiezione rapida di un punto: true se è sul lato visibile e dentro il riquadro.
+  function put(lon, lat) {
+    const d = (lon - cam.x) * RAD, f = lat * RAD, s = Math.sin(f), c = Math.cos(f), cd = Math.cos(d); if (sy * s + cy * c * cd < 0) return false;
+    px = W / 2 + R() * c * Math.sin(d); py = H / 2 - R() * (cy * s - sy * c * cd); return px > -8 && py > -8 && px < W + 8 && py < H + 8;
+  }
+
+  // ---- Disegno ----
+  function ground() {
+    // Durante il movimento il fondo ha una risoluzione più bassa, così resta fluido.
+    aim(); const q = moving ? 1 : dpr; if (c0.width !== Math.round(W * q)) { c0.width = Math.round(W * q); c0.height = Math.round(H * q); }
+    g0.setTransform(q, 0, 0, q, 0, 0); g0.clearRect(0, 0, W, H);
+    const fill = (o, c) => { g0.beginPath(); path0(o); g0.fillStyle = c; g0.fill(); }, stroke = (o, c, w) => { g0.beginPath(); path0(o); g0.strokeStyle = c; g0.lineWidth = w; g0.stroke(); };
+    fill({ type: 'Sphere' }, C.sea); if (cam.k < 6 && !moving) stroke(grat, C.grid, 1);
+    const m = !moving && cam.k > 2.2 && B || A;
+    if (m) { fill(m.land, C.land); stroke(m.land, C.line, .8); stroke(m.edge, C.line, moving ? .5 : 1); }
+    g0.globalAlpha = .28; fill(night(Date.now()), '#000'); g0.globalAlpha = 1;
+    if (!moving) lines();
+    stroke({ type: 'Sphere' }, C.line, 1.5);
+    if (cam.k > 2.2 && !B) land(50).then(b => { if (b && !B) { B = b; if (ctx.alive()) paint(); } });
+  }
+  // Tratti che i mezzi stanno percorrendo adesso.
+  function lines() {
+    const T = rail(); if (!T) return; const t = Date.now(), lim = cam.k < 2.5 ? 2 : 1;
+    for (const kd of [3, 1, 2]) {
+      if (!G.on[KIND[kd]]) continue; g0.beginPath();
+      for (let i = 0; i < T.n; i++) {
+        if (T.kind[i] !== kd || t < T.dep[i] || t > T.end[i]) continue; let pen = false, lx = 0, ly = 0;
+        for (let q = T.off[i]; q < T.off[i + 1]; q++) { const last = q === T.off[i + 1] - 1; if (!put(T.pts[q * 2], T.pts[q * 2 + 1])) { pen = false; continue; } if (pen && !last && Math.abs(px - lx) < lim && Math.abs(py - ly) < lim) continue; pen ? g0.lineTo(px, py) : g0.moveTo(px, py); pen = true; lx = px; ly = py; }
+      }
+      g0.strokeStyle = C[KIND[kd]]; g0.globalAlpha = cam.k < 2.5 ? .3 : .45; g0.lineWidth = cam.k < 4 ? .7 : 1.2; g0.stroke(); g0.globalAlpha = 1;
+    }
+  }
+  function names() {
+    const max = cam.k > 5 ? 3 : cam.k > 2.4 ? 2 : cam.k > 1.5 ? 1 : 0, used = []; g1.font = `600 12px ${css('--font')}`; g1.textBaseline = 'middle'; g1.lineJoin = 'round';
+    for (const c of CITY) {
+      if (c.r > max || !put(c.x, c.y)) continue; const w = g1.measureText(c.n).width, r = [px + 6, py - 8, px + 10 + w, py + 8]; if (r[2] > W || used.some(u => r[0] < u[2] && r[2] > u[0] && r[1] < u[3] && r[3] > u[1])) continue; used.push(r);
+      g1.beginPath(); g1.arc(px, py, 2, 0, 7); g1.fillStyle = C.dim; g1.fill(); g1.strokeStyle = C.panel; g1.lineWidth = 3; g1.strokeText(c.n, px + 6, py); g1.fillStyle = C.ink; g1.fillText(c.n, px + 6, py);
+    }
+  }
+  const tri = (x, y, a, s) => { const u = Math.sin(a), v = -Math.cos(a); g1.moveTo(x + u * s * 1.7, y + v * s * 1.7); g1.lineTo(x - u * s - v * s, y - v * s + u * s); g1.lineTo(x - u * s * .4, y - v * s * .4); g1.lineTo(x - u * s + v * s, y - v * s - u * s); g1.closePath(); };
+  const turn = (lon, lat, trk) => { const X = px, Y = py, r = trk * RAD; put(lon + Math.sin(r) * .02 / Math.max(.05, Math.cos(lat * RAD)), lat + Math.cos(r) * .02); const a = Math.atan2(px - X, Y - py); px = X; py = Y; return a; };
+  let count = {};
+  function vehicles() {
+    aim(); g1.setTransform(dpr, 0, 0, dpr, 0, 0); g1.clearRect(0, 0, W, H); const t = Date.now(), z = Math.min(6, 1.3 + Math.log2(cam.k) * 1.05), dot = Math.max(1.3, z * .62), far = cam.k < 2.5;
+    if (sel) route();
+    const all = cam.k < 1.5; count = { aerei: 0, treni: 0, vivi: 0, navi: 0, pullman: 0 };
+    const T = rail();
+    if (T) for (const kd of [3, 1, 2]) for (const live of [0, 1]) {
+      const k = KIND[kd]; if (!G.on[k]) continue; g1.globalAlpha = live ? 1 : .6; g1.fillStyle = C[k]; g1.beginPath();
+      for (let i = 0; i < T.n; i++) { if (T.kind[i] !== kd || T.live[i] !== live || !along(T, i, t)) continue; const see = put(at[0], at[1]); if (see || all) { count[k]++; if (kd === 1 && live) count.vivi++; } if (!see) continue; if (far) { g1.fillRect(px - dot, py - dot, dot * 2, dot * 2); continue; } if (kd === 3) g1.rect(px - dot, py - dot, dot * 2, dot * 2); else if (kd === 2) { g1.moveTo(px, py - dot * 1.5); g1.lineTo(px + dot * 1.5, py); g1.lineTo(px, py + dot * 1.5); g1.lineTo(px - dot * 1.5, py); g1.closePath(); } else { g1.moveTo(px + dot, py); g1.arc(px, py, dot, 0, 7); } }
+      if (far) ; else if (live) g1.fill(); else { g1.globalAlpha = 1; g1.fillStyle = C.sea; g1.fill(); g1.strokeStyle = C[k]; g1.lineWidth = 1.3; g1.stroke(); } g1.globalAlpha = 1;
+    }
+    for (const [k, F] of [['navi', now.ships], ['aerei', plane()]]) {
+      if (!F || !G.on[k]) continue; g1.fillStyle = C[k]; g1.strokeStyle = C.sea; g1.lineWidth = .8; g1.beginPath(); let m = 0;
+      for (let i = 0; i < F.n; i++) { if (!drift(F, i, t)) continue; const see = put(at[0], at[1]); if (see || all) count[k]++; if (!see) continue; if (far) { g1.fillRect(px - .8, py - .8, 1.6, 1.6); continue; } if (++m % 150 === 0) { g1.fill(); if (!moving) g1.stroke(); g1.beginPath(); } tri(px, py, F.trk[i] >= 0 ? turn(at[0], at[1], F.trk[i]) : 0, k === 'navi' ? z * .75 : z); }
+      if (!far) { g1.fill(); if (!moving) g1.stroke(); }
+    }
+    names(); if (sel && where(sel, t) && put(at[0], at[1])) { g1.beginPath(); g1.arc(px, py, z + 7, 0, 7); g1.strokeStyle = C.ink; g1.lineWidth = 2; g1.stroke(); }
+  }
+  function route() {
+    const r = sel.route; if (!r) return; const c = C[sel.kind];
+    const go = (o, dash, w) => { g1.beginPath(); path1(o); g1.setLineDash(dash); g1.strokeStyle = c; g1.lineWidth = w; g1.stroke(); g1.setLineDash([]); };
+    if (r.line) go(r.line, [], 2.5); else if (where(sel, Date.now())) { const p = [...at]; go({ type: 'LineString', coordinates: [r.a, p] }, [], 2.5); go({ type: 'LineString', coordinates: [p, r.b] }, [5, 5], 2); }
+    g1.font = `600 13px ${css('--font')}`; g1.textBaseline = 'middle';
+    for (const [q, n] of [[r.a, r.an], [r.b, r.bn]]) if (put(q[0], q[1])) { g1.beginPath(); g1.arc(px, py, 4, 0, 7); g1.fillStyle = c; g1.fill(); g1.strokeStyle = C.panel; g1.lineWidth = 4; const left = px > W * .7; g1.textAlign = left ? 'right' : 'left'; g1.strokeText(n, px + (left ? -8 : 8), py - 10); g1.fillStyle = C.ink; g1.fillText(n, px + (left ? -8 : 8), py - 10); g1.textAlign = 'left'; }
+  }
+  function paint() { raf ||= requestAnimationFrame(() => { raf = 0; if (!ctx.alive()) return; ground(); vehicles(); }); }
+  function moved() { moving = true; clearTimeout(idle); idle = setTimeout(() => { moving = false; G.cam = { x: +cam.x.toFixed(3), y: +cam.y.toFixed(3), k: +cam.k.toFixed(3) }; save(); paint(); say(); due(); }, 220); paint(); }
+
+  // ---- Posizioni ----
+  const at = [0, 0], now = {};
+  // Treni: punto del tracciato raggiunto a quest'ora, a velocità costante tra due fermate.
+  function along(T, i, t) {
+    if (t < T.dep[i] || t > T.end[i]) return false; const a = T.off[i], b = T.off[i + 1] - 1, f = T.arr[i] > T.dep[i] ? Math.min(1, (t - T.dep[i]) / (T.arr[i] - T.dep[i])) : 1, d = f * T.cum[b];
+    let lo = a, hi = b; while (hi - lo > 1) { const m = (lo + hi) >> 1; T.cum[m] <= d ? lo = m : hi = m; }
+    const g = hi > lo && T.cum[hi] > T.cum[lo] ? Math.min(1, (d - T.cum[lo]) / (T.cum[hi] - T.cum[lo])) : 0; at[0] = T.pts[lo * 2] + (T.pts[hi * 2] - T.pts[lo * 2]) * g; at[1] = T.pts[lo * 2 + 1] + (T.pts[hi * 2 + 1] - T.pts[lo * 2 + 1]) * g; return true;
+  }
+  // Aerei e navi: ultima posizione ricevuta, spostata lungo la rotta per i secondi trascorsi.
+  function drift(F, i, t) {
+    const age = t - F.t[i], max = F === now.ships ? 9e5 : 3e5; if (age > max) return false; at[0] = F.lon[i]; at[1] = F.lat[i];
+    if (F.v[i] > 0 && F.trk[i] >= 0) { const d = F.v[i] * Math.max(0, age) / 1000 / (KM * 1000) / RAD, r = F.trk[i] * RAD; at[1] = Math.max(-89, Math.min(89, at[1] + d * Math.cos(r))); at[0] = lonFix(at[0] + d * Math.sin(r) / Math.max(.02, Math.cos(at[1] * RAD))); } return true;
+  }
+  // Una zona ingrandita ha dati più freschi, ma vale solo finché la vista ci sta dentro.
+  const rail = () => now.near && inside(now.near.box) && Date.now() - now.near.got < 5 * MIN ? now.near : now.world;
+  const plane = () => now.zone && inside(now.zone.box) && Date.now() - now.zone.got < 9e4 ? now.zone : now.sky;
+  const find = s => { const F = s.kind === 'aerei' ? plane() : s.src === 'ships' ? now.ships : rail(); if (!F) return null; let i = s.F === F ? s.i : -1; if (i < 0) { i = F.id.indexOf(s.id); if (i < 0) return null; } if (F.arr) { const t = Date.now(); while (i + 1 < F.n && F.id[i + 1] === s.id && t > F.end[i]) i++; while (i > 0 && F.id[i - 1] === s.id && t < F.dep[i]) i--; } s.F = F; s.i = i; return F; };
+  const where = (s, t) => { const F = find(s); return !!F && (F.arr ? along(F, s.i, t) : drift(F, s.i, t)); };
+
+  // ---- Richieste ----
+  const wk = new Worker(new URL('./globe-worker.js', import.meta.url), { type: 'module' }), wait = new Map(); let seq = 0;
+  wk.onmessage = ({ data: m }) => { const w = wait.get(m.n); wait.delete(m.n); m.err ? w?.no(m.err) : w?.ok(m.v); }; wk.onerror = () => { wait.forEach(w => w.no('fonte')); wait.clear(); };
+  const ask = m => new Promise((ok, no) => { const n = ++seq; wait.set(n, { ok, no }); wk.postMessage({ ...m, n }); });
+  const span = q => Math.min(90, Math.asin(Math.min(1, q / 2 / R())) / RAD);
+  const view = pad => { const a = span(H) * pad, w = span(W) * pad / Math.max(.05, Math.cos(Math.min(89, Math.abs(cam.y) + a / pad) * RAD)); return { s: Math.max(-85, cam.y - a), n: Math.min(85, cam.y + a), w: cam.x - w, e: cam.x + w }; };
+  const flat = b => b.w > -180 && b.e < 180 && b.e - b.w < 180;
+  const inside = b => { if (!b) return true; const v = view(1); return v.s >= b.s && v.n <= b.n && v.w >= b.w && v.e <= b.e; };
+  const src = { sky: { on: ['aerei'] }, transit: { on: ['treni', 'navi', 'pullman'] }, ships: { on: ['navi'] } };
+  const WHO = { sky: 'OpenSky (aerei)', transit: 'Transitous (treni)', ships: 'Digitraffic (navi)' };
+  async function load(k, job, keep) {
+    const s = src[k]; s.busy = true; s.last = Date.now(); say();
+    try { const v = await ask(job); s.err = null; s.tries = 0; keep(v); if (ctx.alive()) { vehicles(); if (k === 'transit') paint(); } }
+    catch (e) { if (e === 'troppi' && s.lv > 5) { s.cap = s.lv - 1; s.free = Date.now() + 2 * MIN; s.busy = false; return ctx.alive() && due(); } s.err = e; s.tries = (s.tries || 0) + 1; s.stop = Date.now() + (e === 'limite' ? 10 * MIN : Math.min(5 * MIN, 4000 * 2 ** (s.tries - 1))); }
+    s.busy = false; if (ctx.alive()) { say(); due(); }
+  }
+  // Decide che cosa serve per la vista attuale, senza superare le quote gratuite.
+  function due() {
+    if (!ctx.alive() || document.hidden || moving) return; const t = Date.now(), free = k => !src[k].busy && t > (src[k].stop || 0) && src[k].on.some(l => G.on[l]);
+    if (free('sky')) {
+      const v = view(1.35), area = (v.n - v.s) * (v.e - v.w), small = flat(v) && area <= 100, z = small && now.zone && inside(now.zone.box);
+      const every = small ? (area <= 25 ? 15000 : 30000) : G.used > 200 ? 2 * MIN : MIN, got = small ? (z ? now.zone.got : 0) : now.sky?.got || 0;
+      if (t - got > every && t - (src.sky.last || 0) > 5000) {
+        const d = new Date().toISOString().slice(0, 10), cost = small ? (area <= 25 ? 1 : 2) : 4; if (G.day !== d) { G.day = d; G.used = 0; } G.used += cost; save();
+        load('sky', { job: 'sky', url: 'https://opensky-network.org/api/states/all' + (small ? `?lamin=${v.s.toFixed(3)}&lomin=${v.w.toFixed(3)}&lamax=${v.n.toFixed(3)}&lomax=${v.e.toFixed(3)}` : '') }, r => { r.got = Date.now(); if (small) { r.box = v; now.zone = r; } else now.sky = r; });
+      }
+    }
+    if (free('transit')) {
+      const v = view(1.4), area = (v.n - v.s) * (v.e - v.w), s = src.transit; if (t > (s.free || 0)) s.cap = 8;
+      const lv = !now.world || !flat(v) || area > 1500 ? 4 : Math.min(s.cap, area > 250 ? 6 : area > 40 ? 7 : 8), T = lv === 4 ? now.world : now.near, ok = T && T.lv >= lv && inside(T.box);
+      if ((!ok || t - T.got > (lv === 4 ? 4 : 3) * MIN) && t - (s.last || 0) > 3000) {
+        const b = lv === 4 ? { s: -60, n: 80, w: -179.9, e: 179.9 } : v, prec = { 4: 2, 6: 3, 7: 3, 8: 4 }[lv]; s.lv = lv; const iso = x => new Date(x).toISOString().slice(0, 19) + 'Z';
+        const q = new URLSearchParams({ zoom: lv, min: `${b.s.toFixed(3)},${b.w.toFixed(3)}`, max: `${b.n.toFixed(3)},${b.e.toFixed(3)}`, startTime: iso(t - MIN), endTime: iso(t + (lv === 4 ? 6 : 5) * MIN), precision: prec });
+        load('transit', { job: 'transit', url: 'https://api.transitous.org/api/v5/map/trips?' + q, page: location.origin + location.pathname, prec }, r => { r.got = Date.now(); r.lv = lv; if (lv === 4) now.world = r; else { r.box = b; now.near = r; } });
+      }
+    }
+    if (free('ships') && t - (now.ships?.got || 0) > MIN && t - (src.ships.last || 0) > 5000) load('ships', { job: 'ships', url: 'https://meri.digitraffic.fi/api/ais/v1/locations' }, r => { r.got = Date.now(); now.ships = r; });
+  }
+  function say() {
+    if (!ctx.alive()) return; const n = v => num(v, 0), out = [], c = count;
+    const T = rail(); if (G.on.aerei && plane()) out.push(`${n(c.aerei)} aerei`); if (G.on.treni && T) out.push(`${n(c.treni)} treni, ${n(c.vivi)} con orario dal vivo`); if (G.on.navi && (now.ships || T)) out.push(`${n(c.navi)} navi`); if (G.on.pullman && T) out.push(`${n(c.pullman)} pullman`);
+    const bad = [], load = []; for (const k in src) { const s = src[k]; if (!s.on.some(l => G.on[l])) continue; if (s.err) bad.push(s.err === 'limite' ? `${WHO[k]}: limite gratuito raggiunto, riprovo più tardi` : `${WHO[k]} non risponde, riprovo`); else if (s.busy && !(k === 'sky' ? plane() : k === 'transit' ? T : now[k])) load.push(WHO[k]); }
+    $('#gn').innerHTML = h`${out.length ? (cam.k < 1.5 ? 'Nel mondo: ' : 'In vista: ') + out.join(' · ') : load.length || bad.length ? '' : 'Nessun mezzo scelto. Accendine uno qui sopra.'}${load.length ? h`${out.length ? raw('<br>') : ''}Carico ${load.join(', ')}…` : ''}${bad.map(b => h`<br><span class="down">${b}</span>`)}`;
+  }
+
+  // ---- Scheda del mezzo scelto ----
+  const kv = r => h`<div class="kv">${r.filter(x => x[1] != null).map(([a, b]) => h`<div><span>${a}</span><b>${b}</b></div>`)}</div>`, spd = v => v >= 0 ? num(v * 3.6, 0) + ' km/h' : null, dir = a => a >= 0 ? DIR[Math.round(a / 45) % 8] : null;
+  function card() {
+    const s = sel, el = $('#gi'); if (!el) return; if (!s) return void (el.innerHTML = ''); const F = find(s), i = s.i, x = s.info || {}; let body = '', title = s.name || 'Senza nome';
+    if (!F) body = h`<p class="note">Non più visibile: è arrivato, oppure è uscito dalla copertura.</p>`;
+    else if (s.kind === 'aerei') body = h`${x.rows ? kv(x.rows) : ''}${kv([['Quota', F.alt[i] >= 0 ? num(F.alt[i], 0) + ' m' : null], ['Velocità', spd(F.v[i])], ['Direzione', dir(F.trk[i])], ['Assetto', F.vr[i] > 1.5 ? 'in salita' : F.vr[i] < -1.5 ? 'in discesa' : 'in crociera'], ['Registrato in', F.from[i]], ['Ultimo segnale', when(F.t[i]).replace(/^delle /, '')]])}`;
+    else if (s.src === 'ships') body = h`${x.rows ? kv(x.rows) : ''}${kv([['Velocità', spd(F.v[i])], ['Direzione', dir(F.trk[i])], ['Ultimo segnale', hm(F.t[i])]])}`;
+    else { const stop = Date.now() > F.arr[i]; body = h`${x.rows ? kv(x.rows) : ''}${kv([[stop ? 'Fermo a' : 'Ultima fermata', stop ? F.to[i] : F.from[i]], stop ? ['Arrivato alle', hm(F.arr[i])] : ['Prossima', `${F.to[i]}, ${hm(F.arr[i])}`], ['Ritardo', F.live[i] ? (F.late[i] > 0 ? F.late[i] + ' min' : F.late[i] < 0 ? `${-F.late[i]} min di anticipo` : 'In orario') : 'Non comunicato'], ['Posizione', F.live[i] ? 'Stimata, orario dal vivo' : 'Stimata, solo orario previsto']])}`; }
+    const html = String(h`<section><h2>${title}<small><button class="btn" data-x style="min-height:32px">Chiudi</button></small></h2>${body}${x.msg ? h`<p class="note">${x.msg}</p>` : ''}${x.stops || ''}</section>`);
+    if (el._h !== html) { const sc = el.querySelector('.stops')?.scrollTop; el.innerHTML = el._h = html; if (sc) el.querySelector('.stops').scrollTop = sc; }
+  }
+  const json = async (u, page) => { const r = await fetch(u, { signal: AbortSignal.timeout(15000), ...(page ? { referrerPolicy: 'no-referrer-when-downgrade' } : {}) }); if (r.status === 404) return null; if (!r.ok) throw Error(r.status); return r.json(); };
+  async function choose(s) {
+    sel = s; if (!s) { card(); return vehicles(); } s.info = { msg: 'Cerco la rotta…' }; card(); vehicles(); const F = find(s); if (!F) return;
+    try {
+      if (s.kind === 'aerei') {
+        const r = s.name && (await json('https://api.adsbdb.com/v0/callsign/' + encodeURIComponent(s.name)))?.response?.flightroute;
+        if (!r) s.info = { msg: 'Partenza e arrivo non disponibili per questo volo.' };
+        else {
+          const o = r.origin, d = r.destination, a = [o.longitude, o.latitude], b = [d.longitude, d.latitude]; where(s, Date.now()); const p = [...at], ab = geoDistance(a, b), ap = geoDistance(a, p), pb = geoDistance(p, b);
+          const odd = (ap + pb) * KM > ab * KM * 1.35 + 250;
+          s.info = { rows: [['Compagnia', r.airline?.name], ['Volo', r.callsign_iata || r.callsign], ['Da', `${o.municipality} (${o.iata_code})`], ['A', `${d.municipality} (${d.iata_code})`], ...(odd ? [] : [['Distanza', num(ab * KM, 0) + ' km'], ['Mancano circa', num(pb * KM, 0) + ' km']])], msg: odd ? 'La posizione è lontana da questa tratta: oggi il volo potrebbe avere un percorso diverso, quindi non disegno la rotta.' : 'Rotta abituale di questo numero di volo, disegnata come percorso più breve. Il percorso reale può cambiare.' };
+          if (!odd) s.route = { a, b, an: o.municipality, bn: d.municipality };
+        }
+      } else if (s.src === 'ships') {
+        const v = await json('https://meri.digitraffic.fi/api/ais/v1/vessels/' + s.id), ty = v?.shipType; if (v?.name) s.name = v.name;
+        s.info = v ? { rows: [['Tipo', ty >= 60 && ty < 70 ? 'Passeggeri' : ty >= 70 && ty < 80 ? 'Merci' : ty >= 80 && ty < 90 ? 'Petroliera o cisterna' : ty === 30 ? 'Peschereccio' : ty === 52 ? 'Rimorchiatore' : 'Altro'], ['Destinazione dichiarata', v.destination || null]] } : { msg: 'Nome non disponibile.' };
+      } else {
+        const l = (await json('https://api.transitous.org/api/v5/trip?' + new URLSearchParams({ tripId: s.id }), true))?.legs?.[0]; if (!l) { s.info = { msg: 'Dettaglio della corsa non disponibile.' }; }
+        else {
+          const all = [l.from, ...(l.intermediateStops || []), l.to], line = poly(l.legGeometry.points, +l.legGeometry.precision || 6), tm = x => x.departure || x.arrival, sch = x => x.scheduledDeparture || x.scheduledArrival;
+          s.info = { rows: [['Gestore', l.agencyName || null], ['Da', l.from.name], ['A', l.to.name]], stops: h`<div class="scroll stops"><table><thead><tr><th>Fermata<th class="r">Orario<th class="r">${l.realTime ? 'Ritardo' : ''}</tr></thead><tbody>${all.map(x => { const d = Math.round((Date.parse(tm(x)) - Date.parse(sch(x))) / 6e4) || 0; return h`<tr><td class="${Date.parse(tm(x)) < Date.now() ? 'dim' : ''}">${x.name}${x.cancelled ? raw(' <b class="down">soppressa</b>') : ''}</td><td class="r">${hm(Date.parse(tm(x)))}</td><td class="r ${d > 0 ? 'down' : 'dim'}">${l.realTime ? (d ? `${d > 0 ? '+' : '−'}${Math.abs(d)} min` : '0') : ''}</td></tr>`; })}</tbody></table></div><p class="note">Orari secondo l'ora del tuo iPhone.</p>` };
+          if (line.length > 1) s.route = { line: { type: 'LineString', coordinates: line }, a: line[0], b: line.at(-1), an: l.from.name, bn: l.to.name };
+        }
+      }
+    } catch { s.info = { msg: 'Non riesco a caricare i dettagli. Riprova tra poco.' }; }
+    if (sel === s && ctx.alive()) { card(); vehicles(); }
+  }
+  const poly = (str, prec) => { const o = [], k = 10 ** -prec; let i = 0, a = 0, b = 0; const nx = () => { let r = 0, m = 1, c; do { c = str.charCodeAt(i++) - 63; r += (c & 31) * m; m *= 32; } while (c >= 32); return r % 2 ? -(r + 1) / 2 : r / 2; }; while (i < str.length) { a += nx(); b += nx(); o.push([b * k, a * k]); } const st = Math.ceil(o.length / 1500); return o.filter((_, j) => !(j % st) || j === o.length - 1); };
+  const mk = (F, i, kind, from) => ({ kind, src: from, F, i, id: F.id[i], name: F.name[i] });
+  const sets = () => [['transit', rail()], ['ships', now.ships], ['sky', plane()]].filter(x => x[1]);
+  const kindOf = (k, F, i) => k === 'sky' ? 'aerei' : k === 'ships' ? 'navi' : KIND[F.kind[i]];
+  function pick(x, y) {
+    let best = null, bd = 24; const t = Date.now(); aim();
+    for (const [k, F] of sets()) for (let i = 0; i < F.n; i++) { const kd = kindOf(k, F, i); if (!G.on[kd] || !(k === 'transit' ? along(F, i, t) : drift(F, i, t)) || !put(at[0], at[1])) continue; const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = [F, i, kd, k]; } }
+    choose(best && mk(...best));
+  }
+  async function search(q) {
+    const n = norm(q); if (n.length < 2) return; const t = Date.now();
+    const look = n => { let part = null; for (const [k, F] of sets()) for (let i = 0; i < F.n; i++) { const m = norm(F.name[i]); if (!m.includes(n) || !(k === 'transit' ? along(F, i, t) : drift(F, i, t))) continue; const r = [F, i, kindOf(k, F, i), k]; if (m === n) return r; part ??= r; } return part; };
+    let r = look(n); if (!r || norm(r[0].name[r[1]]) !== n) { const f = /^[A-Z0-9]{2}\d{1,4}$/.test(n) && await json('https://api.adsbdb.com/v0/callsign/' + n).then(x => x?.response?.flightroute, () => null); if (f?.callsign_icao) r = look(norm(f.callsign_icao)) || r; }
+    if (!ctx.alive()) return; if (!r) return ctx.toast('Non trovato tra i mezzi sulla mappa in questo momento.');
+    G.on[r[2]] = true; lights(); const s = mk(...r); if (where(s, Date.now())) fly(at[0], at[1], Math.max(cam.k, 6)); choose(s); box.scrollIntoView({ block: 'nearest' });
+  }
+  const lights = () => { ctx.el.querySelectorAll('[data-ly]').forEach(b => b.setAttribute('aria-pressed', !!G.on[b.dataset.ly])); save(); };
+
+  // ---- Movimento della vista ----
+  let anim = 0; const zoom = k => { cam.k = Math.max(.9, Math.min(60, k)); };
+  function fly(x, y, k) {
+    cancelAnimationFrame(anim); const a = [cam.x, cam.y], ip = geoInterpolate(a, [x, y]), k0 = cam.k, t0 = performance.now(), ms = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 700;
+    const f = t => { const u = ms ? Math.min(1, Math.max(0, t - t0) / ms) : 1, e = u * u * (3 - 2 * u), p = ip(e); if (geoDistance(a, [x, y])) [cam.x, cam.y] = p; zoom(k0 * (k / k0) ** e); moved(); if (u < 1 && ctx.alive()) anim = requestAnimationFrame(f); }; anim = requestAnimationFrame(f);
+  }
+  const drag = (dx, dy) => { const r = R() * RAD; cam.x = lonFix(cam.x - dx / r / Math.max(.2, Math.cos(cam.y * RAD))); cam.y = Math.max(-89, Math.min(89, cam.y + dy / r)); moved(); };
+  const fing = new Map(); let gap = 0, far = 0, vx = 0, vy = 0, lt = 0;
+  const spot = e => { const r = c1.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  c1.onpointerdown = e => { cancelAnimationFrame(anim); c1.setPointerCapture(e.pointerId); fing.set(e.pointerId, spot(e)); if (fing.size === 1) { far = 0; vx = vy = 0; } else far = 99; gap = 0; };
+  c1.onpointermove = e => {
+    const o = fing.get(e.pointerId); if (!o) return; const p = spot(e), n = fing.size, dx = (p[0] - o[0]) / n, dy = (p[1] - o[1]) / n; fing.set(e.pointerId, p); far += Math.hypot(dx, dy); if (far < 6) return; lt = e.timeStamp;
+    if (n === 2) { const [a, b] = [...fing.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) zoom(cam.k * g / gap); gap = g; vx = vy = 0; } else { vx = vx * .6 + dx * .4; vy = vy * .6 + dy * .4; } drag(dx, dy);
+  };
+  const up = e => { const o = fing.get(e.pointerId); if (!fing.delete(e.pointerId)) return; gap = 0; if (e.type === 'pointerup' && far < 6 && !fing.size) return pick(o[0], o[1]); if (fing.size || e.timeStamp - lt > 60 || Math.hypot(vx, vy) < 2) return; const f = () => { vx *= .93; vy *= .93; if (Math.hypot(vx, vy) < .4 || !ctx.alive()) return; drag(vx, vy); anim = requestAnimationFrame(f); }; f(); };
+  c1.onpointerup = c1.onpointercancel = up;
+  c1.onwheel = e => { e.preventDefault(); zoom(cam.k * 1.0015 ** -e.deltaY); moved(); };
+  $('#gf').onsubmit = e => { e.preventDefault(); $('#gq').blur(); search($('#gq').value); };
+  ctx.click(t => {
+    const b = t.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.ly) { G.on[d.ly] = !G.on[d.ly]; lights(); if (sel && !G.on[sel.kind]) choose(null); paint(); requestAnimationFrame(() => requestAnimationFrame(say)); due(); }
+    else if (d.z) fly(cam.x, cam.y, cam.k * d.z); else if (d.pl) fly(...PLACES[d.pl]); else if ('x' in d) choose(null); else if ('big' in d) { G.big = !G.big; save(); size(); }
+  });
+
+  function size() {
+    if (!ctx.alive()) return; W = box.clientWidth; const top = ctx.el.clientHeight; H = Math.round(G.big ? Math.max(320, top - 64) : Math.max(280, Math.min(W * 1.05, top * .62))); dpr = Math.min(2, devicePixelRatio || 1); box.style.height = H + 'px'; R0 = Math.min(W, H) / 2 - 8;
+    for (const c of [c0, c1]) { c.width = W * dpr; c.height = H * dpr; } $('[data-big]').setAttribute('aria-pressed', !!G.big); paint();
+  }
+  const ro = new ResizeObserver(() => { if (box.clientWidth !== W) size(); }); ro.observe(box); addEventListener('resize', size); size();
+  const seen = () => { if (!document.hidden) due(); }; document.addEventListener('visibilitychange', seen);
+  let n = 0; ctx.every(1000, () => { if (!moving) { vehicles(); if (++n % 20 === 0) paint(); say(); if (sel) card(); } due(); });
+  ctx.leave(() => { wk.terminate(); ro.disconnect(); removeEventListener('resize', size); document.removeEventListener('visibilitychange', seen); cancelAnimationFrame(anim); clearTimeout(idle); });
+  due();
+}
