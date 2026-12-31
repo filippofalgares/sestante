@@ -19,7 +19,7 @@ function route() {
   const [name, ...args] = location.hash.slice(1).split('/').map(x => { try { return decodeURIComponent(x); } catch { return ''; } });
   const v = views[name] ? name : 'mercati', my = ++token;
   leave.forEach(f => f()); leave = []; want = []; deep = null; view.onclick = null; view.scrollTop = 0; if ($('#sheet').open) $('#sheet').close();
-  document.querySelectorAll('nav a').forEach(a => { const on = a.hash === '#' + v || (a.hash === '#funzioni' && !['mercati', 'lista', 'notizie', 'portafoglio', 'titolo'].includes(v)); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  document.querySelectorAll('nav a').forEach(a => { const on = a.hash === '#' + v || (a.hash === '#funzioni' && !['mercati', 'lista', 'notizie', 'mappamondo', 'portafoglio', 'titolo'].includes(v)); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   const alive = () => my === token;
   const ctx = {
     el: view, alive, toast, sync, title: t => { document.title = t + ', Sestante'; },
