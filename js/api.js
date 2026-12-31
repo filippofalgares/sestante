@@ -40,7 +40,9 @@ function limiter(perMin, gap, bg = perMin, times = []) {
     busy = false;
   }
   let n = 0;
-  const add = (fn, pr = 5, skip) => new Promise((ok, no) => { q.push({ fn, pr, ok, no, skip, n: n++ }); run(); });
+  const add = (fn, pr = 5, skip, key) => new Promise((ok, no) => { q.push({ fn, pr, ok, no, skip, key, n: n++ }); run(); });
+  // Se una richiesta in coda diventa urgente, passa avanti.
+  add.bump = (key, pr) => { const j = q.find(j => j.key === key); if (j && j.pr > pr) j.pr = pr; };
   add.times = times;
   add.eta = () => { const now = Date.now(); return q.length ? Math.ceil(Math.max(pausedTo - now, times.length >= perMin ? 60500 - (now - times[0]) : 0, 0) / 1000) : 0; };
   return add;
@@ -61,8 +63,10 @@ const M = 6e4, H = 36e5;
 export function fh(path, params = {}, { ttl = 0, pr = 3, skip } = {}) {
   if (!S.keys.fh) return Promise.reject(new ApiError('manca-fh', 'Serve la chiave gratuita Finnhub.'));
   const qs = new URLSearchParams(params);
-  const go = () => fhQ(() => getJson(`https://finnhub.io/api/v1/${path}?${qs}&token=${encodeURIComponent(S.keys.fh)}`), pr, skip);
-  return ttl ? cached('fh' + path + qs, ttl, go) : go();
+  const go = () => fhQ(() => getJson(`https://finnhub.io/api/v1/${path}?${qs}&token=${encodeURIComponent(S.keys.fh)}`), pr, skip, path + qs);
+  if (!ttl) return go();
+  fhQ.bump(path + qs, pr);
+  return cached('fh' + path + qs, ttl, go);
 }
 const utcDay = () => new Date().toISOString().slice(0, 10);
 export const tdUsed = () => S.td.day === utcDay() ? S.td.n : 0;

@@ -35,7 +35,12 @@ const panel = (title, body, note = '', cls = '') => h`<section class="${cls}"><h
 const wait = raw('<p class="note">Carico…</p>');
 const errBox = e => h`<p class="err">${e.message || 'Errore imprevisto.'} ${/^manca|chiave/.test(e.kind || '') ? raw('<a class="btn" style="margin-top:8px" href="#impostazioni">Inserisci la chiave</a>') : ''}</p>`;
 const fill = async (ctx, sel, fn) => {
-  let out; try { out = await fn(); } catch (e) { out = errBox(e); if (!e.kind) console.error(e); }
+  let out; try { out = await fn(); } catch (e) {
+    if (!e.kind) console.error(e);
+    // Un aggiornamento fallito non cancella le notizie già a schermo.
+    if (ctx.alive() && $(sel + ' [data-news]', ctx.el)) return false;
+    out = errBox(e);
+  }
   const el = ctx.alive() && $(sel, ctx.el); if (el && out) el.innerHTML = out;
 };
 const keyBanner = () => S.keys.fh ? '' : h`<section class="banner wide"><h2>Attiva azioni e notizie in tempo reale</h2><div class="pad"><p>Crypto e cambi funzionano già. Per azioni, notizie, bilanci e calendari serve una chiave gratuita: bastano due minuti.</p><a class="btn main" href="#impostazioni">Inserisci la chiave</a></div></section>`;
@@ -108,8 +113,8 @@ export const views = {
     const st = () => api.status().then(r => { us = r; if (ctx.alive()) ex(); }, () => {});
     ex(); st(); ctx.every(30000, () => { ex(); st(); });
     fill(ctx, '#fx', async () => { const r = await loadFx(); if (ctx.alive()) $('#fxd', ctx.el).textContent = 'BCE, ' + day(r.date); return qTable(FXP.map(p => 'FX:' + p)); });
-    const news = () => fill(ctx, '#nw', async () => newsRows((await api.news('general', 6)).slice(0, 8)));
-    news(); ctx.every(60000, news);
+    const news = () => fill(ctx, '#nw', async () => newsRows(cleanNews(await api.news('general', 3)).slice(0, 8)));
+    news(); ctx.every(60000, news); ctx.on('resume', news);
   },
 
   async lista(ctx, [mode]) {
@@ -152,19 +157,26 @@ export const views = {
     let items = [], seen = null;
     const draw = () => {
       const f = ($('#nf', ctx.el)?.value || '').toLowerCase(), r = items.filter(n => !f || (n.headline + n.summary + n.related + n.source).toLowerCase().includes(f));
-      return r.length ? newsRows(r.slice(0, 120), seen) : h`<p class="err">Nessuna notizia trovata.</p>`;
+      return r.length ? newsRows(r.slice(0, 120), seen) : h`<p class="err">${f ? 'Nessuna notizia con questa parola.' : cat === 'mie' ? 'Nessuna notizia negli ultimi tre giorni. Aggiungi azioni USA alla tua lista per seguirne altre.' : 'La fonte non ha notizie recenti su questo tema.'}</p>`;
     };
-    const load = () => fill(ctx, '#nw', async () => {
-      if (cat === 'mie') {
-        const ids = [...new Set([...S.positions.map(p => p.id), ...S.lists.flatMap(l => l.ids)])].filter(isStock).slice(0, 15);
-        const r = await Promise.allSettled(ids.map(i => api.companyNews(i, daysAgo(3), ymd(new Date()), 6)));
-        if (ids.length && r.every(x => x.status === 'rejected')) throw r[0].reason;
-        items = [...new Map(r.flatMap(x => x.value || []).map(n => [n.id, n])).values()].sort((a, b) => b.datetime - a.datetime);
-      } else items = [...await api.news(C[cat][1], 1)].sort((a, b) => b.datetime - a.datetime);
-      const out = draw(); seen = new Set([...(seen || []), ...items.map(n => n.id)]);
-      if (ctx.alive()) $('#nu', ctx.el).textContent = 'aggiornate alle ' + hm(Date.now());
-      return out;
-    });
+    const status = t => { if (ctx.alive()) $('#nu', ctx.el).textContent = t; };
+    const load = async () => {
+      const show = () => { if (ctx.alive()) $('#nw', ctx.el).innerHTML = draw(); };
+      const ok = await fill(ctx, '#nw', async () => {
+        if (cat === 'mie') {
+          const ids = [...new Set([...S.positions.map(p => p.id), ...S.lists.flatMap(l => l.ids)])].filter(isStock).slice(0, 15);
+          const got = [], old = items; let bad = 0, err;
+          // Le notizie compaiono man mano che ogni titolo risponde.
+          await Promise.all(ids.map(i => api.companyNews(i, daysAgo(3), ymd(new Date()), 3).then(r => { got.push(...r); if (!old.length && r.length) { items = cleanNews(got); show(); } }, e => { bad++; err = e; })));
+          if (ids.length && bad === ids.length) throw err;
+          items = cleanNews(bad ? [...got, ...old] : got);
+        } else items = cleanNews(await api.news(C[cat][1], 1));
+        const out = draw(); seen = new Set([...(seen || []), ...items.map(n => n.id)]);
+        return out;
+      });
+      status(ok === false ? 'non aggiornate, riprovo' : items.length ? 'aggiornate alle ' + hm(Date.now()) : '');
+    };
+    ctx.on('resume', load);
     $('#nf', ctx.el).oninput = () => { if (items.length) $('#nw', ctx.el).innerHTML = draw(); };
     await load(); ctx.every(cat === 'mie' ? 150000 : 60000, load);
   },
@@ -455,6 +467,18 @@ function payoff(svg, out, v, o) {
 }
 
 const kv = r => h`${r.map(([a, b]) => h`<div><span>${a}</span><b>${b}</b></div>`)}`;
+const plain = s => new DOMParser().parseFromString(String(s ?? ''), 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+// Testo semplice, niente titoli vuoti, una sola copia di ogni notizia, dalla più recente.
+export function cleanNews(list) {
+  const m = new Map();
+  for (const n of list || []) {
+    const headline = plain(n.headline); if (!headline || !(n.datetime > 0)) continue;
+    const k = headline.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim() || headline, old = m.get(k);
+    const rel = [...new Set([...(old?.related || '').split(','), ...String(n.related || '').split(',')].map(x => x.trim()).filter(Boolean))].slice(0, 6).join(',');
+    m.set(k, old && old.datetime <= n.datetime ? { ...old, related: rel } : { ...n, headline, summary: plain(n.summary), source: plain(n.source), related: rel });
+  }
+  return [...m.values()].sort((a, b) => b.datetime - a.datetime);
+}
 const newsStore = new Map();
 function newsRows(list, seen) {
   list.forEach(n => newsStore.set(String(n.id), n)); if (newsStore.size > 1500) [...newsStore.keys()].slice(0, 500).forEach(k => newsStore.delete(k));
@@ -462,7 +486,7 @@ function newsRows(list, seen) {
 }
 export function openNews(id) {
   const n = newsStore.get(id), d = $('#sheet'); if (!n) return; const u = safeUrl(n.url), rel = String(n.related || '').split(',').map(cleanId).filter(x => /^[A-Z.]{1,6}$/.test(x)).slice(0, 6);
-  d.innerHTML = h`<div class="in-d"><span class="dim">${n.source}, ${new Date(n.datetime * 1000).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' })}</span><h2>${n.headline}</h2><p>${n.summary || 'La fonte non fornisce un riassunto.'}</p><div class="acts">${u ? h`<a class="btn main" href="${u}" target="_blank" rel="noopener">Leggi l'articolo</a>` : ''}${rel.map(r => h`<a class="btn" href="${href(r)}">${r}</a>`)}<button class="btn" data-close>Chiudi</button></div></div>`;
+  d.innerHTML = h`<div class="in-d"><span class="dim">${n.source}, ${new Date(n.datetime * 1000).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' })}</span><h2>${n.headline}</h2><p>${n.summary || 'La fonte non fornisce un riassunto.'}</p><div class="acts">${u ? h`<a class="btn main" href="${u}" target="_blank" rel="noopener">Leggi l'articolo</a>` : ''}<a class="btn" href="https://translate.google.com/?sl=auto&amp;tl=it&amp;op=translate&amp;text=${encodeURIComponent((n.headline + '\n\n' + (n.summary || '')).slice(0, 1500))}" target="_blank" rel="noopener">Traduci in italiano</a>${rel.map(r => h`<a class="btn" href="${href(r)}">${r}</a>`)}<button class="btn" data-close>Chiudi</button></div></div>`;
   d.showModal();
 }
 
@@ -542,7 +566,7 @@ const stockTabs = {
       ${hd('Distribuzione dei rendimenti giornalieri')}<div class="hist">${H.map(x => h`<i title="da ${num(x.a, 2, true)}% a ${num(x.a + w, 2, true)}%: ${x.k} giorni" style="height:${x.k ? Math.max(2, x.k / hm * 100) : 0}%;background:var(${x.a < 0 ? '--down' : '--up'})"></i>`)}</div><div class="axis"><span>${num(-n * w, 1, true)}%</span><span>0%</span><span>${num(n * w, 1, true)}%</span></div>
       ${hd('Stagionalità: variazione mensile %')}<div class="scroll"><table class="heat"><thead><tr><th>Anno${['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'].map(m => h`<th class="r">${m}`)}</tr></thead><tbody>${[['Media', avg], ...ys.map(y => [y, by[y]])].map(([y, a]) => h`<tr><td><b>${y}</b></td>${Array.from({ length: 12 }, (_, m) => h`<td class="r" style="background:${a[m] == null ? 'none' : heat(a[m], isX(id) ? 25 : 10)}">${a[m] == null ? '' : num(a[m], 1, true)}</td>`)}</tr>`)}</tbody></table></div><p class="note">Fonte: ${mo.src}. I risultati passati non predicono quelli futuri.</p>`;
   },
-  async notizie(id) { const r = await api.companyNews(id, daysAgo(14), ymd(new Date()), 1); return r.length ? newsRows(r.slice(0, 80)) : h`<p class="err">Nessuna notizia nelle ultime due settimane.</p>`; },
+  async notizie(id) { const r = await api.companyNews(id, daysAgo(14), ymd(new Date()), 1); return cleanNews(r).length ? newsRows(cleanNews(r).slice(0, 80)) : h`<p class="err">Nessuna notizia nelle ultime due settimane.</p>`; },
   async profilo(id) {
     const [p, peers] = await Promise.all([api.profile(id), api.peers(id).catch(() => [])]); if (!p.name) return h`<p class="err">Profilo non disponibile per questo titolo.</p>`;
     const u = safeUrl(p.weburl);
