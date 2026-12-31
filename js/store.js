@@ -12,6 +12,8 @@ const defaults = {
 };
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+// Versione in uso: va cambiata insieme a `V` in sw.js.
+export const VER = 17;
 export const S = { ...structuredClone(defaults), ...saved };
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 

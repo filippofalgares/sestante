@@ -131,29 +131,25 @@ showConn(); route();
 setTimeout(() => loadCharts().catch(() => {}), 1200);
 
 // ---- Versione nuova dell'app ----
-// Si scarica in disparte. Se all'apertura è già pronta parte da sola; altrimenti resta un avviso con il pulsante.
+// Si scarica in disparte e si attiva da sola. All'avvio l'app si ricarica subito; se la stai usando compare un avviso.
 if ('serviceWorker' in navigator && isSecureContext) {
-  const sw = navigator.serviceWorker, start = Date.now(); let asked = false, told = null, seen = Date.now(), touched = false;
+  const sw = navigator.serviceWorker, start = Date.now(); let had = !!sw.controller, asked = false, ready = false, touched = false, seen = Date.now(), away = 0;
   addEventListener('pointerdown', () => { touched = true; }, { once: true, capture: true });
-  sw.addEventListener('controllerchange', () => { if (asked) location.reload(); });
+  sw.addEventListener('controllerchange', () => {
+    if (!had) { had = true; return; } if (asked || (!touched && Date.now() - start < 20000)) return location.reload(); if (ready) return; ready = true;
+    const d = document.createElement('div'), b = document.createElement('button'); d.append('Nuova versione pronta', b); b.className = 'btn'; b.textContent = 'Aggiorna'; b.onclick = () => location.reload(); $('#toast').append(d); setTimeout(() => d.remove(), 90000);
+  });
   sw.register('sw.js', { updateViaCache: 'none' }).then(reg => {
-    if (!reg) return;
-    const apply = () => { asked = true; reg.waiting?.postMessage('aggiorna'); };
-    const tell = () => {
-      const w = reg.waiting; if (!w || !sw.controller || told === w) return; told = w;
-      if (!touched && Date.now() - start < 6000) return apply();
-      const d = document.createElement('div'), b = document.createElement('button'); d.append('Nuova versione pronta', b); b.className = 'btn'; b.textContent = 'Aggiorna';
-      b.onclick = () => { b.disabled = true; apply(); }; $('#toast').append(d); setTimeout(() => d.remove(), 90000);
-    };
-    const watch = w => w?.addEventListener('statechange', () => { if (w.state === 'installed') tell(); });
-    tell(); watch(reg.installing); reg.addEventListener('updatefound', () => watch(reg.installing));
-    const look = () => { seen = Date.now(); return reg.update(); };
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - seen > 6e4) look().catch(() => {}); });
+    if (!reg) return; const look = () => { seen = Date.now(); return reg.update(); }; reg.waiting?.postMessage('aggiorna');
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { away = Date.now(); return; } if (ready && Date.now() - away > 30000) return location.reload();
+      if (Date.now() - seen > 6e4) look().catch(() => {});
+    });
     // Pulsante "Cerca aggiornamenti" nelle Impostazioni.
     bus.addEventListener('aggiorna', async () => {
-      try { await look(); } catch { return toast('Non riesco a controllare. Verifica la connessione.'); }
-      if (reg.waiting) return apply(); if (!reg.installing) return toast('Hai già la versione più recente.');
-      toast('Scarico la versione nuova: l\'app si riaprirà da sola.'); const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'installed') apply(); });
+      if (ready) return location.reload(); try { await look(); } catch { return toast('Non riesco a controllare. Verifica la connessione.'); }
+      if (ready) return location.reload(); if (!reg.installing && !reg.waiting) return toast('Hai già la versione più recente.');
+      asked = true; toast('Scarico la versione nuova: l\'app si riaprirà da sola.'); reg.waiting?.postMessage('aggiorna');
     });
   }, () => {});
 }
