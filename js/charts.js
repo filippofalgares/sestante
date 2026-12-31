@@ -133,7 +133,7 @@ export async function priceChart(el, legend, id, alive, old, before, prev) {
   if (has('obv') && bars.some(b => b.volume)) { const s = line(css('--s1'), pane++); s.applyOptions({ priceFormat: { type: 'custom', minMove: 1, formatter: big } }); add('OBV', s, () => obv(bars), '--s1', 0); }
   el.style.minHeight = 300 + (chart.panes().length - 1) * 85 + 'px';
   chart.panes().forEach((p, i) => p.setStretchFactor(i ? 1 : 3.2));
-  const volBar = b => ({ time: b.time, value: b.volume, color: (b.close >= b.open ? up : dn) + '99' });
+  const volBar = b => ({ time: b.time, value: b.volume, color: (b.close >= b.open ? up : dn) + 'cc' });
   let vals = [];
   // `tail`: è cambiata solo l'ultima candela, basta aggiornare l'ultimo punto di ogni linea.
   const compute = tail => {

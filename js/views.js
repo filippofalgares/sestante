@@ -576,7 +576,7 @@ export function resolveId(s) {
   return id;
 }
 
-const heat = (v, max) => v == null || !isFinite(v) ? 'var(--head)' : `color-mix(in oklab, ${v >= 0 ? 'var(--cu)' : 'var(--cd)'} ${Math.round((x => S.theme === 'chiaro' && x ? .25 + .75 * x : x)(Math.min(1, Math.abs(v) / max)) * 100)}%, var(--neutral))`;
+const heat = (v, max) => v == null || !isFinite(v) ? 'var(--head)' : `color-mix(in oklab, ${v >= 0 ? 'var(--cu)' : 'var(--cd)'} ${Math.round((x => x && (S.theme === 'chiaro' ? .25 + .75 * x : .45 + .55 * x))(Math.min(1, Math.abs(v) / max)) * 100)}%, var(--hb))`;
 // Divide il riquadro in due parti di peso simile, lungo il lato maggiore, finché resta un titolo per cella.
 function treemap(r, x = 0, y = 0, w = 100, hh = 100) {
   if (!r.length) return []; if (r.length === 1) return [{ ...r[0], x, y, w, h: hh }];
