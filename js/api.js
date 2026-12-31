@@ -139,6 +139,10 @@ export const bn = (path, params, ttl = 0, opt = {}) => {
   const u = `https://data-api.binance.vision/api/v3/${path}?${new URLSearchParams(params)}`;
   return ttl ? read(u, ttl, () => bnQ(() => getJson(u)), opt).then(r => opt.info ? r : r.v) : bnQ(() => getJson(u));
 };
+// Opzioni su crypto, senza chiave. Poche richieste insieme e, se la fonte rifiuta per un attimo, si riprova.
+const drQ = limiter(120, 5);
+export const dr = (path, params, ttl, opt) => { const u = `https://www.deribit.com/api/v2/public/${path}?${new URLSearchParams(params)}`; const go = (n = 0) => drQ(() => getJson(u)).then(r => r.result, async e => { if (n > 1 || !/fonte|limite/.test(e.kind)) throw e; await sleep(1200 * (n + 1)); return go(n + 1); });
+  return read(u, ttl, () => go(), opt); };
 export const ecbInfo = (from, base, symbols, old = 0) =>
   read('ecb' + from + base + symbols, 30 * M, () => getJson(`https://api.frankfurter.dev/v1/${from}..?base=${base}${symbols ? '&symbols=' + symbols : ''}`), { id: 'ecb' + span(from) + base + symbols, old, disk: true });
 export const ecb = (...a) => ecbInfo(...a).then(r => r.v);

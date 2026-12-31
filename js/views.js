@@ -121,6 +121,7 @@ function juice(el, kind) {
 }
 const juicePanel = (t, kind) => h`${panel(t, raw('<div class="fj" id="fj"></div>'), raw('<a href="https://www.financialjuice.com/" target="_blank" rel="noopener">financialjuice.com</a>'))}<section><p class="note">${kind === 'news' ? 'Titoli in inglese, forniti' : 'Calendario in inglese, fornito'} dal widget ufficiale di Financial Juice. Non serve una chiave. Se il riquadro resta vuoto, apri il loro sito dal collegamento qui sopra.</p>${kind === 'news' ? '' : raw('<div class="pad" style="padding-top:0"><a class="btn" href="https://www.forexfactory.com/calendar" target="_blank" rel="noopener">Apri il calendario di Forex Factory ↗</a></div>')}</section>`;
 
+export { $, $$, sgn, panel, wait, errBox, put, fill, pool, heat, kv, newsRows, IDX, WORLD, COMM, BONDS, SECT, CRY, UNI, FXP, NAMES };
 export const views = {
   async mercati(ctx) {
     ctx.title('Mercati');
@@ -427,6 +428,12 @@ export const views = {
     try { localStorage.setItem('sestante.caps', JSON.stringify({ t: Date.now(), v: caps })); } catch {}
   },
 
+  async dashboard(ctx, args) {
+    ctx.title('Dashboard'); ctx.el.innerHTML = panel('Dashboard', wait);
+    try { const m = await import('./dash.js'); if (ctx.alive()) await m.start(ctx, args); }
+    catch (e) { console.error(e); if (ctx.alive()) ctx.el.innerHTML = panel('Dashboard', raw('<p class="err">La dashboard non si è caricata. Controlla la connessione e riapri questa schermata.</p>')); }
+  },
+
   // Il mappamondo si carica solo quando serve.
   async mappamondo(ctx, [place]) {
     ctx.title('Mappamondo'); ctx.el.innerHTML = panel('Mappamondo', wait);
@@ -456,7 +463,7 @@ export const views = {
     ctx.el.innerHTML = h`<div class="grid">${step('1. Azioni e notizie: Finnhub', 'finnhub.io', 'https://finnhub.io/register', 'fh', S.keys.fh, 'Quotazioni USA in tempo reale, notizie, bilanci, analisti e calendari. Registrati, copia la chiave dalla pagina iniziale e incollala qui.')}
       ${step('2. Grafici storici: Twelve Data', 'twelvedata.com', 'https://twelvedata.com/register', 'td', S.keys.td, 'Serve per i grafici di azioni e cambi. Senza, i grafici crypto funzionano comunque.')}
       ${step('3. Aerei sul mappamondo: FlyItalyADSB', 'flyitalyadsb.com', 'https://flyitalyadsb.com/it/dati/api/#api-key', 'fa', S.keys.fa || '', 'Aerei e rotte in volo. Entra con Google o con la tua email: la chiave compare una volta sola, copiala e incollala qui.')}
-      ${panel('Fonti e aggiornamento', h`<table><tbody>${[['Azioni USA', 'Finnhub, flusso in tempo reale fino a 50 titoli'], ['Mappamondo', 'FlyItalyADSB (aerei), Transitous (treni e traghetti), Digitraffic (navi del Baltico)'], ['Crypto', 'Binance, flusso in tempo reale'], ['Notizie', 'Finnhub, ogni 60 secondi, e Financial Juice dal vivo, in inglese'], ['Cambi', 'BCE via Frankfurter, una volta al giorno'], ['Storico', `Twelve Data, ${tdUsed()} richieste su 800 usate oggi`]].map(([a, b]) => h`<tr><td><b>${a}</b></td><td class="dim">${b}</td></tr>`)}</tbody></table>`)}
+      ${panel('Fonti e aggiornamento', h`<table><tbody>${[['Azioni USA', 'Finnhub, flusso in tempo reale fino a 50 titoli'], ['Mappamondo', 'FlyItalyADSB (aerei), Transitous (treni e traghetti), Digitraffic (navi del Baltico)'], ['Crypto', 'Binance, flusso in tempo reale'], ['Opzioni crypto', 'Deribit, ogni 10-60 secondi'], ['Notizie', 'Finnhub, ogni 60 secondi, e Financial Juice dal vivo, in inglese'], ['Cambi', 'BCE via Frankfurter, una volta al giorno'], ['Storico', `Twelve Data, ${tdUsed()} richieste su 800 usate oggi`]].map(([a, b]) => h`<tr><td><b>${a}</b></td><td class="dim">${b}</td></tr>`)}</tbody></table>`)}
       ${panel('Aspetto', h`<div class="pad"><label class="l" style="margin-bottom:10px">Tema<select class="in" id="th">${[['cobalto', 'Cobalto'], ['notte', 'Notte'], ['petrolio', 'Petrolio']].map(([k, n]) => h`<option value="${k}" ${k === (S.theme || 'cobalto') ? raw('selected') : ''}>${n}</option>`)}</select></label><button class="btn" id="dn" aria-pressed="${!!S.dense}">${S.dense ? 'Usa righe comode' : 'Usa la vista compatta'}</button><p class="note" style="padding:8px 0 0">La vista compatta mostra molte più righe per schermata.</p></div>`)}
       ${panel('Copia dei tuoi dati', h`<div class="pad"><label class="l">Liste, posizioni e avvisi, senza chiavi<textarea id="bk" spellcheck="false">${exportData()}</textarea></label><div class="acts"><button class="btn" id="cp">Copia</button><button class="btn" id="im">Ripristina da questo testo</button></div></div>`)}</div>
       <section><p class="note">Le chiavi restano su questo dispositivo e vengono inviate solo alla fonte a cui appartengono. Dati a scopo informativo, non consulenza finanziaria. Grafici: Lightweight Charts™, © TradingView, Inc. <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="text-decoration:underline">tradingview.com</a></p></section>`;
@@ -481,6 +488,7 @@ export function setTheme() {
 }
 export const FUNCS = [
   { n: 'Mercati', d: 'Quadro generale dal vivo', go: '#mercati', k: 'mercati indici borse settori' }, { n: 'Lista', d: 'I titoli che segui', go: '#lista', k: 'lista preferiti' },
+  { n: 'Dashboard', d: 'Quadro, volatilità, analisi, book', go: '#dashboard', k: 'dashboard cruscotto quadro' }, { n: 'Superficie di volatilità', d: 'Opzioni crypto in 3D, curve e scambi', go: '#dashboard/volatilita', k: 'volatilita volatilità superficie sorriso' }, { n: 'Analisi grafica', d: 'Volumi per prezzo, distribuzione, correlazioni', go: '#dashboard/analisi', k: 'analisi distribuzione correlazioni' }, { n: 'Libro degli ordini', d: 'Profondità e scambi crypto', go: '#dashboard/book', k: 'book ordini profondita profondità' },
   { n: 'Notizie', d: 'Ultime notizie per tema', go: '#notizie', k: 'notizie news' }, { n: 'Portafoglio', d: 'Guadagni e perdite dal vivo', go: '#portafoglio', k: 'portafoglio posizioni' },
   { n: 'Selezione titoli', d: 'Filtra per P/E, dividendo, crescita', go: '#selezione', k: 'selezione filtri screener classifica' }, { n: 'Confronto', d: 'Fino a quattro rendimenti', go: '#confronto', k: 'confronto confronta' },
   { n: 'Mappa del mercato', d: 'Riquadri per peso e variazione', go: '#mappa', k: 'mappa heatmap' }, { n: 'Multigrafico', d: 'Fino a sei grafici insieme', go: '#multigrafico', k: 'multigrafico multi' },

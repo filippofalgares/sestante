@@ -200,6 +200,16 @@ export function correlation(A, B) {
   const mean = a => a.reduce((s, v) => s + v, 0) / a.length, mx = mean(x), my = mean(y); let xy = 0, xx = 0, yy = 0;
   x.forEach((v, i) => { xy += (v - mx) * (y[i] - my); xx += (v - mx) ** 2; yy += (y[i] - my) ** 2; }); return xx && yy ? xy / Math.sqrt(xx * yy) : null;
 }
+// Più serie, anche in riquadri sovrapposti, ognuno con la sua scala.
+export async function multi(el, series, alive, before) {
+  await loadCharts(); if (!alive()) return null; before?.(); el.textContent = ''; el.classList.remove('busy');
+  const chart = base(el), col = c => c?.startsWith('--') ? css(c) : c;
+  for (const s of series) {
+    const c = col(s.color), o = { priceLineVisible: false, lastValueVisible: s.type !== 'hist', lineWidth: 2, priceFormat: { type: 'custom', minMove: 1e-6, formatter: s.f }, ...(s.type === 'area' ? { lineColor: c, topColor: c + '55', bottomColor: c + '08' } : c ? { color: c } : {}) };
+    chart.addSeries({ line: LC.LineSeries, area: LC.AreaSeries, hist: LC.HistogramSeries }[s.type], o, s.pane || 0).setData(s.data);
+  }
+  chart.applyOptions({ layout: { attributionLogo: false } }); chart.panes().forEach((p, i) => p.setStretchFactor(i ? 1 : 2.4)); chart.timeScale().fitContent(); return chart;
+}
 export async function miniChart(el, id, tf, alive, old, before) {
   const [d] = await Promise.all([candles(id, tf, alive, old), loadCharts()]); if (!alive()) return; before?.(); el.textContent = ''; el.classList.toggle('stale', !!d.fresh); if (!d.bars.length) return;
   const chart = base(el), bars = d.bars.slice(-d.show).map(b => ({ ...b, time: d.step < 86400 ? tzShift(b.time) : b.time })), up = css('--up'), dn = css('--down');

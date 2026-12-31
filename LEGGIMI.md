@@ -24,6 +24,7 @@ Crypto e cambi funzionano senza chiavi.
 | Notizie | Finnhub | ogni 60 secondi, in inglese |
 | Titoli flash e calendario economico | widget ufficiali Financial Juice | in tempo reale, senza chiave |
 | Cambi | BCE via Frankfurter | una volta al giorno |
+| Opzioni crypto (volatilità) | Deribit, senza chiave | ogni 10-60 secondi |
 | Mappamondo: aerei e rotte | FlyItalyADSB (chiave gratuita), CC BY-SA 4.0; compagnia da adsbdb | da 9 secondi (zona ingrandita) a circa 2 minuti (mondo), massimo 30 richieste al minuto |
 | Mappamondo: treni, traghetti, pullman | Transitous (orari pubblici, dal vivo dove disponibili) | posizione calcolata, dati ogni 3-4 minuti |
 | Mappamondo: navi | Fintraffic / digitraffic.fi, CC BY 4.0, solo Mar Baltico | ogni minuto |
