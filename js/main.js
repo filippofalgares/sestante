@@ -7,10 +7,12 @@ const toast = m => { const d = document.createElement('div'); d.textContent = m;
 
 // ---- Navigazione ----
 let token = 0, leave = [], want = [], deep = null;
-const background = () => [...S.positions.map(p => p.id), ...S.alerts.filter(a => !a.hit).map(a => a.id)];
+const background = () => [...S.positions.map(p => p.id), ...S.alerts.filter(a => !a.hit).map(a => a.id), ...(S.lists[S.list]?.ids || [])];
+// Prima i titoli della schermata aperta (se sono pochi), poi quelli dell'utente, infine i pannelli lunghi.
+const split = () => { const few = want.filter(isStock).length <= 25; const first = few ? want : want.slice(0, 4); return [[...new Set([...first, ...TAPE])], background(), few ? [] : want.slice(4)]; };
 function sync(force) {
   const all = [...new Set([...want, ...background(), ...TAPE])];
-  stream(all, deep); refreshQuotes(all, force === true ? 0 : 20000);
+  stream(all, deep); split().forEach((ids, i) => refreshQuotes(ids, force === true ? 0 : 20000, [2, 4, 5][i]));
 }
 function route() {
   const [name, ...args] = location.hash.slice(1).split('/').map(x => { try { return decodeURIComponent(x); } catch { return ''; } });
@@ -114,5 +116,13 @@ $('#qx').onclick = () => { q.value = ''; q.focus(); suggest(); };
 addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); } });
 
 $('#tape').innerHTML = h`${TAPE.map(id => h`<a href="${href(id)}" tabindex="-1"><b>${nameOf(id)}</b>${cell(id, 'p')}${cell(id, 'pct')}</a>`)}`;
-document.body.classList.toggle('dense', !!S.dense); setTheme(); showConn(); route();
+document.body.classList.toggle('dense', !!S.dense); setTheme();
+// iOS, nelle web app a schermo intero, può dichiarare un'altezza più corta della parte occupata dall'orologio.
+function fitScreen() {
+  if (!navigator.standalone) return;
+  const full = matchMedia('(orientation: portrait)').matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height), gap = full - innerHeight;
+  document.documentElement.classList.add('app'); document.documentElement.style.setProperty('--vh', (gap > 0 && gap <= 90 ? full : innerHeight) + 'px');
+}
+fitScreen(); addEventListener('resize', fitScreen); addEventListener('orientationchange', () => setTimeout(fitScreen, 300)); addEventListener('pageshow', fitScreen);
+showConn(); route();
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});

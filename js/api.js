@@ -113,14 +113,14 @@ function setQuote(id, patch) {
   quotes.set(id, q); emit('quote', id);
 }
 export const failed = new Map();
-const pending = new Set();
+const pending = new Map(); // titolo -> priorità della richiesta in coda
 let wanted = new Set();
 async function snapStock(id, pr) {
-  if (pending.has(id)) return;
-  pending.add(id);
+  if (pending.has(id) && !(pr < 4 && pending.get(id) >= 4)) return;
+  pending.set(id, pr);
   try {
     // Se nel frattempo la schermata è cambiata, la richiesta non parte.
-    const r = await fh('quote', { symbol: id }, { pr, skip: () => !wanted.has(id) });
+    const r = await fh('quote', { symbol: id }, { pr, skip: () => !wanted.has(id) || pending.get(id) !== pr });
     if (!r) return;
     if (!r.c && !r.pc) { failed.set(id, 'n.d.'); return emit('quote', id); }
     failed.delete(id);
@@ -128,7 +128,7 @@ async function snapStock(id, pr) {
     // Uno scambio arrivato dal flusso può essere più recente della fotografia.
     const p = old && !old.stale && old.t > t && old.live ? old.p : r.c;
     setQuote(id, { p, pc: r.pc, o: r.o, h: r.h, l: r.l, t: Math.max(t, p === r.c ? 0 : old.t), at: Date.now() });
-  } catch (e) { emit('source', { src: 'fh', err: e }); } finally { pending.delete(id); }
+  } catch (e) { emit('source', { src: 'fh', err: e }); } finally { if (pending.get(id) === pr) pending.delete(id); }
 }
 const fromTicker = r => setQuote('X:' + r.symbol, { p: +r.lastPrice, pc: +r.openPrice, o: +r.openPrice, h: +r.highPrice, l: +r.lowPrice, v: +r.quoteVolume, t: r.closeTime, at: Date.now() });
 async function snapCrypto(ids) {
@@ -141,6 +141,7 @@ async function snapCrypto(ids) {
     else { failed.set(ids[0], 'n.d.'); emit('quote', ids[0]); }
   }
 }
+export const waiting = id => !quotes.get(id) && !failed.has(id) && (isX(id) || (isStock(id) && !!S.keys.fh));
 export function refreshQuotes(ids, maxAge = 0, pr = 4) {
   const old = ids.filter(id => { const q = quotes.get(id); return !q || q.stale || Date.now() - (q.at || 0) >= maxAge; });
   snapCrypto(old.filter(isX));

@@ -1,5 +1,5 @@
 import { S, save, uid, cleanId, isX, isFx, isStock, label, ccyOf, cryptoParts, h, raw, safeUrl, num, price, pct, big, hm, hms, day, daysAgo, ymd, ago, exportData, importData } from './store.js';
-import { api, candles, ecb, quotes, failed, bus, refreshQuotes, tdUsed, testKeys, clearCache } from './api.js';
+import { api, candles, ecb, quotes, failed, bus, waiting, tdUsed, testKeys, clearCache } from './api.js';
 import { priceChart, compareChart, ratioChart, correlation, miniChart, IND, TF, TYPES, SCALES } from './charts.js';
 import { option, impliedVol, bond, bondYield } from './calc.js';
 
@@ -14,15 +14,15 @@ const FIELD = {
 };
 export const cell = (id, f, cls = '') => {
   const q = quotes.get(id), ok = q?.p != null, tone = f === 'pct' || f === 'chg';
-  return h`<span data-q="${id}" data-f="${f}" data-c="${cls}" class="${cls} ${ok && tone ? sgn(q.chg) : ''} ${q?.stale ? 'stale' : ''}">${ok ? FIELD[f](q, id) : failed.get(id) || '–'}</span>`;
+  return h`<span data-q="${id}" data-f="${f}" data-c="${cls}" class="${cls} ${ok && tone ? sgn(q.chg) : ''} ${q?.stale ? 'stale' : ''}">${ok ? FIELD[f](q, id) : failed.get(id) || (waiting(id) ? '…' : '–')}</span>`;
 };
-const range = id => h`<span class="rng" data-q="${id}" data-f="rng" role="img" aria-label="Posizione tra minimo e massimo"><i style="left:${rngPos(quotes.get(id))}%"></i></span>`;
+const range = id => h`<span class="rng" data-q="${id}" data-f="rng" role="img" aria-label="Posizione tra minimo e massimo"><i style="${quotes.get(id)?.h ? '' : 'display:none;'}left:${rngPos(quotes.get(id))}%"></i></span>`;
 const rngPos = q => q && q.h > q.l ? Math.max(0, Math.min(100, (q.p - q.l) / (q.h - q.l) * 100)) : 50;
 export function paint(id, root = document) {
   const q = quotes.get(id);
   for (const e of $$(`[data-q="${id}"]`, root)) {
     const f = e.dataset.f;
-    if (f === 'rng') { e.firstChild.style.left = rngPos(q) + '%'; continue; }
+    if (f === 'rng') { e.firstChild.style.display = q?.h ? '' : 'none'; e.firstChild.style.left = rngPos(q) + '%'; continue; }
     if (q?.p == null) { e.textContent = failed.get(id) || '–'; continue; }
     const t = FIELD[f](q, id), old = e.textContent; if (t === old && !e.classList.contains('stale')) continue;
     e.textContent = t;
