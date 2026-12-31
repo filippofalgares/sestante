@@ -89,6 +89,20 @@ function exchanges(us) {
   })}</tbody></table>`;
 }
 
+// Widget ufficiali di Financial Juice, in un riquadro isolato del loro sito: non vede chiavi né dati dell'app.
+// I titoli non vengono letti né copiati da Sestante, come chiedono le loro condizioni.
+function juice(el, kind) {
+  const v = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim().replace('#', ''), full = c => c.length === 3 ? [...c].map(x => x + x).join('') : c;
+  const w = Math.max(300, Math.floor(el.clientWidth)), h = Math.max(420, Math.floor(innerHeight - 300)), news = kind === 'news';
+  const q = new URLSearchParams({ wtype: news ? 'NEWS' : 'ECOCAL', mode: news ? 'Dark' : 'Standard', container: 'fj', width: w + 'px', height: h + 'px', backC: full(v('--panel')), fontC: full(v('--ink')), affurl: '' });
+  const f = document.createElement('iframe');
+  f.title = news ? 'Titoli in tempo reale di Financial Juice' : 'Calendario economico di Financial Juice';
+  f.src = `https://feed.financialjuice.com/widgets/${news ? 'headlines' : 'ecocal'}.aspx?${q}`;
+  f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'); f.style.height = h + 'px';
+  el.replaceChildren(f);
+}
+const juicePanel = (t, kind) => h`${panel(t, raw('<div class="fj" id="fj"></div>'), raw('<a href="https://www.financialjuice.com/" target="_blank" rel="noopener">financialjuice.com</a>'))}<section><p class="note">${kind === 'news' ? 'Titoli' : 'Calendario'} in inglese, forniti dal widget ufficiale di Financial Juice. Non serve una chiave. Se il riquadro resta vuoto, apri il loro sito dal collegamento qui sopra.</p></section>`;
+
 export const views = {
   async mercati(ctx) {
     ctx.title('Mercati');
@@ -150,10 +164,11 @@ export const views = {
 
   async notizie(ctx, [cat = 'generali']) {
     ctx.title('Notizie');
-    const C = { generali: ['Generali', 'general'], mie: ['I miei titoli'], cambi: ['Cambi', 'forex'], crypto: ['Crypto', 'crypto'], fusioni: ['Fusioni', 'merger'] };
+    const C = { generali: ['Generali', 'general'], flash: ['Financial Juice'], mie: ['I miei titoli'], cambi: ['Cambi', 'forex'], crypto: ['Crypto', 'crypto'], fusioni: ['Fusioni', 'merger'] };
     if (!C[cat]) cat = 'generali';
     ctx.el.innerHTML = h`<div class="tabs">${Object.entries(C).map(([k, v]) => h`<a href="#notizie/${k}" ${k === cat ? raw('aria-current="page"') : ''}>${v[0]}</a>`)}</div>
-      ${panel(C[cat][0], h`<div class="pad"><label class="vh" for="nf">Filtra</label><input class="in" id="nf" style="margin:0" placeholder="Filtra per parola o titolo"></div><div id="nw">${wait}</div>`, raw('<span id="nu"></span>'))}`;
+      ${cat === 'flash' ? juicePanel('Financial Juice, dal vivo', 'news') : panel(C[cat][0], h`<div class="pad"><label class="vh" for="nf">Filtra</label><input class="in" id="nf" style="margin:0" placeholder="Filtra per parola o titolo"></div><div id="nw">${wait}</div>`, raw('<span id="nu"></span>'))}`;
+    if (cat === 'flash') return juice($('#fj', ctx.el), 'news');
     let items = [], seen = null;
     const draw = () => {
       const f = ($('#nf', ctx.el)?.value || '').toLowerCase(), r = items.filter(n => !f || (n.headline + n.summary + n.related + n.source).toLowerCase().includes(f));
@@ -251,7 +266,8 @@ export const views = {
 
   async calendario(ctx, [mode = 'utili']) {
     ctx.title('Calendario');
-    ctx.el.innerHTML = h`<div class="tabs">${[['utili', 'Utili'], ['miei', 'Utili dei miei titoli'], ['ipo', 'Nuove quotazioni']].map(([k, n]) => h`<a href="#calendario/${k}" ${k === mode ? raw('aria-current="page"') : ''}>${n}</a>`)}</div>${panel(mode === 'ipo' ? 'Nuove quotazioni' : 'Trimestrali in arrivo', h`<div id="cal">${wait}</div>`, mode === 'miei' ? '30 giorni' : mode === 'ipo' ? '60 giorni' : '7 giorni')}`;
+    ctx.el.innerHTML = h`<div class="tabs">${[['utili', 'Utili'], ['miei', 'Utili dei miei titoli'], ['macro', 'Dati economici'], ['ipo', 'Nuove quotazioni']].map(([k, n]) => h`<a href="#calendario/${k}" ${k === mode ? raw('aria-current="page"') : ''}>${n}</a>`)}</div>${mode === 'macro' ? juicePanel('Dati economici', 'eco') : panel(mode === 'ipo' ? 'Nuove quotazioni' : 'Trimestrali in arrivo', h`<div id="cal">${wait}</div>`, mode === 'miei' ? '30 giorni' : mode === 'ipo' ? '60 giorni' : '7 giorni')}`;
+    if (mode === 'macro') return juice($('#fj', ctx.el), 'eco');
     fill(ctx, '#cal', async () => {
       const to = n => daysAgo(-n);
       if (mode === 'ipo') {
@@ -404,7 +420,7 @@ export const views = {
     const step = (n, host, url, id, v, d) => panel(n, h`<div class="pad"><p style="margin:0 0 10px">${d}</p><a class="btn" href="${url}" target="_blank" rel="noopener">Ottieni la chiave su ${host}</a></div><form class="f" data-key="${id}"><label class="l full">Chiave API<input class="in" id="k-${id}" type="password" value="${v}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label><button class="btn main">Salva e prova</button><button type="button" class="btn x" data-clr="${id}">Rimuovi</button></form><p class="note" id="r-${id}">${v ? 'Chiave salvata.' : 'Nessuna chiave salvata.'}</p>`);
     ctx.el.innerHTML = h`<div class="grid">${step('1. Azioni e notizie: Finnhub', 'finnhub.io', 'https://finnhub.io/register', 'fh', S.keys.fh, 'Quotazioni USA in tempo reale, notizie, bilanci, analisti e calendari. Registrati, copia la chiave dalla pagina iniziale e incollala qui.')}
       ${step('2. Grafici storici: Twelve Data', 'twelvedata.com', 'https://twelvedata.com/register', 'td', S.keys.td, 'Serve per i grafici di azioni e cambi. Senza, i grafici crypto funzionano comunque.')}
-      ${panel('Fonti e aggiornamento', h`<table><tbody>${[['Azioni USA', 'Finnhub, flusso in tempo reale fino a 50 titoli'], ['Crypto', 'Binance, flusso in tempo reale'], ['Notizie', 'Finnhub, ogni 60 secondi, in inglese'], ['Cambi', 'BCE via Frankfurter, una volta al giorno'], ['Storico', `Twelve Data, ${tdUsed()} richieste su 800 usate oggi`]].map(([a, b]) => h`<tr><td><b>${a}</b></td><td class="dim">${b}</td></tr>`)}</tbody></table>`)}
+      ${panel('Fonti e aggiornamento', h`<table><tbody>${[['Azioni USA', 'Finnhub, flusso in tempo reale fino a 50 titoli'], ['Crypto', 'Binance, flusso in tempo reale'], ['Notizie', 'Finnhub, ogni 60 secondi, e Financial Juice dal vivo, in inglese'], ['Cambi', 'BCE via Frankfurter, una volta al giorno'], ['Storico', `Twelve Data, ${tdUsed()} richieste su 800 usate oggi`]].map(([a, b]) => h`<tr><td><b>${a}</b></td><td class="dim">${b}</td></tr>`)}</tbody></table>`)}
       ${panel('Aspetto', h`<div class="pad"><label class="l" style="margin-bottom:10px">Tema<select class="in" id="th">${[['cobalto', 'Cobalto'], ['notte', 'Notte'], ['petrolio', 'Petrolio']].map(([k, n]) => h`<option value="${k}" ${k === (S.theme || 'cobalto') ? raw('selected') : ''}>${n}</option>`)}</select></label><button class="btn" id="dn" aria-pressed="${!!S.dense}">${S.dense ? 'Usa righe comode' : 'Usa la vista compatta'}</button><p class="note" style="padding:8px 0 0">La vista compatta mostra molte più righe per schermata.</p></div>`)}
       ${panel('Copia dei tuoi dati', h`<div class="pad"><label class="l">Liste, posizioni e avvisi, senza chiavi<textarea id="bk" spellcheck="false">${exportData()}</textarea></label><div class="acts"><button class="btn" id="cp">Copia</button><button class="btn" id="im">Ripristina da questo testo</button></div></div>`)}</div>
       <section><p class="note">Le chiavi restano su questo dispositivo e vengono inviate solo alla fonte a cui appartengono. Dati a scopo informativo, non consulenza finanziaria. Grafici: Lightweight Charts™, © TradingView, Inc. <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="text-decoration:underline">tradingview.com</a></p></section>`;
@@ -434,6 +450,7 @@ export const FUNCS = [
   { n: 'Mappa del mercato', d: 'Riquadri per peso e variazione', go: '#mappa', k: 'mappa heatmap' }, { n: 'Multigrafico', d: 'Fino a sei grafici insieme', go: '#multigrafico', k: 'multigrafico multi' },
   { n: 'Classifica crypto', d: 'Rialzi, ribassi, volumi', go: '#crypto', k: 'crypto criptovalute classifica' }, { n: 'Cambi', d: 'Convertitore e tabella', go: '#cambi', k: 'cambi valute convertitore' },
   { n: 'Utili in arrivo', d: 'Calendario delle trimestrali', go: '#calendario', k: 'calendario trimestrali utili' }, { n: 'Nuove quotazioni', d: 'Calendario delle IPO', go: '#calendario/ipo', k: 'ipo quotazioni' },
+  { n: 'Dati economici', d: 'Inflazione, lavoro, banche centrali', go: '#calendario/macro', k: 'macro economia inflazione tassi' }, { n: 'Financial Juice', d: 'Titoli flash in tempo reale', go: '#notizie/flash', k: 'flash juice squawk' },
   { n: 'Avvisi', d: 'Soglie di prezzo', go: '#avvisi', k: 'avvisi avviso allarme' }, { n: 'Opzioni', d: 'Valore, greche, volatilità', go: '#opzioni', k: 'opzioni greche call put' },
   { n: 'Obbligazioni', d: 'Prezzo, rendimento, duration', go: '#obbligazioni', k: 'obbligazioni bond duration rendimento' }, { n: 'Impostazioni', d: 'Chiavi, fonti, copia dati', go: '#impostazioni', k: 'impostazioni chiave fonti' },
 ];

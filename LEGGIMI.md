@@ -21,6 +21,7 @@ Crypto e cambi funzionano senza chiavi.
 | Azioni ed ETF USA | Finnhub | in tempo reale, fino a 50 titoli insieme |
 | Crypto | Binance | in tempo reale |
 | Notizie | Finnhub | ogni 60 secondi, in inglese |
+| Titoli flash e calendario economico | widget ufficiali Financial Juice | in tempo reale, senza chiave |
 | Cambi | BCE via Frankfurter | una volta al giorno |
 | Storico | Twelve Data | 8 richieste al minuto, 800 al giorno |
 
