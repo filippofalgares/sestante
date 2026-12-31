@@ -1,7 +1,8 @@
 # Blackglass
 
 Terminale di mercato per iPhone: una web app che si installa dalla schermata Condividi di Safari.
-Nome, grafica e comandi sono originali. Non è collegata a Bloomberg L.P.
+Nome, icona, grafica e comandi sono originali. Non è collegata a Bloomberg L.P.
+Fino alla versione 20 si chiamava Sestante: indirizzo, copie di sicurezza e dati salvati mantengono il vecchio nome interno, così continuano a funzionare.
 
 ## Installazione su iPhone
 
