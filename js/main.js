@@ -81,7 +81,7 @@ function interpret(text) {
   const w = text.trim().toLowerCase().split(/[\s,]+/).filter(Boolean); if (!w.length) return null;
   const f = FUNCS.find(f => f.k.split(' ').includes(w[0]) || f.n.toLowerCase() === w.join(' '));
   if (/\?\s*$/.test(text) || (w.length > 2 && !f && text !== text.toUpperCase())) return '#assistente/' + encodeURIComponent(text.trim());
-  if (f) return ['#avvisi', '#portafoglio', '#opzioni', '#strategie', '#laboratorio', '#condividi'].includes(f.go) && w[1] ? f.go + '/' + encodeURIComponent(resolveId(w[1])) : f.go === '#confronto' && w[1] ? '#confronto/' + w.slice(1, 5).map(x => encodeURIComponent(resolveId(x))).join('/') : f.go;
+  if (f) return ['#avvisi', '#portafoglio', '#opzioni', '#strategie', '#laboratorio', '#condividi', '#pac'].includes(f.go) && w[1] ? f.go + '/' + encodeURIComponent(resolveId(w[1])) : f.go === '#confronto' && w[1] ? '#confronto/' + w.slice(1, 5).map(x => encodeURIComponent(resolveId(x))).join('/') : f.go;
   if (TAB_WORDS[w[1]]) return href(resolveId(w[0]), TAB_WORDS[w[1]]);
   if (w.length === 1 && TAB_WORDS[w[0]] && S.recent.some(isStock)) return href(w[0] === 'book' ? S.recent.find(isX) || 'X:BTCUSDT' : S.recent.find(isStock), TAB_WORDS[w[0]]);
   if (w.length > 1 && w.length < 5 && w.every(x => x.length < 13) && text === text.toUpperCase()) return '#confronto/' + w.map(x => encodeURIComponent(resolveId(x))).join('/');

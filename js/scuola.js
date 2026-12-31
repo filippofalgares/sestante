@@ -16,6 +16,9 @@ export const GLOSS = [
   ['Volatilità', 'Quanto oscilla un prezzo, in percentuale annua. Più è alta, più i movimenti sono ampi in entrambe le direzioni.', ['volatile']],
   ['Volatilità implicita', 'Quella che si ricava dai prezzi delle opzioni: dice quanto movimento si aspetta il mercato.', ['dvol']],
   ['Correlazione', 'Dice se due titoli si muovono insieme: +1 sempre insieme, 0 senza legame, −1 in direzioni opposte.', ['correlazioni']],
+  ['PAC', 'Piano di accumulo: investire una somma fissa a intervalli regolari, di solito ogni mese. Si compra un po\' a prezzi alti e un po\' a prezzi bassi.', ['piano di accumulo', 'accumulo']],
+  ['Interesse composto', 'I guadagni restano investiti e producono altri guadagni. Con gli anni l\'effetto diventa sempre più forte.', ['capitalizzazione composta']],
+  ['Costi annui', 'Quanto trattiene ogni anno un fondo, in percentuale. Anche differenze piccole pesano molto su periodi lunghi.', ['ter', 'spese correnti']],
   ['Diversificazione', 'Mettere insieme titoli che non si muovono allo stesso modo, per ridurre le oscillazioni del totale.', ['diversificare']],
   ['VaR', 'La perdita che in un periodo viene superata solo raramente, per esempio in 5 giorni su 100. Non dice quanto si può perdere nei casi peggiori.', ['value at risk', 'perdita possibile']],
   ['Calo massimo', 'La discesa più grande da un massimo al minimo successivo.', ['drawdown', 'max drawdown']],
@@ -84,6 +87,11 @@ export const PATHS = [
     st('Perdita possibile', ['Il VaR al 95% è la perdita giornaliera superata circa un giorno su venti. Non è la perdita massima.']),
     st('Prove di stress', ['Prova cosa accadrebbe con una crisi come quella del 2020. Se il risultato ti toglie il sonno, il portafoglio è troppo rischioso per te.'], '#rischio', 'Fai una prova')], quiz: [
     qz('VaR 95% di 200 euro al giorno significa che…', ['non perderai mai più di 200 euro', 'circa un giorno su venti puoi perdere più di 200 euro', 'perderai 200 euro al giorno'], 1, 'È una soglia superata ogni tanto, non un limite.'), qz('Quale coppia riduce di più il rischio?', ['Due titoli con correlazione 0,95', 'Due titoli con correlazione 0,1'], 1, 'Meno si muovono insieme, più si compensano.')] },
+  { k: 'pac', n: 'Piano di accumulo', d: 'Investire a rate', steps: [
+    st('Un po\' alla volta', ['Con un PAC investi una somma fissa ogni mese. Quando i prezzi scendono, la stessa rata compra di più.', 'Non elimina il rischio: anche un PAC può essere in perdita, soprattutto nei primi anni.'], '#pac', 'Simula un piano'),
+    st('Tempo e costi', ['Il tempo conta più della rata: i guadagni producono altri guadagni. Anche i costi si accumulano, quindi prova a cambiare quelli annui e guarda la differenza.'], '#pac', 'Cambia i costi'),
+    st('Guarda il passato', ['Prova lo stesso piano su un titolo vero e controlla quanto cambia il risultato partendo in mesi diversi.'], '#pac/passato', 'Prova sul passato')], quiz: [
+    qz('Con la stessa rata, quando il prezzo scende…', ['compri più quote', 'compri meno quote', 'non compri'], 0, 'La somma è fissa, quindi a prezzi bassi ottieni più quote.'), qz('Un PAC garantisce di non perdere?', ['Sì', 'No'], 1, 'Riduce il rischio di partire nel momento sbagliato, ma il valore può scendere.')] },
   { k: 'quant', n: 'Analisi quantitativa', d: 'Provare un\'idea sui dati', steps: [
     st('Una regola chiara', ['Nel Laboratorio scegli una regola di acquisto e vendita e vedi cosa sarebbe successo negli ultimi anni.'], '#laboratorio', 'Apri il laboratorio'),
     st('Il confronto giusto', ['Una strategia va confrontata con il semplice comprare e tenere, costi compresi. Guarda anche il calo massimo, non solo il rendimento.']),

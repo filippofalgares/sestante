@@ -5,13 +5,13 @@ import { option, cdf, bond, bondYield } from './calc.js';
 import { $, $$, sgn, panel, wait, errBox, put, fill, pool, href, nameOf, heat, kv, newsRows, cleanNews, loadFx, parse, resolveId, IDX, BONDS, COMM, UNI } from './views.js';
 import { xy, show, hvol, ax, pa, msg, css, last, clamp } from './dash.js';
 
-const D = 864e5, YR = 365.25, sel = (id, o, v) => h`<select class="in" id="${id}">${o.map(([k, n]) => h`<option value="${k}" ${String(k) === String(v) ? raw('selected') : ''}>${n}</option>`)}</select>`;
-const inp = (id, n, v, full) => h`<label class="l ${full ? 'full' : ''}">${n}<input class="in" id="${id}" inputmode="decimal" value="${v}"></label>`, txt = (id, n, v) => h`<label class="l full">${n}<input class="in" id="${id}" value="${v}" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>`;
-const short = i => label(i).replace('/USDT', ''), dec = v => num(v, 2).replace(/\./g, ''), dt = p => p.length === 7 ? new Date(p + '-15').toLocaleDateString('it-IT', { month: 'short', year: 'numeric' }) : day(p);
+export const D = 864e5, YR = 365.25, sel = (id, o, v) => h`<select class="in" id="${id}">${o.map(([k, n]) => h`<option value="${k}" ${String(k) === String(v) ? raw('selected') : ''}>${n}</option>`)}</select>`;
+export const inp = (id, n, v, full) => h`<label class="l ${full ? 'full' : ''}">${n}<input class="in" id="${id}" inputmode="decimal" value="${v}"></label>`, txt = (id, n, v) => h`<label class="l full">${n}<input class="in" id="${id}" value="${v}" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>`;
+export const short = i => label(i).replace('/USDT', ''), dec = v => num(v, 2).replace(/\./g, ''), dt = p => p.length === 7 ? new Date(p + '-15').toLocaleDateString('it-IT', { month: 'short', year: 'numeric' }) : day(p);
 const mean = a => a.reduce((s, v) => s + v, 0) / a.length, sdev = a => { const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)); };
-const need = m => Object.assign(Error(m), { kind: 'fonte' });
-const tabs = (L, on) => h`<div class="tabs">${L.map(([k, n]) => h`<a href="#${k}" ${k === on ? raw('aria-current="page"') : ''}>${n}</a>`)}</div>`;
-const DERIV = [['opzioni', 'Una opzione'], ['strategie', 'Strategie'], ['dashboard/volatilita', 'Superficie']], RED = [['tassi', 'Tassi'], ['spread', 'Spread'], ['obbligazioni', 'Calcolatore']], PORT = [['portafoglio', 'Posizioni'], ['rischio', 'Rischio']];
+export const need = m => Object.assign(Error(m), { kind: 'fonte' });
+export const tabs = (L, on) => h`<div class="tabs">${L.map(([k, n]) => h`<a href="#${k}" ${k === on ? raw('aria-current="page"') : ''}>${n}</a>`)}</div>`;
+const DERIV = [['opzioni', 'Una opzione'], ['strategie', 'Strategie'], ['dashboard/volatilita', 'Superficie']], RED = [['tassi', 'Tassi'], ['spread', 'Spread'], ['obbligazioni', 'Calcolatore']], PORT = [['portafoglio', 'Posizioni'], ['rischio', 'Rischio'], ['pac', 'PAC']];
 
 // ---- Curve dei tassi ----
 const near = (L, days) => { const t = Date.parse(last(L)[0]) - days * D; let r = L[0]; for (const x of L) { if (Date.parse(x[0]) > t) break; r = x; } return r; };

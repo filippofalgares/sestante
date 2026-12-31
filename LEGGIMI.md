@@ -38,6 +38,7 @@ Crypto e cambi funzionano senza chiavi.
 - Indici, materie prime, obbligazioni e mercati esteri sono seguiti tramite ETF quotati a New York.
 - Borsa Italiana e le altre borse europee in diretta richiedono un abbonamento a pagamento.
 - Stagionalità e volatilità sono calcolate dall'app sullo storico della fonte.
+- Il simulatore di PAC usa ipotesi scelte dall'utente per il futuro e prezzi mensili senza dividendi per il passato.
 - Spread, strategie, rischio, laboratorio e rapporto aziendale sono calcoli dell'app: valori teorici o basati sul passato.
 - Senza la chiave di Claude l'assistente risponde solo con i dati dell'app, sul dispositivo. Con la chiave, la domanda e i dati necessari vanno ad Anthropic.
 - I file Excel sono creati sul telefono e contengono i valori del momento.

@@ -12,7 +12,7 @@ const quote = async (ctx, ids) => { ctx.want(ids); if (ids.some(isFx)) await loa
 
 // ---- Riconoscere titoli e richieste in una frase ----
 const ALIAS = { oro: 'GLD', argento: 'SLV', petrolio: 'USO', borsa: 'SPY', 'borsa americana': 'SPY', nasdaq: 'QQQ', 's&p': 'SPY', google: 'GOOGL', facebook: 'META', 'euro dollaro': 'FX:EURUSD', euro: 'FX:EURUSD', dollaro: 'FX:EURUSD', sterlina: 'FX:GBPUSD', yen: 'FX:USDJPY', 'borsa italiana': 'EWI' };
-const WORDS = new Set('A AI E ED O IL LA LE LO GLI I UN UNA DI DA IN CON SU PER TRA FRA CHE CHI COME COSA QUANTO QUANTI VA VALE PIU MIO MIEI MIA OGGI IERI SE SI NO NON HO HAI PE ROE VAR ETF BCE FED USA IPO RSI CEO EPS OK'.split(' '));
+const WORDS = new Set('A AI E ED O IL LA LE LO GLI I UN UNA DI DA IN CON SU PER TRA FRA CHE CHI COME COSA QUANTO QUANTI VA VALE PIU MIO MIEI MIA OGGI IERI SE SI NO NON HO HAI PE ROE VAR ETF BCE FED USA PAC IPO RSI CEO EPS OK'.split(' '));
 export function findIds(t) {
   const n = ' ' + norm(t).replace(/[?!.,;:'’()"]/g, ' ').replace(/\s+/g, ' ') + ' ', hits = [], add = (id, at) => { if (at >= 0 && !hits.some(x => x.id === id)) hits.push({ id, at }); };
   for (const [id, name] of [...known()]) { if (isFx(id) || !name) continue; const k = norm(name).replace(/[.,']/g, ' ').replace(/\s+/g, ' ').trim(); if (k.length > 2) add(id, n.indexOf(` ${k} `)); }
@@ -39,6 +39,7 @@ export async function answer(ctx, t) {
     if (!S.positions.length) return h`${P('Non hai ancora inserito posizioni.')}${acts(link('#portafoglio', 'Aggiungi una posizione'))}`; const R = await holdings(ctx);
     return h`${P(h`Il tuo portafoglio vale <b>${num(R.tot)} ${S.ccy}</b>. Oggi ${num(R.day, 2, true)} (${pct(R.dayPct)}), dal prezzo di acquisto ${num(R.pl, 2, true)} (${pct(R.plPct)}).`)}${R.L.length ? P(`Meglio di tutti oggi: ${short(R.L[0].id)} ${pct(R.L[0].pct)}. Peggio: ${short(last(R.L).id)} ${pct(last(R.L).pct)}.`) : ''}${acts(link('#portafoglio', 'Portafoglio'), link('#rischio', 'Rischio'))}`;
   }
+  if (/\bpac\b|accumulo|rata al mese|euro al mese/i.test(t)) return h`${P('Puoi simulare un piano di accumulo: quanto potresti avere in futuro con scenari buoni e cattivi, e quanto avrebbe reso in passato su un titolo.')}${acts(link('#pac', 'Simula il futuro'), link('#pac/passato' + (id ? '/' + encodeURIComponent(id) : ''), id ? `Prova su ${short(id)}` : 'Prova sul passato'))}`;
   if (has(t, 'rischi', 'quanto posso perdere')) return h`${P('Il rischio del portafoglio ha una schermata dedicata, con perdita possibile, prove di stress e titoli che pesano di più.')}${acts(link('#rischio', 'Apri il rischio'))}`;
   if (has(t, 'tassi', 'tasso', 'fed ', 'bce', 'spread', 'btp', 'treasury', 'euribor') && !id) {
     const [n, k, g] = await Promise.all([nyfed().catch(() => null), ecbData('KEY', OLD).catch(() => null), ecbData('GOV', OLD).catch(() => null)]), f = n?.refRates.find(x => x.type === 'EFFR'), d = k?.v.find(s => s.n === 'DFR')?.p, it = g?.v.find(s => s.n === 'IT')?.p, de = g?.v.find(s => s.n === 'DE')?.p; if (!f && !d && !it) throw Error('Le fonti dei tassi non rispondono in questo momento.');
