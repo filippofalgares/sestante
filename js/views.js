@@ -423,7 +423,7 @@ export const views = {
       $('#b-out').textContent = b && isFinite(b.price) ? (m === 'y' ? num(b.price, 3) : num(y, 3) + '%') : '–';
       $('#b-g').innerHTML = b && isFinite(b.price) ? kv([['Duration', num(b.mac) + ' anni'], ['Duration modificata', num(b.mod)], ['Convessità', num(b.conv)], ['Rend. immediato', num(b.current) + '%'], ['Effetto di 0,01%', num(b.dv01, 4)]]) : h`<p class="note">Controlla i valori inseriti.</p>`;
     };
-    $('#b-mode').onchange = () => { $('#b-x').value = $('#b-mode').value === 'y' ? '3,8' : '98'; calc(); }; $('#bf').oninput = calc; $('#bf').onsubmit = e => e.preventDefault(); calc();
+    $('#b-mode').onchange = () => { $('#b-x').value = $('#b-mode').value === 'y' ? (LANG === 'en' ? '3.8' : '3,8') : '98'; calc(); }; $('#bf').oninput = calc; $('#bf').onsubmit = e => e.preventDefault(); calc();
   },
 
   async mappa(ctx, [mode = S.keys.fh ? 'azioni' : 'crypto']) {

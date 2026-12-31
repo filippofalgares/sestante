@@ -51,7 +51,7 @@ Crypto e cambi funzionano senza chiavi.
 
 I testi sono scritti in italiano nel codice; `js/i18n.js` li traduce mentre compaiono, con i file di `js/lang` (stesso ordine in tutti). Un testo nuovo va aggiunto in fondo a ognuno dei quattro file, altrimenti resta in italiano nelle altre lingue.
 
-Il profilo (`js/profilo.js`) resta sul dispositivo. La copia di sicurezza è cifrata con AES-GCM e una chiave ricavata dalla password con PBKDF2.
+Il profilo (`js/profilo.js`) resta sul dispositivo. Se l'utente lo sceglie, `js/sync.js` ne tiene una copia cifrata in un gist segreto del suo account GitHub e unisce le modifiche fatte su più dispositivi: serve una chiave con il solo permesso Gists, che resta sul dispositivo. La copia di sicurezza è cifrata con AES-GCM e una chiave ricavata dalla password con PBKDF2.
 
 Librerie incluse: Lightweight Charts™ di TradingView (Apache 2.0) e IBM Plex Sans Condensed (OFL); per il mappamondo d3-geo, topojson-client e world-atlas (ISC), con i confini di Natural Earth e gli aeroporti di OurAirports; per l'assistente l'SDK ufficiale di Anthropic (Apache 2.0), caricato solo quando serve. Le licenze sono in `vendor` e `fonts`.
 

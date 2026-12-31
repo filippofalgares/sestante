@@ -13,24 +13,25 @@ const defaults = {
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 // Versione in uso: va cambiata insieme a `V` in sw.js.
-export const VER = 18;
+export const VER = 19;
 export const S = { ...structuredClone(defaults), ...saved };
 // Lingua dell'app e formato di numeri e date.
 export const LANGS = { it: 'Italiano', en: 'English', es: 'Español', fr: 'Français' }, LANG = Object.hasOwn(LANGS, S.lang) ? S.lang : 'it', LOC = { it: 'it-IT', en: 'en-GB', es: 'es-ES', fr: 'fr-FR' }[LANG];
 export let dead = false; // dopo "Elimina tutti i dati" non si salva più nulla
-export const save = () => { if (!dead) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+export const hooks = { save: null }; // sync.js si fa avvisare quando qualcosa cambia
+export const save = () => { if (dead) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} hooks.save?.(); };
 
 export function exportData() {
-  const { keys, td, me, backup, ...rest } = S;
+  const { keys, td, me, backup, sy, ...rest } = S;
   return JSON.stringify(rest, null, 1);
 }
 export function importData(text) {
-  const d = JSON.parse(text), okId = i => cleanId(i) === i && i;
+  const d = JSON.parse(text), okId = i => cleanId(i) === i && i, K = k => /^[a-z0-9]{1,12}$/.test(k) ? k : uid();
   if (!d || !Array.isArray(d.lists) || !d.lists.length) throw Error('formato non riconosciuto');
   S.lists = d.lists.map(l => ({ name: String(l.name).slice(0, 30), ids: (l.ids || []).filter(okId) }));
   S.list = 0;
-  S.positions = (d.positions || []).filter(p => okId(p.id) && +p.qty > 0 && +p.cost >= 0).map(p => ({ k: uid(), id: p.id, qty: +p.qty, cost: +p.cost }));
-  S.alerts = (d.alerts || []).filter(a => okId(a.id) && +a.price > 0).map(a => ({ k: uid(), id: a.id, op: a.op === '<' ? '<' : '>', price: +a.price, hit: +a.hit || 0 }));
+  S.positions = (d.positions || []).filter(p => okId(p.id) && +p.qty > 0 && +p.cost >= 0).map(p => ({ k: K(p.k), id: p.id, qty: +p.qty, cost: +p.cost }));
+  S.alerts = (d.alerts || []).filter(a => okId(a.id) && +a.price > 0).map(a => ({ k: K(a.k), id: a.id, op: a.op === '<' ? '<' : '>', price: +a.price, hit: +a.hit || 0 }));
   save();
 }
 
@@ -39,12 +40,12 @@ const flip = o => { for (const k in o) if (typeof o[k] === 'string' && /^-?\d[\d
 export function setLang(l) { if (!Object.hasOwn(LANGS, l)) return; if ((l === 'en') !== (LANG === 'en')) [S.pac, S.pacp, S.lab, S.me && { get rate() { return S.me.rate; }, set rate(v) { S.me.rate = v; } }].forEach(o => o && flip(o)); S.lang = l; save(); }
 
 // Copia completa, chiavi comprese: esce dall'app solo cifrata (vedi profilo.js).
-export function exportAll() { const { td, ...rest } = S; return JSON.stringify({ v: VER, at: Date.now(), dati: rest, nomi: JSON.parse(localStorage.getItem('sestante.names') || '{}') }); }
+export function exportAll() { const { td, sy, ...rest } = S; return JSON.stringify({ v: VER, at: Date.now(), dati: rest, nomi: JSON.parse(localStorage.getItem('sestante.names') || '{}') }); }
 export function importAll(text) {
   const { dati: d, nomi } = JSON.parse(text), plain = v => v && typeof v === 'object' && !Array.isArray(v), next = {}; if (!plain(d) || !plain(d.keys)) throw Error('formato non riconosciuto');
-  const { keys, lists, positions, alerts, me, td, ...rest } = d; importData(JSON.stringify({ lists, positions, alerts }));
+  const { keys, lists, positions, alerts, me, td, sy, ...rest } = d; importData(JSON.stringify({ lists, positions, alerts }));
   for (const [k, v] of Object.entries(rest)) if (!(k in defaults) || (typeof v === typeof defaults[k] && Array.isArray(v) === Array.isArray(defaults[k]))) next[k] = v;
-  for (const k of Object.keys(S)) if (!['keys', 'lists', 'list', 'positions', 'alerts', 'td'].includes(k)) delete S[k];
+  for (const k of Object.keys(S)) if (!['keys', 'lists', 'list', 'positions', 'alerts', 'td', 'sy'].includes(k)) delete S[k];
   Object.assign(S, structuredClone(defaults), { lists: S.lists, positions: S.positions, alerts: S.alerts, td: S.td }, next, { list: 0, keys: Object.fromEntries(Object.keys(defaults.keys).map(k => [k, typeof keys[k] === 'string' ? keys[k].trim() : ''])) });
   if (plain(me)) S.me = Object.fromEntries(Object.entries(me).map(([k, v]) => [k, k === 'at' ? +v || Date.now() : String(v ?? '').slice(0, 2000)])); save();
   if (plain(nomi)) localStorage.setItem('sestante.names', JSON.stringify(Object.fromEntries(Object.entries(nomi).filter(([k, v]) => cleanId(k) === k && typeof v === 'string'))));

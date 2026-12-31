@@ -132,6 +132,11 @@ function fitScreen() {
 }
 fitScreen(); addEventListener('resize', fitScreen); addEventListener('orientationchange', () => setTimeout(fitScreen, 300)); addEventListener('pageshow', fitScreen);
 showConn(); route();
+// Dati arrivati da un altro dispositivo. Con chiavi o lingua diverse conviene ripartire da capo.
+bus.addEventListener('synced', e => {
+  if (e.detail === 'riapri') return location.reload(); document.body.classList.toggle('dense', !!S.dense); setTheme(); route(); toast('Aggiornato da un altro dispositivo');
+});
+if (localStorage.getItem('sestante.sync')) import('./sync.js').then(m => m.start()).catch(e => console.warn(e));
 setTimeout(() => loadCharts().catch(() => {}), 1200);
 
 // ---- Versione nuova dell'app ----
