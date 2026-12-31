@@ -13,12 +13,15 @@ const defaults = {
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 // Versione in uso: va cambiata insieme a `V` in sw.js.
-export const VER = 17;
+export const VER = 18;
 export const S = { ...structuredClone(defaults), ...saved };
-export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+// Lingua dell'app e formato di numeri e date.
+export const LANGS = { it: 'Italiano', en: 'English', es: 'Español', fr: 'Français' }, LANG = Object.hasOwn(LANGS, S.lang) ? S.lang : 'it', LOC = { it: 'it-IT', en: 'en-GB', es: 'es-ES', fr: 'fr-FR' }[LANG];
+export let dead = false; // dopo "Elimina tutti i dati" non si salva più nulla
+export const save = () => { if (!dead) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
 export function exportData() {
-  const { keys, td, ...rest } = S;
+  const { keys, td, me, backup, ...rest } = S;
   return JSON.stringify(rest, null, 1);
 }
 export function importData(text) {
@@ -30,6 +33,23 @@ export function importData(text) {
   S.alerts = (d.alerts || []).filter(a => okId(a.id) && +a.price > 0).map(a => ({ k: uid(), id: a.id, op: a.op === '<' ? '<' : '>', price: +a.price, hit: +a.hit || 0 }));
   save();
 }
+
+// Numeri già scritti nei calcolatori: in inglese la virgola separa le migliaia, nelle altre lingue i decimali.
+const flip = o => { for (const k in o) if (typeof o[k] === 'string' && /^-?\d[\d.,]*$/.test(o[k])) o[k] = o[k].replace(/[.,]/g, c => c === '.' ? ',' : '.'); };
+export function setLang(l) { if (!Object.hasOwn(LANGS, l)) return; if ((l === 'en') !== (LANG === 'en')) [S.pac, S.pacp, S.lab, S.me && { get rate() { return S.me.rate; }, set rate(v) { S.me.rate = v; } }].forEach(o => o && flip(o)); S.lang = l; save(); }
+
+// Copia completa, chiavi comprese: esce dall'app solo cifrata (vedi profilo.js).
+export function exportAll() { const { td, ...rest } = S; return JSON.stringify({ v: VER, at: Date.now(), dati: rest, nomi: JSON.parse(localStorage.getItem('sestante.names') || '{}') }); }
+export function importAll(text) {
+  const { dati: d, nomi } = JSON.parse(text), plain = v => v && typeof v === 'object' && !Array.isArray(v), next = {}; if (!plain(d) || !plain(d.keys)) throw Error('formato non riconosciuto');
+  const { keys, lists, positions, alerts, me, td, ...rest } = d; importData(JSON.stringify({ lists, positions, alerts }));
+  for (const [k, v] of Object.entries(rest)) if (!(k in defaults) || (typeof v === typeof defaults[k] && Array.isArray(v) === Array.isArray(defaults[k]))) next[k] = v;
+  for (const k of Object.keys(S)) if (!['keys', 'lists', 'list', 'positions', 'alerts', 'td'].includes(k)) delete S[k];
+  Object.assign(S, structuredClone(defaults), { lists: S.lists, positions: S.positions, alerts: S.alerts, td: S.td }, next, { list: 0, keys: Object.fromEntries(Object.keys(defaults.keys).map(k => [k, typeof keys[k] === 'string' ? keys[k].trim() : ''])) });
+  if (plain(me)) S.me = Object.fromEntries(Object.entries(me).map(([k, v]) => [k, k === 'at' ? +v || Date.now() : String(v ?? '').slice(0, 2000)])); save();
+  if (plain(nomi)) localStorage.setItem('sestante.names', JSON.stringify(Object.fromEntries(Object.entries(nomi).filter(([k, v]) => cleanId(k) === k && typeof v === 'string'))));
+}
+export function wipe() { dead = true; Object.keys(localStorage).filter(k => k.startsWith('sestante.')).forEach(k => localStorage.removeItem(k)); try { indexedDB.deleteDatabase('sestante'); } catch {} }
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const cleanId = s => String(s ?? '').trim().toUpperCase().replace(/[^A-Z0-9.:\-]/g, '').slice(0, 24);
@@ -56,19 +76,20 @@ const nf = {};
 export const num = (v, d = 2, sign = false) => {
   if (v == null || !isFinite(v)) return '–';
   const k = d + '' + sign;
-  nf[k] ??= new Intl.NumberFormat('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always', signDisplay: sign ? 'exceptZero' : 'auto' });
+  nf[k] ??= new Intl.NumberFormat(LOC, { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always', signDisplay: sign ? 'exceptZero' : 'auto' });
   return nf[k].format(v);
 };
 export const dec = p => { p = Math.abs(p); return p >= 1 || !p ? 2 : p >= .01 ? 4 : 8; };
 export const price = (v, id = '') => num(v, isFx(id) ? (Math.abs(v) >= 20 ? 2 : 4) : dec(v));
 export const pct = v => v == null || !isFinite(v) ? '–' : num(v, 2, true) + '%';
+const UNITS = { it: [' bln', ' mld', ' mln', ' mila'], en: ['T', 'B', 'M', 'K'], es: [' bill.', ' mil M', ' M', ' mil'], fr: [' Bn', ' Md', ' M', ' k'] }[LANG].map((s, i) => [10 ** (12 - 3 * i), s]);
 export const big = v => {
   if (v == null || !isFinite(v)) return '–';
   const a = Math.abs(v);
-  for (const [n, s] of [[1e12, ' bln'], [1e9, ' mld'], [1e6, ' mln'], [1e3, ' mila']]) if (a >= n) return num(v / n, 2) + s;
+  for (const [n, s] of UNITS) if (a >= n) return num(v / n, 2) + s;
   return num(v, a < 10 && a % 1 ? 2 : 0);
 };
-const df = o => { const f = new Intl.DateTimeFormat('it-IT', o); return t => f.format(t); };
+const df = o => { const f = new Intl.DateTimeFormat(LOC, o); return t => f.format(t); };
 export const hm = df({ hour: '2-digit', minute: '2-digit' });
 export const hms = df({ hour: 'numeric', minute: 'numeric', second: 'numeric' });
 const dLong = df({ day: 'numeric', month: 'short', year: 'numeric' }), dShort = df({ day: 'numeric', month: 'short' });

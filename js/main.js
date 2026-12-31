@@ -1,8 +1,12 @@
 import { S, save, isX, isStock, cleanId, label, h, price } from './store.js';
+import { loadLang, t, t as tr, TABW } from './i18n.js';
 import { api, bus, quotes, conn, stream, reconnect, refreshQuotes, persistQuotes } from './api.js';
 import { loadCharts } from './charts.js';
 import { views, FUNCS, TAB_WORDS, TAPE, paint, cell, href, openNews, setTheme, resolveId, known, nameOf, learn } from './views.js';
 
+// La lingua prima di tutto il resto, così lo schermo nasce già tradotto. Se il file manca si resta in italiano.
+await loadLang().catch(e => console.warn(e));
+FUNCS.forEach(f => { const k = t(f.k); if (k !== f.k) f.k += ' ' + k; }); Object.assign(TAB_WORDS, TABW);
 const $ = s => document.querySelector(s), view = $('#view');
 const toast = m => { const d = document.createElement('div'); d.textContent = m; $('#toast').append(d); setTimeout(() => d.remove(), 5000); };
 
@@ -22,7 +26,7 @@ function route() {
   document.querySelectorAll('nav a').forEach(a => { const on = a.hash === '#' + v || (a.hash === '#funzioni' && !['mercati', 'dashboard', 'lista', 'notizie', 'mappamondo', 'portafoglio', 'titolo'].includes(v)); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   const alive = () => my === token;
   const ctx = {
-    el: view, alive, toast, sync, title: t => { document.title = t + ', Sestante'; },
+    el: view, alive, toast, sync, title: s => { document.title = t(s) + ', Sestante'; },
     want(ids, d) { want = ids; if (d) deep = d; sync(); },
     every(ms, fn) { const t = setInterval(() => { if (!document.hidden) fn(); }, ms); leave.push(() => clearInterval(t)); },
     on(t, fn) { bus.addEventListener(t, fn); leave.push(() => bus.removeEventListener(t, fn)); },
@@ -49,7 +53,7 @@ function checkAlerts(id) {
   const q = quotes.get(id); if (!q || q.stale) return;
   for (const a of S.alerts) if (!a.hit && a.id === id && (a.op === '>' ? q.p >= a.price : q.p <= a.price)) {
     a.hit = Date.now(); save(); const m = `${label(id)} ${a.op === '>' ? 'sopra' : 'sotto'} ${price(a.price)}: ora ${price(q.p)}`; toast(m); beep();
-    if ('Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification('Avviso di prezzo', { body: m, icon: 'icons/192.png', tag: a.k }));
+    if ('Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification(t('Avviso di prezzo'), { body: t(m), icon: 'icons/192.png', tag: a.k }));
     bus.dispatchEvent(new CustomEvent('alert'));
   }
 }
@@ -79,7 +83,7 @@ const q = $('#q'), sug = $('#sug'); let items = [], sel = -1, timer, ask = 0;
 const byName = t => { t = t.trim().toLowerCase(); const k = known(); return t.length > 2 ? k.find(([, n]) => n.toLowerCase() === t) || k.find(([, n]) => n.toLowerCase().startsWith(t + ' ')) : null; };
 function interpret(text) {
   const w = text.trim().toLowerCase().split(/[\s,]+/).filter(Boolean); if (!w.length) return null;
-  const f = FUNCS.find(f => f.k.split(' ').includes(w[0]) || f.n.toLowerCase() === w.join(' '));
+  const f = FUNCS.find(f => f.k.split(' ').includes(w[0]) || [f.n, t(f.n)].some(n => n.toLowerCase() === w.join(' ')));
   if (/\?\s*$/.test(text) || (w.length > 2 && !f && text !== text.toUpperCase())) return '#assistente/' + encodeURIComponent(text.trim());
   if (f) return ['#avvisi', '#portafoglio', '#opzioni', '#strategie', '#laboratorio', '#condividi', '#pac'].includes(f.go) && w[1] ? f.go + '/' + encodeURIComponent(resolveId(w[1])) : f.go === '#confronto' && w[1] ? '#confronto/' + w.slice(1, 5).map(x => encodeURIComponent(resolveId(x))).join('/') : f.go;
   if (TAB_WORDS[w[1]]) return href(resolveId(w[0]), TAB_WORDS[w[1]]);
@@ -95,7 +99,7 @@ function suggest() {
     const exact = byName(t);
     if (exact) add(href(exact[0]), label(exact[0]), exact[1]); else if (go && !/^#titolo/.test(go)) add(go, t, /^#assistente\/./.test(go) ? 'chiedi all\'assistente' : 'esegui comando');
     names.filter(([id]) => label(id).toLowerCase().startsWith(l)).sort((a, b) => a[0].length - b[0].length).slice(0, 4).forEach(([id, n]) => add(href(id), label(id), n));
-    if (l.length > 1) { names.filter(([, n]) => n.toLowerCase().includes(l)).slice(0, 5).forEach(([id, n]) => add(href(id), label(id), n)); FUNCS.filter(f => (f.n + ' ' + f.k).toLowerCase().split(' ').some(x => x.startsWith(l))).forEach(f => add(f.go, f.n, f.d)); }
+    if (l.length > 1) { names.filter(([, n]) => n.toLowerCase().includes(l)).slice(0, 5).forEach(([id, n]) => add(href(id), label(id), n)); FUNCS.filter(f => (f.n + ' ' + tr(f.n) + ' ' + f.k).toLowerCase().split(' ').some(x => x.startsWith(l))).forEach(f => add(f.go, f.n, f.d)); }
     if (go) add(go, /^#assistente\/./.test(go) ? t : t.toUpperCase(), 'apri');
   }
   items = out; draw();

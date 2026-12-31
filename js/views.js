@@ -1,4 +1,4 @@
-import { VER, S, save, uid, cleanId, isX, isFx, isStock, label, ccyOf, cryptoParts, h, raw, safeUrl, num, price, pct, big, hm, hms, day, when, daysAgo, ymd, ago, exportData, importData } from './store.js';
+import { VER, S, save, uid, cleanId, isX, isFx, isStock, label, ccyOf, cryptoParts, h, raw, safeUrl, num, price, pct, big, hm, hms, day, when, daysAgo, ymd, ago, exportData, importData, LOC, LANG, LANGS, setLang } from './store.js';
 import { api, candles, ecb, watch, spare, OLD, quotes, failed, bus, waiting, tdUsed, tdEta, testKeys, clearCache } from './api.js';
 import { priceChart, compareChart, ratioChart, correlation, miniChart, IND, TF, TYPES, SCALES } from './charts.js';
 import { option, impliedVol, bond, bondYield } from './calc.js';
@@ -128,6 +128,15 @@ const lazy = (t, load, fn) => async (ctx, args) => {
   try { const m = await load(); if (ctx.alive()) await m[fn](ctx, args); }
   catch (e) { console.error(e); if (ctx.alive()) ctx.el.innerHTML = panel(t, raw('<p class="err">Questa schermata non si è caricata. Controlla la connessione e riaprila.</p>')); }
 };
+// Riquadro con iniziali e nome, in cima a Funzioni e al profilo.
+export function meCard(link = true) {
+  const m = S.me || {}, L = [m.name, m.sur].filter(Boolean), ini = L.map(x => [...x][0].toUpperCase()).join('');
+  if (!link && !L.length) return '';
+  const who = !L.length ? 'Crea il tuo profilo' : link ? `Ciao, ${m.name}` : h`<span translate="no">${L.join(' ')}</span>`, body = h`<span class="ava" aria-hidden="true" translate="no">${ini || '+'}</span><span><b>${who}</b><small>Dati personali, lingua e copia di sicurezza</small></span>`;
+  return link ? h`<a class="mecard" href="#profilo">${body}</a>` : h`<div class="mecard">${body}</div>`;
+}
+export const langButtons = () => h`<div class="tabs pad wrap" style="margin:0" translate="no">${Object.entries(LANGS).map(([k, n]) => h`<button type="button" data-lang="${k}" lang="${k}" aria-pressed="${k === LANG}">${n}</button>`)}</div>`;
+
 export const views = {
   async mercati(ctx) {
     ctx.title('Mercati');
@@ -287,7 +296,7 @@ export const views = {
 
   async funzioni(ctx) {
     ctx.title('Funzioni');
-    ctx.el.innerHTML = h`${GROUPS.map(([t, F], i) => panel(t, h`<div class="fn">${F.map(f => h`<a href="${f.go}"><b>${f.n}</b><span>${f.d}</span></a>`)}</div>`, i ? '' : h`versione <span id="ver">${VER}</span>`))}
+    ctx.el.innerHTML = h`<section>${meCard()}</section>${GROUPS.map(([t, F], i) => panel(t, h`<div class="fn">${F.map(f => h`<a href="${f.go}"><b>${f.n}</b><span>${f.d}</span></a>`)}</div>`, i ? '' : h`versione <span id="ver">${VER}</span>`))}
       ${panel('Comandi rapidi', h`<table><tbody>${[['AAPL', 'apre il titolo'], ['AAPL utili', 'apre una sezione del titolo'], ['BTC book', 'profondità del mercato crypto'], ['EURUSD', 'apre un cambio'], ['AAPL MSFT NVDA', 'confronta più titoli'], ['avviso TSLA', 'crea un avviso di prezzo'], ['AAPL rapporto', 'analisi completa dell\'azienda'], ['laboratorio BTC', 'prova una strategia sul passato'], ['Come vanno i mercati?', 'risponde l\'assistente']].map(([a, b]) => h`<tr><td><b>${a}</b></td><td class="dim">${b}</td></tr>`)}</tbody></table>`)}`;
   },
 
@@ -307,7 +316,7 @@ export const views = {
       const total = r.length;
       r = r.sort((a, b) => (b.revenueEstimate || 0) - (a.revenueEstimate || 0)).slice(0, 250).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (b.revenueEstimate || 0) - (a.revenueEstimate || 0));
       let d = '';
-      return r.length ? h`<table><thead><tr><th>Titolo<th class="r">Quando<th class="r">Utile atteso<th class="r">Ricavi attesi</tr></thead><tbody>${r.map(x => h`${x.date !== d ? (d = x.date, h`<tr><td colspan="4" style="background:var(--head)"><b>${day(x.date)}</b></td></tr>`) : ''}<tr data-go="${href(cleanId(x.symbol), 'utili')}"><td><b>${x.symbol}</b></td><td class="r dim">${{ bmo: 'Prima', amc: 'Dopo', dmh: 'Durante' }[x.hour] || '–'}</td><td class="r">${num(x.epsEstimate)}</td><td class="r">${big(x.revenueEstimate)}</td></tr>`)}</tbody></table><p class="note">Prima o dopo l'orario di borsa USA. Valori in dollari.${total > r.length ? ` Mostrate le ${r.length} società più grandi su ${total}.` : ''}</p>` : h`<p class="err">Nessuna trimestrale in questo periodo.</p>`;
+      return r.length ? h`<div class="scroll"><table><thead><tr><th>Titolo<th class="r">Quando<th class="r">Utile atteso<th class="r">Ricavi attesi</tr></thead><tbody>${r.map(x => h`${x.date !== d ? (d = x.date, h`<tr><td colspan="4" style="background:var(--head)"><b>${day(x.date)}</b></td></tr>`) : ''}<tr data-go="${href(cleanId(x.symbol), 'utili')}"><td><b>${x.symbol}</b></td><td class="r dim">${{ bmo: 'Prima', amc: 'Dopo', dmh: 'Durante' }[x.hour] || '–'}</td><td class="r">${num(x.epsEstimate)}</td><td class="r">${big(x.revenueEstimate)}</td></tr>`)}</tbody></table></div><p class="note">Prima o dopo l'orario di borsa USA. Valori in dollari.${total > r.length ? ` Mostrate le ${r.length} società più grandi su ${total}.` : ''}</p>` : h`<p class="err">Nessuna trimestrale in questo periodo.</p>`;
     });
   },
 
@@ -318,7 +327,7 @@ export const views = {
     const load = () => fill(ctx, '#cr', async () => {
       const r = (await api.cryptoAll()).filter(x => /^[A-Z0-9]+USDT$/.test(x.symbol) && +x.quoteVolume > 1e6 && +x.openPrice).map(x => ({ id: 'X:' + x.symbol, p: +x.lastPrice, c: (x.lastPrice / x.openPrice - 1) * 100, v: +x.quoteVolume }));
       r.sort((a, b) => sort === 'su' ? b.c - a.c : sort === 'giu' ? a.c - b.c : b.v - a.v);
-      return h`<table><thead><tr><th>Coppia<th class="r">Ultimo $<th class="r">Volume $<th class="r">24 ore</tr></thead><tbody>${r.slice(0, 60).map(x => h`<tr data-go="${href(x.id)}"><td><a href="${href(x.id)}"><b>${cryptoParts(x.id)[0]}</b></a></td><td class="r">${price(x.p)}</td><td class="r dim">${big(x.v)}</td><td class="r"><span class="pill ${sgn(x.c)}">${pct(x.c)}</span></td></tr>`)}</tbody></table>`;
+      return h`<div class="scroll"><table><thead><tr><th>Coppia<th class="r">Ultimo $<th class="r">Volume $<th class="r">24 ore</tr></thead><tbody>${r.slice(0, 60).map(x => h`<tr data-go="${href(x.id)}"><td><a href="${href(x.id)}"><b>${cryptoParts(x.id)[0]}</b></a></td><td class="r">${price(x.p)}</td><td class="r dim">${big(x.v)}</td><td class="r"><span class="pill ${sgn(x.c)}">${pct(x.c)}</span></td></tr>`)}</tbody></table></div>`;
     });
     load(); ctx.every(31000, load);
   },
@@ -406,7 +415,7 @@ export const views = {
 
   async obbligazioni(ctx) {
     ctx.title('Obbligazioni'); const f = (id, n, v) => h`<label class="l">${n}<input class="in" id="b-${id}" inputmode="decimal" value="${v}"></label>`;
-    ctx.el.innerHTML = String(raw('<div class="tabs"><a href="#tassi">Tassi</a><a href="#spread">Spread</a><a href="#obbligazioni" aria-current="page">Calcolatore</a></div>')) + panel('Calcolatore di obbligazioni', h`<form class="f" id="bf"><label class="l full">Calcola<select class="in" id="b-mode"><option value="y">il prezzo dal rendimento</option><option value="p">il rendimento dal prezzo</option></select></label>${f('coupon', 'Cedola annua %', '3,5')}${f('years', 'Anni alla scadenza', 10)}<label class="l">Cedole l'anno<select class="in" id="b-freq"><option>1</option><option selected>2</option><option>4</option></select></label><label class="l"><span id="b-l"></span><input class="in" id="b-x" inputmode="decimal" value="3,8"></label></form><div class="res"><span id="b-n"></span><b id="b-out"></b></div><div class="kv" id="b-g"></div><p class="note">Per 100 di valore nominale, a inizio cedola e senza rateo.</p>`);
+    ctx.el.innerHTML = String(raw('<div class="tabs"><a href="#tassi">Tassi</a><a href="#spread">Spread</a><a href="#obbligazioni" aria-current="page">Calcolatore</a></div>')) + panel('Calcolatore di obbligazioni', h`<form class="f" id="bf"><label class="l full">Calcola<select class="in" id="b-mode"><option value="y">il prezzo dal rendimento</option><option value="p">il rendimento dal prezzo</option></select></label>${f('coupon', 'Cedola annua %', '3,5')}${f('years', 'Anni alla scadenza', 10)}<label class="l">Cedole l'anno<select class="in" id="b-freq"><option>1</option><option selected>2</option><option>4</option></select></label><label class="l"><span id="b-l"></span><input class="in" id="b-x" inputmode="decimal" value="${LANG === 'en' ? '3.8' : '3,8'}"></label></form><div class="res"><span id="b-n"></span><b id="b-out"></b></div><div class="kv" id="b-g"></div><p class="note">Per 100 di valore nominale, a inizio cedola e senza rateo.</p>`);
     const calc = () => {
       const m = $('#b-mode').value, p = { coupon: parse($('#b-coupon').value), years: parse($('#b-years').value), freq: +$('#b-freq').value }, x = parse($('#b-x').value);
       $('#b-l').textContent = m === 'y' ? 'Rendimento %' : 'Prezzo'; $('#b-n').textContent = m === 'y' ? 'Prezzo' : 'Rendimento a scadenza';
@@ -441,7 +450,7 @@ export const views = {
     catch (e) { console.error(e); if (ctx.alive()) ctx.el.innerHTML = panel('Dashboard', raw('<p class="err">La dashboard non si è caricata. Controlla la connessione e riapri questa schermata.</p>')); }
   },
 
-  pac: lazy('PAC', () => import('./pac.js'), 'pac'), tassi: lazy('Tassi', () => import('./pro.js'), 'tassi'), spread: lazy('Spread', () => import('./pro.js'), 'spread'), strategie: lazy('Strategie con opzioni', () => import('./pro.js'), 'strategie'), rischio: lazy('Rischio di portafoglio', () => import('./pro.js'), 'rischio'), laboratorio: lazy('Laboratorio', () => import('./pro.js'), 'laboratorio'),
+  profilo: lazy('Profilo e lingua', () => import('./profilo.js'), 'profilo'), pac: lazy('PAC', () => import('./pac.js'), 'pac'), tassi: lazy('Tassi', () => import('./pro.js'), 'tassi'), spread: lazy('Spread', () => import('./pro.js'), 'spread'), strategie: lazy('Strategie con opzioni', () => import('./pro.js'), 'strategie'), rischio: lazy('Rischio di portafoglio', () => import('./pro.js'), 'rischio'), laboratorio: lazy('Laboratorio', () => import('./pro.js'), 'laboratorio'),
   assistente: lazy('Assistente', () => import('./aiuto.js'), 'assistente'), condividi: lazy('Condividi', () => import('./aiuto.js'), 'condividi'), esporta: lazy('Dati per Excel', () => import('./aiuto.js'), 'esporta'), scuola: lazy('Scuola', () => import('./aiuto.js'), 'scuola'),
 
   // Il mappamondo si carica solo quando serve.
@@ -471,6 +480,7 @@ export const views = {
     ctx.title('Impostazioni');
     const step = (n, host, url, id, v, d) => panel(n, h`<div class="pad"><p style="margin:0 0 10px">${d}</p><a class="btn" href="${url}" target="_blank" rel="noopener">Ottieni la chiave su ${host}</a></div><form class="f" data-key="${id}"><label class="l full">Chiave API<input class="in" id="k-${id}" type="password" value="${v}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label><button class="btn main">Salva e prova</button><button type="button" class="btn x" data-clr="${id}">Rimuovi</button></form><p class="note" id="r-${id}">${v ? 'Chiave salvata.' : 'Nessuna chiave salvata.'}</p>`);
     ctx.el.innerHTML = h`<div class="grid">${panel('Versione', h`<div class="pad"><button class="btn" id="upd">Cerca aggiornamenti</button></div>`, h`<span id="ver">${VER}</span>`)}
+      ${panel('Lingua', langButtons(), h`<a href="#profilo" style="text-decoration:underline">Apri il profilo</a>`)}
       ${step('1. Azioni e notizie: Finnhub', 'finnhub.io', 'https://finnhub.io/register', 'fh', S.keys.fh, 'Quotazioni USA in tempo reale, notizie, bilanci, analisti e calendari. Registrati, copia la chiave dalla pagina iniziale e incollala qui.')}
       ${step('2. Grafici storici: Twelve Data', 'twelvedata.com', 'https://twelvedata.com/register', 'td', S.keys.td, 'Serve per i grafici di azioni e cambi. Senza, i grafici crypto funzionano comunque.')}
       ${step('3. Aerei sul mappamondo: FlyItalyADSB', 'flyitalyadsb.com', 'https://flyitalyadsb.com/it/dati/api/#api-key', 'fa', S.keys.fa || '', 'Aerei e rotte in volo. Entra con Google o con la tua email: la chiave compare una volta sola, copiala e incollala qui.')}
@@ -488,6 +498,7 @@ export const views = {
     $('#upd', ctx.el).onclick = () => bus.dispatchEvent(new CustomEvent('aggiorna'));
     ctx.click(async t => {
       if (t.dataset.clr) { S.keys[t.dataset.clr] = ''; save(); clearCache(); ctx.sync(true); ctx.reload(); }
+      if (t.dataset.lang && t.dataset.lang !== LANG) { setLang(t.dataset.lang); location.reload(); }
       if (t.id === 'dn') { S.dense = !S.dense; save(); document.body.classList.toggle('dense', S.dense); ctx.reload(); }
       if (t.id === 'cp') { try { await navigator.clipboard.writeText($('#bk').value); ctx.toast('Copiato'); } catch { $('#bk').select(); } }
       if (t.id === 'im') { try { importData($('#bk').value); ctx.toast('Dati ripristinati'); ctx.sync(); ctx.reload(); } catch (e) { ctx.toast('Testo non valido: controlla di averlo incollato tutto.'); } }
@@ -533,6 +544,7 @@ export const GROUPS = [
     { n: 'Rischio di portafoglio', d: 'Perdita possibile e prove di stress', go: '#rischio', k: 'rischio var stress' },
   ]],
   ['Strumenti e dati', [
+    { n: 'Profilo e lingua', d: 'Dati personali, lingua, copia di sicurezza', go: '#profilo', k: 'profilo account lingua language idioma langue utente' },
     { n: 'Assistente', d: 'Fai una domanda in italiano', go: '#assistente', k: 'assistente chiedi domanda claude ai' },
     { n: 'Laboratorio', d: 'Prova una strategia sul passato', go: '#laboratorio', k: 'laboratorio backtest quantitativa quant' },
     { n: 'Avvisi', d: 'Soglie di prezzo', go: '#avvisi', k: 'avvisi avviso allarme' },
@@ -545,7 +557,7 @@ export const GROUPS = [
 ];
 export const FUNCS = GROUPS.flatMap(g => g[1]);
 
-export const parse = s => { s = String(s ?? '').trim().replace(/[\s']/g, ''); if (!s) return NaN; const c = s.lastIndexOf(','), d = s.lastIndexOf('.'); s = c > d ? s.replace(/\./g, '').replace(',', '.') : c >= 0 ? s.replace(/,/g, '') : s; return Number(s); };
+export const parse = s => { s = String(s ?? '').trim().replace(/[\s']/g, ''); if (!s) return NaN; if (LANG === 'en' && /^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, ''); const c = s.lastIndexOf(','), d = s.lastIndexOf('.'); s = c > d ? s.replace(/\./g, '').replace(',', '.') : c >= 0 ? s.replace(/,/g, '') : s; return Number(s); };
 const FIAT = ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'CNY', 'CAD', 'AUD', 'SEK', 'NOK', 'DKK', 'PLN', 'NZD', 'TRY', 'BRL', 'INR', 'MXN', 'KRW', 'ZAR', 'HKD', 'SGD'];
 export function resolveId(s) {
   const id = cleanId(String(s).replace(/\//g, '')); if (!id) return '';
@@ -592,11 +604,11 @@ export function cleanNews(list) {
 const newsStore = new Map();
 function newsRows(list, seen) {
   list.forEach(n => newsStore.set(String(n.id), n)); if (newsStore.size > 1500) [...newsStore.keys()].slice(0, 500).forEach(k => newsStore.delete(k));
-  return h`${list.map(n => h`<button class="row ${seen && !seen.has(n.id) ? 'new' : ''}" data-news="${n.id}"><small>${ago(n.datetime * 1000)}, ${n.source}${n.related ? ', ' + n.related : ''}</small><b>${n.headline}</b></button>`)}`;
+  return h`${list.map(n => h`<button class="row ${seen && !seen.has(n.id) ? 'new' : ''}" data-news="${n.id}"><small>${ago(n.datetime * 1000)}, ${n.source}${n.related ? ', ' + n.related : ''}</small><b translate="no">${n.headline}</b></button>`)}`;
 }
 export function openNews(id) {
   const n = newsStore.get(id), d = $('#sheet'); if (!n) return; const u = safeUrl(n.url), rel = String(n.related || '').split(',').map(cleanId).filter(x => /^[A-Z.]{1,6}$/.test(x)).slice(0, 6);
-  d.innerHTML = h`<div class="in-d"><span class="dim">${n.source}, ${new Date(n.datetime * 1000).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' })}</span><h2>${n.headline}</h2><p>${n.summary || 'La fonte non fornisce un riassunto.'}</p><div class="acts">${u ? h`<a class="btn main" href="${u}" target="_blank" rel="noopener">Leggi l'articolo</a>` : ''}<a class="btn" href="https://translate.google.com/?sl=auto&amp;tl=it&amp;op=translate&amp;text=${encodeURIComponent((n.headline + '\n\n' + (n.summary || '')).slice(0, 1500))}" target="_blank" rel="noopener">Traduci in italiano</a>${rel.map(r => h`<a class="btn" href="${href(r)}">${r}</a>`)}<button class="btn" data-close>Chiudi</button></div></div>`;
+  d.innerHTML = h`<div class="in-d"><span class="dim">${n.source}, ${new Date(n.datetime * 1000).toLocaleString(LOC, { dateStyle: 'medium', timeStyle: 'short' })}</span><h2 translate="no">${n.headline}</h2><p ${n.summary ? raw('translate="no"') : ''}>${n.summary || 'La fonte non fornisce un riassunto.'}</p><div class="acts">${u ? h`<a class="btn main" href="${u}" target="_blank" rel="noopener">Leggi l'articolo</a>` : ''}${LANG === 'en' ? '' : h`<a class="btn" href="https://translate.google.com/?sl=auto&amp;tl=${LANG}&amp;op=translate&amp;text=${encodeURIComponent((n.headline + '\n\n' + (n.summary || '')).slice(0, 1500))}" target="_blank" rel="noopener">Traduci in italiano</a>`}${rel.map(r => h`<a class="btn" href="${href(r)}">${r}</a>`)}<button class="btn" data-close>Chiudi</button></div></div>`;
   d.showModal();
 }
 
@@ -631,7 +643,7 @@ async function chartTab(ctx, box, id) {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if ('lv' in d) { if (!cur) return; b.textContent = 'Tocca il grafico'; b.setAttribute('aria-pressed', true); return cur.place(() => { b.textContent = 'Segna livello'; b.removeAttribute('aria-pressed'); }); }
     if ('lx' in d) { (S.levels ??= {})[id] = []; } else if (d.tf) C.tf = d.tf; else if (d.in) C.ind = C.ind.includes(d.in) ? C.ind.filter(x => x !== d.in) : [...C.ind, d.in];
-    else if ('tb' in d) { const t = $('#tbl', box); return void (t.innerHTML = t.innerHTML || !cur ? '' : panel('Dati del grafico', h`<div class="scroll"><table><thead><tr><th>Data<th class="r">Apert.<th class="r">Max<th class="r">Min<th class="r">Chius.</tr></thead><tbody>${cur.bars.slice(-100).reverse().map(x => h`<tr><td>${new Date(x.time * 1000).toLocaleString('it-IT', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: '2-digit', ...(cur.intraday && { hour: '2-digit', minute: '2-digit' }) })}</td>${['open', 'high', 'low', 'close'].map(k => h`<td class="r">${num(x[k], cur.digits)}</td>`)}</tr>`)}</tbody></table></div>`, cur.src)); }
+    else if ('tb' in d) { const t = $('#tbl', box); return void (t.innerHTML = t.innerHTML || !cur ? '' : panel('Dati del grafico', h`<div class="scroll"><table><thead><tr><th>Data<th class="r">Apert.<th class="r">Max<th class="r">Min<th class="r">Chius.</tr></thead><tbody>${cur.bars.slice(-100).reverse().map(x => h`<tr><td>${new Date(x.time * 1000).toLocaleString(LOC, { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: '2-digit', ...(cur.intraday && { hour: '2-digit', minute: '2-digit' }) })}</td>${['open', 'high', 'low', 'close'].map(k => h`<td class="r">${num(x[k], cur.digits)}</td>`)}</tr>`)}</tbody></table></div>`, cur.src)); }
     else return;
     save(); $$('[data-tf],[data-in]', box).forEach(x => x.setAttribute('aria-pressed', x.dataset.tf === C.tf || C.ind.includes(x.dataset.in))); draw();
   };
@@ -663,7 +675,7 @@ async function statementsTab(ctx, box, id) {
     const bar = h`<div class="tabs" style="padding:6px 6px 0">${[['ic', 'Conto economico'], ['bs', 'Stato patrimoniale'], ['cf', 'Flussi di cassa']].map(([k, n]) => h`<button data-k="${k}" aria-pressed="${k === kind}">${n}</button>`)}${[['annual', 'Annuale'], ['quarterly', 'Trimestrale']].map(([k, n]) => h`<button data-fr="${k}" aria-pressed="${k === freq}">${n}</button>`)}</div>`;
     if (!r.length) return h`${bar}<p class="err">Nessun bilancio disponibile per questo titolo.</p>`;
     const rows = r[0].report?.[kind] || [], maps = r.map(x => new Map((x.report?.[kind] || []).map(l => [l.concept, l.value])));
-    return h`${bar}<div class="scroll"><table><thead><tr><th>Voce${r.map(x => h`<th class="r">${x.quarter ? `T${x.quarter} ` : ''}${x.year}`)}</tr></thead><tbody>${rows.map(l => h`<tr><td style="min-width:170px">${l.label}</td>${maps.map(m => h`<td class="r">${typeof m.get(l.concept) === 'number' ? big(m.get(l.concept)) : '–'}</td>`)}</tr>`)}</tbody></table></div><p class="note">Voci in inglese, come nel documento ufficiale.</p>`;
+    return h`${bar}<div class="scroll"><table><thead><tr><th>Voce${r.map(x => h`<th class="r">${x.quarter ? `${LANG === 'en' ? 'Q' : 'T'}${x.quarter} ` : ''}${x.year}`)}</tr></thead><tbody>${rows.map(l => h`<tr><td style="min-width:170px">${l.label}</td>${maps.map(m => h`<td class="r">${typeof m.get(l.concept) === 'number' ? big(m.get(l.concept)) : '–'}</td>`)}</tr>`)}</tbody></table></div><p class="note">Voci in inglese, come nel documento ufficiale.</p>`;
   });
   box.onclick = e => { const b = e.target.closest('button'); if (b?.dataset.k) kind = b.dataset.k; else if (b?.dataset.fr) freq = b.dataset.fr; else return; draw(); };
   await draw();
@@ -706,7 +718,7 @@ const stockTabs = {
     const r = (await api.recs(id)).slice(0, 4); if (!r.length) return h`<p class="err">Nessun giudizio degli analisti.</p>`;
     const K = [['strongBuy', 'Compra con forza', 'var(--up)'], ['buy', 'Compra', '#23806c'], ['hold', 'Mantieni', '#6d8583'], ['sell', 'Vendi', '#a94a3c'], ['strongSell', 'Vendi con forza', 'var(--down)']];
     return h`<div class="pad">${r.map(x => { const t = K.reduce((s, k) => s + (x[k[0]] || 0), 0) || 1; return h`<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;margin-bottom:4px"><b>${day(x.period)}</b><span class="dim">${t} analisti</span></div><div class="stack">${K.map(k => x[k[0]] ? h`<i style="width:${x[k[0]] / t * 100}%;background:${k[2]}"></i>` : '')}</div></div>`; })}</div>
-      <div class="scroll"><table><thead><tr><th>Giudizio${r.map(x => h`<th class="r">${new Date(x.period + 'T12:00').toLocaleDateString('it-IT', { month: 'short' })}`)}</tr></thead><tbody>${K.map(k => h`<tr><td><i class="sw" style="background:${k[2]};height:10px"></i>${k[1]}</td>${r.map(x => h`<td class="r">${x[k[0]] ?? '–'}</td>`)}</tr>`)}</tbody></table></div>`;
+      <div class="scroll"><table><thead><tr><th>Giudizio${r.map(x => h`<th class="r">${new Date(x.period + 'T12:00').toLocaleDateString(LOC, { month: 'short' })}`)}</tr></thead><tbody>${K.map(k => h`<tr><td><i class="sw" style="background:${k[2]};height:10px"></i>${k[1]}</td>${r.map(x => h`<td class="r">${x[k[0]] ?? '–'}</td>`)}</tr>`)}</tbody></table></div>`;
   },
   async insider(id) {
     const r = ((await api.insider(id)).data || []).slice(0, 60); if (!r.length) return h`<p class="err">Nessuna operazione recente.</p>`; const C = { P: 'Acquisto', S: 'Vendita', M: 'Esercizio', F: 'Tasse', A: 'Assegnazione', G: 'Donazione' };

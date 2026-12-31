@@ -1,6 +1,7 @@
 // Mappamondo: aerei, treni, navi e pullman in movimento.
 import { S, save, h, raw, num, hm, when } from './store.js';
 import { bus } from './api.js';
+import { t as tr } from './i18n.js';
 import { geoOrthographic, geoPath, geoGraticule10, geoInterpolate, geoDistance, geoCircle, feature, mesh } from '../vendor/geo.js';
 
 const RAD = Math.PI / 180, KM = 6371, MIN = 6e4;
@@ -98,8 +99,8 @@ export async function start(ctx, place) {
   function names() {
     const max = cam.k > 5 ? 3 : cam.k > 2.4 ? 2 : cam.k > 1.5 ? 1 : 0, used = []; g1.font = `600 12px ${css('--font')}`; g1.textBaseline = 'middle'; g1.lineJoin = 'round';
     for (const c of CITY) {
-      if (c.r > max || !put(c.x, c.y)) continue; const w = g1.measureText(c.n).width, r = [px + 6, py - 8, px + 10 + w, py + 8]; if (r[2] > W || used.some(u => r[0] < u[2] && r[2] > u[0] && r[1] < u[3] && r[3] > u[1])) continue; used.push(r);
-      g1.beginPath(); g1.arc(px, py, 2, 0, 7); g1.fillStyle = C.dim; g1.fill(); g1.strokeStyle = C.panel; g1.lineWidth = 3; g1.strokeText(c.n, px + 6, py); g1.fillStyle = C.ink; g1.fillText(c.n, px + 6, py);
+      if (c.r > max || !put(c.x, c.y)) continue; const w = g1.measureText(tr(c.n)).width, r = [px + 6, py - 8, px + 10 + w, py + 8]; if (r[2] > W || used.some(u => r[0] < u[2] && r[2] > u[0] && r[1] < u[3] && r[3] > u[1])) continue; used.push(r);
+      g1.beginPath(); g1.arc(px, py, 2, 0, 7); g1.fillStyle = C.dim; g1.fill(); g1.strokeStyle = C.panel; g1.lineWidth = 3; g1.strokeText(tr(c.n), px + 6, py); g1.fillStyle = C.ink; g1.fillText(tr(c.n), px + 6, py);
     }
   }
   const tri = (x, y, a, s) => { const u = Math.sin(a), v = -Math.cos(a); g1.moveTo(x + u * s * 1.7, y + v * s * 1.7); g1.lineTo(x - u * s - v * s, y - v * s + u * s); g1.lineTo(x - u * s * .4, y - v * s * .4); g1.lineTo(x - u * s + v * s, y - v * s - u * s); g1.closePath(); };

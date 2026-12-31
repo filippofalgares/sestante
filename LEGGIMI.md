@@ -49,6 +49,10 @@ Crypto e cambi funzionano senza chiavi.
 
 `python3 -m http.server` nella cartella, poi http://localhost:8000. Dopo una modifica aumenta `V` in `sw.js` e `VER` in `js/store.js`.
 
+I testi sono scritti in italiano nel codice; `js/i18n.js` li traduce mentre compaiono, con i file di `js/lang` (stesso ordine in tutti). Un testo nuovo va aggiunto in fondo a ognuno dei quattro file, altrimenti resta in italiano nelle altre lingue.
+
+Il profilo (`js/profilo.js`) resta sul dispositivo. La copia di sicurezza è cifrata con AES-GCM e una chiave ricavata dalla password con PBKDF2.
+
 Librerie incluse: Lightweight Charts™ di TradingView (Apache 2.0) e IBM Plex Sans Condensed (OFL); per il mappamondo d3-geo, topojson-client e world-atlas (ISC), con i confini di Natural Earth e gli aeroporti di OurAirports; per l'assistente l'SDK ufficiale di Anthropic (Apache 2.0), caricato solo quando serve. Le licenze sono in `vendor` e `fonts`.
 
 ## Velocità

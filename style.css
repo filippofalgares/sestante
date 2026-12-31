@@ -134,3 +134,7 @@ canvas#sf{display:block;width:100%;height:330px;touch-action:pan-y;cursor:grab}.
 .kv b{white-space:nowrap}.lines td small{white-space:normal}
 @media(max-width:380px){.in.k{width:66px;padding:0 6px}.in.k.q{width:38px}.legs td,.legs th{padding:0 3px}.legs .btn{padding:0 8px}.bars{min-width:44px;width:22%}}
 .fn a:last-child:nth-child(odd){grid-column:1/-1}
+.mecard{display:flex;align-items:center;gap:12px;padding:12px 10px;min-height:64px}.mecard>span:last-child{display:grid;gap:2px;min-width:0}.mecard b{overflow:hidden;text-overflow:ellipsis}.mecard small{font-size:13px;color:var(--dim)}a.mecard:active{background:var(--head)}
+.ava{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--head);border:1px solid var(--accent);font-weight:600;font-size:17px}
+textarea.in{height:auto;min-height:88px;padding-top:10px;resize:vertical}input[type=date].in{min-width:0;-webkit-appearance:none;appearance:none}[hidden]{display:none!important}
+#u-form{align-items:end}

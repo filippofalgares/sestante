@@ -1,4 +1,4 @@
-import { S, save, h, num, price, big, isFx, isX } from './store.js';
+import { S, save, h, num, price, big, isFx, isX, LOC } from './store.js';
 import { candles, quotes, TF, bus, ApiError } from './api.js';
 // La libreria dei grafici si carica al primo uso, o in anticipo quando l'app è ferma.
 let LC = window.LightweightCharts, lib;
@@ -62,7 +62,7 @@ const base = el => LC.createChart(el, {
   grid: { vertLines: { color: css('--grid') }, horzLines: { color: css('--grid') } },
   rightPriceScale: { borderColor: css('--line') }, timeScale: { borderColor: css('--line'), timeVisible: true, secondsVisible: false },
   crosshair: { mode: 0, vertLine: { color: css('--dim'), labelBackgroundColor: css('--head') }, horzLine: { color: css('--dim'), labelBackgroundColor: css('--head') } },
-  handleScroll: { vertTouchDrag: false }, localization: { locale: 'it-IT' },
+  handleScroll: { vertTouchDrag: false }, localization: { locale: LOC },
 });
 
 const nyDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -136,7 +136,7 @@ export async function priceChart(el, legend, id, alive, old, before) {
   const showLegend = i => {
     const b = bars[i] || bars.at(-1), k = bars[i] ? i : bars.length - 1; if (!b) return;
     const o = { ...(intraday && { hour: '2-digit', minute: '2-digit' }), day: 'numeric', month: 'short', ...(!intraday && { year: 'numeric' }), timeZone: 'UTC' };
-    legend.innerHTML = h`<span>${new Date(b.time * 1000).toLocaleString('it-IT', o)}</span>
+    legend.innerHTML = h`<span>${new Date(b.time * 1000).toLocaleString(LOC, o)}</span>
       <span>A <b>${num(b.open, digits)}</b></span><span>Max <b>${num(b.high, digits)}</b></span><span>Min <b>${num(b.low, digits)}</b></span><span>C <b>${num(b.close, digits)}</b></span>
       ${b.volume ? h`<span>Vol <b>${big(b.volume)}</b></span>` : ''}
       ${out.map((x, j) => h`<span><i style="background:var(${x.color})"></i>${x.name} <b>${num(vals[j][k], x.d)}</b></span>`)}`;

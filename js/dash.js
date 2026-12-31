@@ -1,5 +1,5 @@
 // Dashboard: quadro generale, volatilità, analisi e book.
-import { S, save, isX, label, h, raw, num, price, pct, big, hms } from './store.js';
+import { S, save, isX, label, h, raw, num, price, pct, big, hms, LOC } from './store.js';
 import { api, bn, dr, candles, quotes, OLD } from './api.js';
 import { multi } from './charts.js';
 import { option } from './calc.js';
@@ -8,7 +8,7 @@ import { $, $$, sgn, panel, wait, errBox, put, fill, pool, cell, href, nameOf, h
 const D = 864e5, TABS = { quadro: 'Quadro', volatilita: 'Volatilità', analisi: 'Analisi', book: 'Book' };
 export const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), last = a => a[a.length - 1];
-const dm = t => new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
+const dm = t => new Date(t).toLocaleDateString(LOC, { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
 // Numeri corti per assi e riquadri.
 export const ax = v => num(v, Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 10 ? 1 : 4), pa = v => num(v, Number.isInteger(+v.toFixed(6)) ? 0 : 1) + '%';
 export const msg = t => h`<p class="note">${t}</p>`;
@@ -195,7 +195,7 @@ async function analisi(ctx, box) {
     const B = c.bars.slice(-c.show), r = c.bars.map((b, i) => i ? (b.close / c.bars[i - 1].close - 1) * 100 : 0).slice(-c.show);
     await lc(ctx, $('#g1', box), [{ type: 'area', color: '--s1', data: B.map(b => ({ time: b.time, value: b.close })), f }, { type: 'hist', pane: 1, data: B.map((b, i) => ({ time: b.time, value: r[i], color: css(r[i] >= 0 ? '--up' : '--down') })), f: v => num(v, 1) + '%' }], 330);
     const lo = Math.min(...B.map(b => b.low)), hi = Math.max(...B.map(b => b.high)), n = 24, V = Array(n).fill(0); for (const b of B) { const i = clamp(Math.floor((b.low - lo) / (hi - lo) * n), 0, n - 1), j = clamp(Math.floor((b.high - lo) / (hi - lo) * n), 0, n - 1); for (let k = i; k <= j; k++) V[k] += b.volume / (j - i + 1); } const mx = Math.max(...V), top = V.indexOf(mx);
-    if (mx > 0) xy(ctx, $('#g2', box), { h: 260, name: 'Prezzo con volumi per fascia', series: [{ name: 'Chiusura', color: css('--s1'), pts: B.map(b => [b.time, b.close]) }], xf: v => new Date(v * 1000).toLocaleDateString('it-IT', { month: 'short', year: '2-digit' }), xl: v => dm(v * 1000), yf: ax, h0: (X, Y, w, L) => V.map((v, k) => { const a = Y(lo + (hi - lo) * (k + 1) / n), b = Y(lo + (hi - lo) * k / n); return `<rect x="${L}" y="${(a + .5).toFixed(1)}" width="${(v / mx * w * .55).toFixed(1)}" height="${Math.max(1, b - a - 1.5).toFixed(1)}" rx="2" fill="${css('--dim')}" opacity="${k === top ? .55 : .24}"/>`; }).join('') });
+    if (mx > 0) xy(ctx, $('#g2', box), { h: 260, name: 'Prezzo con volumi per fascia', series: [{ name: 'Chiusura', color: css('--s1'), pts: B.map(b => [b.time, b.close]) }], xf: v => new Date(v * 1000).toLocaleDateString(LOC, { month: 'short', year: '2-digit' }), xl: v => dm(v * 1000), yf: ax, h0: (X, Y, w, L) => V.map((v, k) => { const a = Y(lo + (hi - lo) * (k + 1) / n), b = Y(lo + (hi - lo) * k / n); return `<rect x="${L}" y="${(a + .5).toFixed(1)}" width="${(v / mx * w * .55).toFixed(1)}" height="${Math.max(1, b - a - 1.5).toFixed(1)}" rx="2" fill="${css('--dim')}" opacity="${k === top ? .55 : .24}"/>`; }).join('') });
     else $('#g2', box).innerHTML = msg('Volumi non disponibili per questo titolo.');
     const m = r.reduce((a, x) => a + x, 0) / r.length, sd = Math.sqrt(r.reduce((a, x) => a + (x - m) ** 2, 0) / (r.length - 1)), w = [.25, .5, 1, 2, 5].find(k => k * 20 >= sd * 7) || 5, bins = new Map(); for (const x of r) { const k = Math.floor(clamp(x, -10 * w, 10 * w - 1e-9) / w); bins.set(k, (bins.get(k) || 0) + 1); } const pts = Array.from({ length: 20 }, (_, i) => [(i - 10 + .5) * w, bins.get(i - 10) || 0, css(i < 10 ? '--down' : '--up')]);
     xy(ctx, $('#g4', box), { name: 'Distribuzione dei rendimenti giornalieri', series: [{ type: 'bar', name: 'Giorni', color: css('--s1'), pts }], xd: [-10 * w, 10 * w], xf: v => num(v, w < 1 ? 1 : 0, true) + '%', xl: v => `Tra ${num(v - w / 2, 2, true)}% e ${num(v + w / 2, 2, true)}%`, yf: v => num(v, 0), now: pts[10] });
@@ -209,7 +209,7 @@ async function analisi(ctx, box) {
   // Volumi crypto impilati: quattro monete e il resto insieme.
   show(ctx, $('#g5', box), async () => { const r = await Promise.all(CRY.map(id => bn('klines', { symbol: id.slice(2), interval: '1d', limit: 187 }, 3e5, { old: OLD, disk: true, info: true }))); return { v: r.map(x => x.v), fresh: r.find(x => x.fresh)?.fresh }; }, R => {
     const n = Math.min(...R.map(r => r.length)) - 1, s = R.map(r => { const v = r.slice(-n - 1, -1).map(k => +k[7]); return v.map((_, i) => i < 6 ? null : v.slice(i - 6, i + 1).reduce((a, x) => a + x, 0) / 7).slice(6); }), t = R[0].slice(-n - 1, -1).slice(6).map(k => k[0]), G = [0, 1, 2, 4].map(i => ({ n: label(CRY[i]).split('/')[0], v: s[i] })); G.push({ n: 'Altre 5', v: t.map((_, i) => [3, 5, 6, 7, 8].reduce((a, k) => a + s[k][i], 0)) });
-    const sum = t.map(() => 0), cl = ['--s1', '--s2', '--s3', '--s4', '--dim'].map(css); xy(ctx, $('#g5', box), { h: 240, name: 'Volumi giornalieri per criptovaluta', series: G.map((g, j) => ({ type: 'stack', name: g.n, color: cl[j], pts: t.map((x, i) => [x, sum[i] += g.v[i]]), raw: x => g.v[t.indexOf(x)] })), xf: v => new Date(v).toLocaleDateString('it-IT', { month: 'short' }), xl: dm, yf: v => big(v) });
+    const sum = t.map(() => 0), cl = ['--s1', '--s2', '--s3', '--s4', '--dim'].map(css); xy(ctx, $('#g5', box), { h: 240, name: 'Volumi giornalieri per criptovaluta', series: G.map((g, j) => ({ type: 'stack', name: g.n, color: cl[j], pts: t.map((x, i) => [x, sum[i] += g.v[i]]), raw: x => g.v[t.indexOf(x)] })), xf: v => new Date(v).toLocaleDateString(LOC, { month: 'short' }), xl: dm, yf: v => big(v) });
   });
   // Tabelle: crypto subito, poi i titoli della lista, nei limiti gratuiti.
   const ids = [...new Set([...CRY.slice(0, 6), ...L.slice(0, 8)])], H = {}, six = [...new Set([...L, ...CRY])].slice(0, 6);
