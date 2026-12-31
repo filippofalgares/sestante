@@ -21,8 +21,8 @@ async function getJson(url) {
 
 // Coda con priorità e finestra mobile: resta sotto il limite al minuto della fonte.
 // `bg` è la quota lasciata al lavoro di sfondo (priorità 4 in su): il resto è riservato a ciò che l'utente apre.
-function limiter(perMin, gap, bg = perMin) {
-  const q = [], times = []; let busy = false, pausedTo = 0;
+function limiter(perMin, gap, bg = perMin, times = []) {
+  const q = []; let busy = false, pausedTo = 0;
   async function run() {
     if (busy) return; busy = true;
     while (q.length) {
@@ -40,9 +40,12 @@ function limiter(perMin, gap, bg = perMin) {
     busy = false;
   }
   let n = 0;
-  return (fn, pr = 5, skip) => new Promise((ok, no) => { q.push({ fn, pr, ok, no, skip, n: n++ }); run(); });
+  const add = (fn, pr = 5, skip) => new Promise((ok, no) => { q.push({ fn, pr, ok, no, skip, n: n++ }); run(); });
+  add.times = times;
+  add.eta = () => { const now = Date.now(); return q.length ? Math.ceil(Math.max(pausedTo - now, times.length >= perMin ? 60500 - (now - times[0]) : 0, 0) / 1000) : 0; };
+  return add;
 }
-const fhQ = limiter(55, 45, 42), tdQ = limiter(8, 120), bnQ = limiter(300, 20);
+const fhQ = limiter(55, 45, 42), tdQ = limiter(8, 120, 8, (S.td.times || []).filter(t => Date.now() - t < 60500)), bnQ = limiter(300, 20);
 
 const cache = new Map();
 function cached(key, ttl, fn) {
@@ -63,18 +66,23 @@ export function fh(path, params = {}, { ttl = 0, pr = 3, skip } = {}) {
 }
 const utcDay = () => new Date().toISOString().slice(0, 10);
 export const tdUsed = () => S.td.day === utcDay() ? S.td.n : 0;
-function td(params, ttl) {
+// Secondi di attesa per il limite gratuito al minuto dello storico.
+export const tdEta = () => tdQ.eta();
+const tdWant = new Map();
+function td(params, ttl, alive = () => true) {
   if (!S.keys.td) return Promise.reject(new ApiError('manca-td', 'Serve la chiave gratuita Twelve Data per lo storico.'));
   const qs = new URLSearchParams(params);
+  // Una richiesta in coda parte solo se qualcuno la sta ancora aspettando.
+  const key = '' + qs, w = tdWant.get(key) || []; w.push(alive); tdWant.set(key, w.slice(-8));
   return cached('td' + qs, ttl, () => tdQ(async () => {
-    S.td = { day: utcDay(), n: tdUsed() + 1 }; save();
+    S.td = { day: utcDay(), n: tdUsed() + 1, times: tdQ.times.slice(-8) }; save();
     const b = await getJson(`https://api.twelvedata.com/time_series?${qs}&apikey=${encodeURIComponent(S.keys.td)}`);
     if (b.status === 'error') {
       const k = { 401: 'chiave', 403: 'piano', 429: 'limite' }[b.code] || 'fonte';
       throw new ApiError(k, { chiave: 'Chiave Twelve Data non valida.', piano: 'Storico non incluso nel piano gratuito.', limite: 'Limite Twelve Data raggiunto (8 al minuto, 800 al giorno).', fonte: 'Storico non disponibile per questo simbolo.' }[k]);
     }
     return b;
-  }));
+  }, 5, () => !tdWant.get(key).some(f => f())).then(b => { if (!b) throw new ApiError('annullato', 'Richiesta annullata.'); return b; }));
 }
 export const bn = (path, params, ttl = 0) => {
   const u = `https://data-api.binance.vision/api/v3/${path}?${new URLSearchParams(params)}`;
@@ -229,7 +237,7 @@ export const TF = {
   'Max': { td: '1month', bn: '1M', n: [240, 240], step: 2592000, ttl: 12 * H },
 };
 const WARM = 60; // barre in più, così le medie partono già calcolate
-export async function candles(id, tf) {
+export async function candles(id, tf, alive) {
   const c = TF[tf], x = isX(id) ? 1 : 0, show = c.n[x], step = Array.isArray(c.step) ? c.step[x] : c.step;
   if (x) {
     const r = await bn('klines', { symbol: id.slice(2), interval: c.bn, limit: show + WARM }, Math.min(c.ttl, 5 * M));
@@ -241,7 +249,7 @@ export async function candles(id, tf) {
     const bars = Object.entries(r.rates).map(([k, v]) => ({ time: Date.parse(k) / 1000, open: v[to], high: v[to], low: v[to], close: v[to], volume: 0 }));
     return { step: 86400, show: bars.length, src: 'BCE, un valore al giorno', bars, daily: true };
   }
-  const r = await td({ symbol: isFx(id) ? id.slice(3, 6) + '/' + id.slice(6) : id, interval: c.td, outputsize: show + WARM, timezone: 'UTC' }, c.ttl);
+  const r = await td({ symbol: isFx(id) ? id.slice(3, 6) + '/' + id.slice(6) : id, interval: c.td, outputsize: show + WARM, timezone: 'UTC' }, c.ttl, alive);
   const bars = (r.values || []).map(v => ({ time: Date.parse(v.datetime.length > 10 ? v.datetime.replace(' ', 'T') + 'Z' : v.datetime) / 1000, open: +v.open, high: +v.high, low: +v.low, close: +v.close, volume: +v.volume || 0 })).reverse();
   return { step, show, src: 'Twelve Data', bars };
 }

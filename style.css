@@ -102,3 +102,4 @@ dialog .in-d{padding:16px 16px calc(16px + var(--sa-b))}dialog h2{margin:4px 0 8
 .in::placeholder{color:var(--dim);opacity:.8}
 html.app,html.app body{height:var(--vh,100vh)}html.app header{padding-top:calc(env(safe-area-inset-top,0px) + 24px)}
 @media(orientation:landscape){html.app header{padding-top:calc(env(safe-area-inset-top,0px) + 8px)}}
+.chart.busy{padding:16px;text-align:center}

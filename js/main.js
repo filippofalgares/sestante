@@ -67,6 +67,7 @@ let hid = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hid = Date.now(); persistQuotes(); return; }
   if (Date.now() - hid > 15000) { reconnect(); sync(true); }
+  if (Date.now() - hid > 90000) bus.dispatchEvent(new CustomEvent('resume'));
 });
 addEventListener('pagehide', persistQuotes);
 setInterval(() => { if (!document.hidden) { const n = want.filter(isStock).length; const all = [...new Set([...want, ...background(), ...TAPE])]; refreshQuotes(all.filter(isStock), n > 25 ? 110000 : 45000, 7); } }, 15000);

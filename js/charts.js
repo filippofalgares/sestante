@@ -59,8 +59,18 @@ const base = el => LC.createChart(el, {
   handleScroll: { vertTouchDrag: false }, localization: { locale: 'it-IT' },
 });
 
+const nyDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+// Inizio della candela a cui appartiene l'istante `ms`; null se è precedente all'ultima candela.
+export function slotOf(last, step, ms, stock) {
+  if (step < 86400) { const k = Math.floor((tzShift(Math.floor(ms / 1000)) - last) / step); return k < 0 ? null : last + k * step; }
+  const d = Date.parse(stock ? nyDay.format(ms) : new Date(ms).toISOString().slice(0, 10)) / 1000;
+  if (d < last) return null;
+  if (step === 86400) return d;
+  if (step === 604800) return last + Math.floor((d - last) / step) * step;
+  const m = new Date(d * 1000); return Math.max(last, Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), 1) / 1000);
+}
 export async function priceChart(el, legend, id, alive) {
-  const { tf, ind } = S.chart, data = await candles(id, tf);
+  const { tf, ind } = S.chart, data = await candles(id, tf, alive);
   const type = data.daily ? 'area' : TYPES[S.chart.type] ? S.chart.type : 'candele'; // la BCE dà un solo valore al giorno: niente candele
   if (!alive() || !data.bars.length) return data.bars.length ? null : { empty: true };
   const intraday = data.step < 86400;
@@ -135,13 +145,9 @@ export async function priceChart(el, legend, id, alive) {
     if (e.detail !== id || data.daily) return;
     const q = quotes.get(id); if (!q?.p || q.stale || !q.t) return;
     let b = bars.at(-1);
-    const sec = Math.floor(q.t / 1000);
-    if (data.step < 604800) {
-      const slot = intraday ? tzShift(Math.floor(sec / data.step) * data.step) : Math.floor(sec / 86400) * 86400;
-      if (slot < b.time) return;
-      // Le candele a più ore delle azioni partono dall'apertura di borsa: resto nella barra finché non è finita.
-      if (slot >= b.time + data.step) { b = { time: slot, open: q.p, high: q.p, low: q.p, close: q.p, volume: 0 }; bars.push(b); reindex(); }
-    }
+    const slot = slotOf(b.time, data.step, q.t, !isX(id));
+    if (slot == null) return;
+    if (slot > b.time) { b = { time: slot, open: q.p, high: q.p, low: q.p, close: q.p, volume: 0 }; bars.push(b); reindex(); }
     b.close = q.p; b.high = Math.max(b.high, q.p); b.low = Math.min(b.low, q.p);
     main.update(points().at(-1));
     if (Date.now() - lastCalc > 2000) { lastCalc = Date.now(); vol?.update(volBar(b)); compute(); }
@@ -153,7 +159,7 @@ export async function priceChart(el, legend, id, alive) {
 
 // Confronto: ogni serie parte da 0% all'inizio del periodo comune.
 export async function compareChart(el, ids, tf, alive) {
-  const res = await Promise.allSettled(ids.map(i => candles(i, tf)));
+  const res = await Promise.allSettled(ids.map(i => candles(i, tf, alive)));
   if (!alive()) return null;
   const ok = res.map((r, i) => r.status === 'fulfilled' && r.value.bars.length ? { id: ids[i], k: i, bars: r.value.bars.slice(-r.value.show), step: r.value.step } : null).filter(Boolean);
   const errors = res.map((r, i) => r.status === 'rejected' ? { id: ids[i], msg: r.reason.message } : null).filter(Boolean);
@@ -187,12 +193,12 @@ export function correlation(A, B) {
   x.forEach((v, i) => { xy += (v - mx) * (y[i] - my); xx += (v - mx) ** 2; yy += (y[i] - my) ** 2; }); return xx && yy ? xy / Math.sqrt(xx * yy) : null;
 }
 export async function miniChart(el, id, tf, alive) {
-  const d = await candles(id, tf); if (!alive()) return; el.textContent = ''; if (!d.bars.length) return;
+  const d = await candles(id, tf, alive); if (!alive()) return; el.textContent = ''; if (!d.bars.length) return;
   const chart = base(el), bars = d.bars.slice(-d.show).map(b => ({ ...b, time: d.step < 86400 ? tzShift(b.time) : b.time })), up = css('--up'), dn = css('--down');
   chart.applyOptions({ handleScroll: false, handleScale: false, layout: { attributionLogo: false } });
   const s = chart.addSeries(LC.CandlestickSeries, { upColor: up, downColor: dn, wickUpColor: up, wickDownColor: dn, borderVisible: false, priceFormat: { type: 'custom', minMove: 1e-8, formatter: v => price(v, id) } });
   s.setData(bars); chart.timeScale().fitContent();
-  const on = e => { if (e.detail !== id) return; const q = quotes.get(id), b = bars.at(-1); if (!q?.p || q.stale || d.daily) return; b.close = q.p; b.high = Math.max(b.high, q.p); b.low = Math.min(b.low, q.p); s.update(b); };
+  const on = e => { if (e.detail !== id || d.daily) return; const q = quotes.get(id); let b = bars.at(-1); if (!q?.p || q.stale || !q.t) return; const t = slotOf(b.time, d.step, q.t, !isX(id)); if (t == null) return; if (t > b.time) bars.push(b = { time: t, open: q.p, high: q.p, low: q.p, close: q.p }); b.close = q.p; b.high = Math.max(b.high, q.p); b.low = Math.min(b.low, q.p); s.update(b); };
   bus.addEventListener('quote', on); return () => { bus.removeEventListener('quote', on); chart.remove(); };
 }
 export { TF };

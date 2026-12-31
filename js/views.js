@@ -1,5 +1,5 @@
 import { S, save, uid, cleanId, isX, isFx, isStock, label, ccyOf, cryptoParts, h, raw, safeUrl, num, price, pct, big, hm, hms, day, daysAgo, ymd, ago, exportData, importData } from './store.js';
-import { api, candles, ecb, quotes, failed, bus, waiting, tdUsed, testKeys, clearCache } from './api.js';
+import { api, candles, ecb, quotes, failed, bus, waiting, tdUsed, tdEta, testKeys, clearCache } from './api.js';
 import { priceChart, compareChart, ratioChart, correlation, miniChart, IND, TF, TYPES, SCALES } from './charts.js';
 import { option, impliedVol, bond, bondYield } from './calc.js';
 
@@ -468,18 +468,19 @@ export function openNews(id) {
 
 // ---- Sezioni del titolo ----
 async function chartTab(ctx, box, id) {
-  const C = S.chart; let cur, run = 0;
+  const C = S.chart; let cur, run = 0, retry;
   box.innerHTML = h`<div class="tabs">${Object.keys(TF).map(t => h`<button data-tf="${t}" aria-pressed="${t === C.tf}">${t}</button>`)}</div><div class="tabs"><label class="vh" for="ty">Tipo di grafico</label><select class="sel" id="ty">${Object.entries(TYPES).map(([k, n]) => h`<option value="${k}" ${k === C.type ? raw('selected') : ''}>${n}</option>`)}</select><label class="vh" for="sc">Scala</label><select class="sel" id="sc">${Object.entries(SCALES).map(([k, n]) => h`<option value="${k}" ${k === (C.scale || 'norm') ? raw('selected') : ''}>${n}</option>`)}</select><button data-lv>Segna livello</button><button data-lx>Togli livelli</button></div>
     <section><div class="legend" id="lg"></div><div class="chart" id="ch"></div></section><div class="tabs">${Object.entries(IND).map(([k, n]) => h`<button data-in="${k}" aria-pressed="${C.ind.includes(k)}">${n}</button>`)}<button data-tb>Tabella</button></div><div id="tbl"></div>`;
   const draw = async () => {
-    const my = ++run, el = $('#ch', box); cur?.destroy?.(); cur = null; el.className = 'chart busy'; el.textContent = 'Carico il grafico…'; $('#lg', box).textContent = ''; $('#tbl', box).innerHTML = '';
+    const my = ++run, el = $('#ch', box); clearTimeout(retry); cur?.destroy?.(); cur = null; el.className = 'chart busy'; el.textContent = 'Carico il grafico…'; $('#lg', box).textContent = ''; $('#tbl', box).innerHTML = '';
     const ok = () => ctx.alive() && my === run;
+    const tick = setInterval(() => { if (!ok()) return clearInterval(tick); const s = isX(id) ? 0 : tdEta(); if (s > 1) el.textContent = `La fonte gratuita consente 8 grafici al minuto. Arriva tra ${s} secondi.`; }, 1000);
     try {
-      const c = await priceChart(el, $('#lg', box), id, ok); if (!ok()) return c?.destroy?.();
+      const c = await priceChart(el, $('#lg', box), id, ok).finally(() => clearInterval(tick)); if (!ok()) return c?.destroy?.();
       el.classList.remove('busy'); if (c?.empty) { el.classList.add('busy'); el.textContent = 'Nessuno storico per questo simbolo.'; } else { cur = c; $('#lg', box).title = 'Fonte: ' + c.src; }
-    } catch (e) { if (ok()) { el.innerHTML = h`<div>${errBox(e)}</div>`; if (!e.kind) console.error(e); } }
+    } catch (e) { if (ok()) { el.innerHTML = h`<div>${errBox(e)}${e.kind === 'limite' && tdUsed() < 800 ? raw('<p class="note">Riprovo da solo tra 20 secondi.</p>') : ''}</div>`; if (e.kind === 'limite' && tdUsed() < 800) retry = setTimeout(() => ok() && draw(), 20000); if (!e.kind) console.error(e); } }
   };
-  ctx.leave(() => { run++; cur?.destroy?.(); });
+  ctx.leave(() => { run++; clearTimeout(retry); cur?.destroy?.(); }); ctx.on('resume', draw);
   $('#ty', box).onchange = e => { C.type = e.target.value; save(); draw(); }; $('#sc', box).onchange = e => { C.scale = e.target.value; save(); draw(); };
   box.onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
@@ -530,8 +531,8 @@ const stockTabs = {
     const med = f => { const a = M.map(f).filter(Number.isFinite).sort((x, y) => x - y), n = a.length; return n ? (a[(n - 1) >> 1] + a[n >> 1]) / 2 : NaN; };
     return h`<div class="scroll"><table><thead><tr><th>Titolo${C.map(c => h`<th class="r">${c[0]}`)}</tr></thead><tbody>${ids.map((i, k) => h`<tr ${i === id ? raw('style="background:var(--head)"') : ''}><td><a href="${href(i, 'dati')}"><b>${i}</b></a></td>${C.map(c => h`<td class="r">${c[1](M[k])}</td>`)}</tr>`)}<tr><td><b>Mediana</b></td>${C.map(c => h`<td class="r">${c[2] ? num(med(c[2]), 1) : ''}</td>`)}</tr></tbody></table></div>`;
   },
-  async analisi(id) {
-    const d = await candles(id, '1A'), mo = await candles(id, 'Max'), c = d.bars.slice(-d.show).map(b => b.close); if (c.length < 30) return h`<p class="err">Storico troppo breve per l'analisi.</p>`;
+  async analisi(id, ctx) {
+    const d = await candles(id, '1A', ctx.alive), mo = await candles(id, 'Max', ctx.alive), c = d.bars.slice(-d.show).map(b => b.close); if (c.length < 30) return h`<p class="err">Storico troppo breve per l'analisi.</p>`;
     const r = c.slice(1).map((x, i) => Math.log(x / c[i])), sd = a => { const m = a.reduce((s, v) => s + v, 0) / a.length; return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)); }, Y = Math.sqrt(isX(id) ? 365 : 252);
     let pk = c[0], dd = 0; c.forEach(x => { pk = Math.max(pk, x); dd = Math.min(dd, x / pk - 1); }); const s = [...r].sort((a, b) => a - b), P = v => pct((Math.exp(v) - 1) * 100);
     const mx = Math.max(-s[0], s.at(-1)) * 100, w = [.25, .5, 1, 2, 5].find(x => mx / x <= 9) || 10, n = Math.max(1, Math.ceil(mx / w)), H = Array.from({ length: n * 2 }, (_, i) => ({ a: (i - n) * w, k: 0 })); r.forEach(v => { H[Math.max(0, Math.min(n * 2 - 1, Math.floor(v * 100 / w) + n))].k++; }); const hm = Math.max(...H.map(x => x.k));
