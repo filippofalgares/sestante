@@ -16,6 +16,8 @@ let app, sig = '', newsAt = 0;
 
 function mark() {
   const now = hash(); document.querySelectorAll('#side a').forEach(a => plain(a.hash) === now ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  // La voce aperta resta in vista anche se sta in fondo al menu.
+  if (wide.matches) document.querySelector('#side a[aria-current]')?.scrollIntoView({ block: 'nearest' });
   document.querySelectorAll('#wl a').forEach(a => a.classList.toggle('now', now === plain(a.hash) || now.startsWith(plain(a.hash) + '/')));
 }
 // La lista si ridisegna solo se cambiano i titoli; i prezzi li aggiorna già l'app.
