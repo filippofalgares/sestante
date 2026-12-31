@@ -13,7 +13,7 @@ const defaults = {
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 // Versione in uso: va cambiata insieme a `V` in sw.js.
-export const VER = 19;
+export const VER = 20;
 export const S = { ...structuredClone(defaults), ...saved };
 // Lingua dell'app e formato di numeri e date.
 export const LANGS = { it: 'Italiano', en: 'English', es: 'Español', fr: 'Français' }, LANG = Object.hasOwn(LANGS, S.lang) ? S.lang : 'it', LOC = { it: 'it-IT', en: 'en-GB', es: 'es-ES', fr: 'fr-FR' }[LANG];

@@ -11,7 +11,9 @@ const $ = s => document.querySelector(s), view = $('#view');
 const toast = m => { const d = document.createElement('div'); d.textContent = m; $('#toast').append(d); setTimeout(() => d.remove(), 5000); };
 
 // ---- Navigazione ----
-let token = 0, leave = [], want = [], deep = null;
+let token = 0, leave = [], want = [], deep = null, touch = false;
+const lives = new Set();
+addEventListener('pointerdown', () => { touch = true; }, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { touch = false; }, 60), true);
 const background = () => [...S.positions.map(p => p.id), ...S.alerts.filter(a => !a.hit).map(a => a.id), ...(S.lists[S.list]?.ids || [])];
 // Prima i titoli della schermata aperta (se sono pochi), poi quelli dell'utente, infine i pannelli lunghi.
 const split = () => { const few = want.filter(isStock).length <= 25; const first = few ? want : want.slice(0, 4); return [[...new Set([...first, ...TAPE])], background(), few ? [] : want.slice(4)]; };
@@ -29,6 +31,11 @@ function route() {
     el: view, alive, toast, sync, title: s => { document.title = t(s) + ', Sestante'; },
     want(ids, d) { want = ids; if (d) deep = d; sync(); },
     every(ms, fn) { const t = setInterval(() => { if (!document.hidden) fn(); }, ms); leave.push(() => clearInterval(t)); },
+    // Riquadri che dipendono dai prezzi: si ridisegnano appena arriva un dato nuovo, al massimo ogni `ms` e mai sotto il dito.
+    live(fn, ms = 1000) {
+      const o = { t: 0, last: 0 }, run = () => { if (touch || document.hidden) { o.t = setTimeout(run, 300); return; } o.t = 0; o.last = Date.now(); fn(); };
+      o.poke = () => { if (alive()) o.t ||= setTimeout(run, Math.max(80, o.last + ms - Date.now())); }; lives.add(o); leave.push(() => { lives.delete(o); clearTimeout(o.t); }); return o.poke;
+    },
     on(t, fn) { bus.addEventListener(t, fn); leave.push(() => bus.removeEventListener(t, fn)); },
     leave(fn) { alive() ? leave.push(fn) : fn(); }, click(fn) { view.onclick = e => fn(e.target); },
     reload: route, go(hash, force) { if (location.hash === hash) return route(); location.hash = hash; },
@@ -43,11 +50,12 @@ document.addEventListener('click', e => {
   const r = e.target.closest('[data-go]'); if (r && !e.target.closest('a,button')) location.hash = r.dataset.go;
 });
 
-// ---- Prezzi: un solo ridisegno per fotogramma ----
-const dirty = new Set(); let raf = 0;
+// ---- Prezzi: il primo subito, poi al massimo cinque ridisegni al secondo per tutti insieme ----
+const dirty = new Set(); let due = 0, last = 0;
+const flush = () => requestAnimationFrame(() => { due = 0; last = Date.now(); paint(dirty); if (lives.size && want.some(i => dirty.has(i))) lives.forEach(o => o.poke()); dirty.clear(); });
 bus.addEventListener('quote', e => {
   dirty.add(e.detail); checkAlerts(e.detail);
-  raf ||= requestAnimationFrame(() => { raf = 0; paint(dirty); dirty.clear(); });
+  due ||= setTimeout(flush, Math.max(0, last + 200 - Date.now()));
 });
 function checkAlerts(id) {
   const q = quotes.get(id); if (!q || q.stale) return;
@@ -137,7 +145,8 @@ bus.addEventListener('synced', e => {
   if (e.detail === 'riapri') return location.reload(); document.body.classList.toggle('dense', !!S.dense); setTheme(); route(); toast('Aggiornato da un altro dispositivo');
 });
 if (localStorage.getItem('sestante.sync')) import('./sync.js').then(m => m.start()).catch(e => console.warn(e));
-setTimeout(() => loadCharts().catch(() => {}), 1200);
+// A schermo pronto prepara in disparte grafici e schermate, così si aprono all'istante.
+setTimeout(async () => { for (const f of [loadCharts, () => import('./dash.js'), () => import('./globe.js'), () => import('./pro.js'), () => import('./pac.js'), () => import('./aiuto.js'), () => import('./profilo.js')]) { await f().catch(() => {}); await new Promise(r => setTimeout(r, 250)); } }, 1200);
 
 // ---- Versione nuova dell'app ----
 // Si scarica in disparte e si attiva da sola. All'avvio l'app si ricarica subito; se la stai usando compare un avviso.

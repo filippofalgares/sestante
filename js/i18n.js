@@ -13,7 +13,7 @@ export async function loadLang() {
   k.forEach((key, i) => {
     const free = key[0] === '~', s = free ? key.slice(1) : key; if (!s.includes('*')) { D.set(s, v[i]); low.set(s.toLowerCase(), v[i]); const e = /\s*[,:]$/, c = s.replace(e, ''); if (c !== s && !low.has(c.toLowerCase())) low.set(c.toLowerCase(), v[i].replace(e, '')); return; }
     const parts = s.split('*'), size = parts.join('').replace(/[^\p{L}]/gu, '').length, any = free || size > 4;
-    P.push({ size, long: parts.reduce((a, b) => b.length > a.length ? b : a), re: new RegExp('^' + parts.map(rx).join(any ? '([^]*?)' : '([-+−]?[\\d.,\\s]*%?)') + '$'), to: v[i] });
+    P.push({ size, long: parts.reduce((a, b) => b.length > a.length ? b : a), src: () => '^' + parts.map(rx).join(any ? '([^]*?)' : '([-+−]?[\\d.,\\s]*%?)') + '$', to: v[i] });
   });
   P.sort((a, b) => b.size - a.size); walk(document.documentElement);
   new MutationObserver(L => { for (const m of L) m.type === 'childList' ? m.addedNodes.forEach(walk) : m.type === 'characterData' ? text(m.target) : attr(m.target, m.attributeName); })
@@ -26,7 +26,7 @@ function find(s) {
   r = low.get(s.toLowerCase()); if (r != null) return /\p{Ll}/u.test(s[0]) ? lower(r) : r;
   const more = /[.!?:] \p{Lu}/u.test(s); // più frasi: i modelli corti prenderebbero dentro anche le altre
   for (const p of P) {
-    if (!s.includes(p.long) || more && p.size < 15) continue; const m = s.match(p.re); if (!m || p.size < 15 && m.slice(1).some(x => x.length > 48)) continue; let i = 0;
+    if (!s.includes(p.long) || more && p.size < 15) continue; const m = s.match(p.re ??= new RegExp(p.src())); if (!m || p.size < 15 && m.slice(1).some(x => x.length > 48)) continue; let i = 0;
     return /\$\d/.test(p.to) ? p.to.replace(/\$(\d)/g, (_, n) => t(m[n])) : p.to.replace(/\*/g, () => t(m[++i] ?? ''));
   }
   const a = s.match(/^([^\p{L}]+)(\p{L}[^]*)$/u); if (a) { const x = t(a[2]); if (x !== a[2]) return a[1] + x; }

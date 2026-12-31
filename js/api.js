@@ -264,7 +264,7 @@ const fhS = socket('fh', () => `wss://ws.finnhub.io?token=${encodeURIComponent(S
     if (m.type === 'error') return emit('source', { src: 'fh', err: new ApiError('fonte', 'Flusso Finnhub: ' + m.msg) });
     if (m.type !== 'trade') return;
     const last = {};
-    for (const t of m.data) { if (!last[t.s] || t.t >= last[t.s].t) last[t.s] = t; emit('trade', { id: t.s, p: t.p, q: t.v, t: t.t }); }
+    for (const t of m.data) { if (!last[t.s] || t.t >= last[t.s].t) last[t.s] = t; if (t.s === near) emit('trade', { id: t.s, p: t.p, q: t.v, t: t.t }); }
     for (const s in last) {
       const q = quotes.get(s), t = last[s]; if (!q?.pc || t.t < (q.t || 0)) continue;
       setQuote(s, { p: t.p, t: t.t, live: true, h: Math.max(q.h || t.p, t.p), l: Math.min(q.l || t.p, t.p) });
@@ -282,8 +282,10 @@ const bnS = socket('bn', () => 'wss://data-stream.binance.vision/stream', {
   },
 });
 export const MAX_STREAM = 50;
+// `near`: il titolo aperto, l'unico di cui serve ogni singolo scambio.
+let near = null;
 export function stream(ids, deep) {
-  ids = [...new Set(ids)]; wanted = new Set(ids);
+  near = deep; ids = [...new Set(ids)]; wanted = new Set(ids);
   fhWant = new Set(ids.filter(isStock).slice(0, MAX_STREAM));
   bnWant = new Set(ids.filter(isX).map(i => i.slice(2).toLowerCase() + '@miniTicker'));
   if (deep && isX(deep)) { const s = deep.slice(2).toLowerCase(); bnWant.add(s + '@depth20').add(s + '@trade'); }

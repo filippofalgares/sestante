@@ -1,12 +1,12 @@
 // Dashboard: quadro generale, volatilità, analisi e book.
 import { S, save, isX, label, h, raw, num, price, pct, big, hms, LOC } from './store.js';
 import { api, bn, dr, candles, quotes, OLD } from './api.js';
-import { multi } from './charts.js';
+import { multi, css } from './charts.js';
 import { option } from './calc.js';
 import { $, $$, sgn, panel, wait, errBox, put, fill, pool, cell, href, nameOf, heat, kv, newsRows, cleanNews, loadFx, IDX, WORLD, COMM, BONDS, SECT, CRY, UNI, FXP, NAMES, resolveId } from './views.js';
 
 const D = 864e5, TABS = { quadro: 'Quadro', volatilita: 'Volatilità', analisi: 'Analisi', book: 'Book' };
-export const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+export { css };
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), last = a => a[a.length - 1];
 const dm = t => new Date(t).toLocaleDateString(LOC, { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
 // Numeri corti per assi e riquadri.
@@ -85,9 +85,9 @@ async function quadro(ctx, box) {
     put($('#lead', box), n ? h`${col('Migliori', r.slice(0, n))}${col('Peggiori', r.slice(-n).reverse())}` : msg(S.keys.fh ? 'Carico…' : 'Disponibile con la chiave Finnhub.'));
     put($('#wm', box), h`${SETS.map(([t, L]) => h`<h3>${t}</h3><div class="hm">${[...L].sort((a, b) => (q(b)?.pct ?? -99) - (q(a)?.pct ?? -99)).map(id => h`<a href="${href(id)}" style="background:${q(id)?.pct == null ? 'var(--neutral)' : heat(q(id).pct, isX(id) ? 6 : /^FX/.test(id) ? 1 : 3)}"><span>${isX(id) || /^FX/.test(id) ? label(id).replace('/USDT', '') : nameOf(id)}</span><b>${pct(q(id)?.pct)}</b></a>`)}</div>`)}`);
   };
-  draw(); ctx.every(2500, draw); loadFx(OLD).then(() => ctx.alive() && draw(), () => {});
+  draw(); const poke = ctx.live(draw, 1500); loadFx(OLD).then(() => ctx.alive() && draw(), () => {});
   const news = () => fill(ctx, '#dn', async () => newsRows(cleanNews(await api.news('general', 3)).slice(0, 8))); news(); ctx.every(60000, news);
-  await pool(TILE, ctx.alive, async id => { try { const c = await candles(id, '6M', ctx.alive, OLD); line[id] = c.bars.slice(-60).map(b => b.close); if (ctx.alive()) draw(); } catch {} });
+  await pool(TILE, ctx.alive, async id => { try { const c = await candles(id, '6M', ctx.alive, OLD); line[id] = c.bars.slice(-60).map(b => b.close); poke(); } catch {} });
   if (ctx.alive() && !line.SPY && !S.keys.td) $('#kt', box).insertAdjacentHTML('afterend', String(h`<section><p class="note">Le linee di azioni ed ETF compaiono con la chiave gratuita Twelve Data, nelle Impostazioni.</p></section>`));
 }
 

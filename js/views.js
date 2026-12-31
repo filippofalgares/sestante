@@ -1,6 +1,6 @@
 import { VER, S, save, uid, cleanId, isX, isFx, isStock, label, ccyOf, cryptoParts, h, raw, safeUrl, num, price, pct, big, hm, hms, day, when, daysAgo, ymd, ago, exportData, importData, LOC, LANG, LANGS, setLang } from './store.js';
 import { api, candles, ecb, watch, spare, OLD, quotes, failed, bus, waiting, tdUsed, tdEta, testKeys, clearCache } from './api.js';
-import { priceChart, compareChart, ratioChart, correlation, miniChart, IND, TF, TYPES, SCALES } from './charts.js';
+import { newTheme, priceChart, compareChart, ratioChart, correlation, miniChart, IND, TF, TYPES, SCALES } from './charts.js';
 import { option, impliedVol, bond, bondYield } from './calc.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -18,20 +18,26 @@ export const cell = (id, f, cls = '') => {
 };
 const range = id => h`<span class="rng" data-q="${id}" data-f="rng" role="img" aria-label="Posizione tra minimo e massimo"><i style="${quotes.get(id)?.h ? '' : 'display:none;'}left:${rngPos(quotes.get(id))}%"></i></span>`;
 const rngPos = q => q && q.h > q.l ? Math.max(0, Math.min(100, (q.p - q.l) / (q.h - q.l) * 100)) : 50;
-// `ids` è un titolo o un insieme di titoli: una sola passata sulla pagina e un solo ricalcolo per tutti.
+// Lampeggio di un prezzo che cambia: acceso e spento, non sfumato. Una sfumatura costringe a ridisegnare 60 volte al secondo.
+const lit = new Map(); let dark = 0;
+function unlit() {
+  dark = 0; const now = Date.now(); lit.forEach((t, e) => { if (now - t >= 240) { e.classList.remove('f1', 'f2'); lit.delete(e); } });
+  if (lit.size) dark = setTimeout(unlit, 120);
+}
+// `ids` è un titolo o un insieme di titoli: una sola passata sulla pagina per tutti.
 export function paint(ids, root = document) {
-  const one = typeof ids === 'string', flash = [];
+  const one = typeof ids === 'string';
   for (const e of $$(one ? `[data-q="${ids}"]` : '[data-q]', root)) {
     const id = e.dataset.q; if (!one && !ids.has(id)) continue;
     const q = quotes.get(id), f = e.dataset.f;
     if (f === 'rng') { e.firstChild.style.display = q?.h ? '' : 'none'; e.firstChild.style.left = rngPos(q) + '%'; continue; }
     if (q?.p == null) { e.textContent = failed.get(id) || '–'; continue; }
     const t = FIELD[f](q, id), old = e.textContent; if (t === old && !e.classList.contains('stale')) continue;
-    e.textContent = t;
+    if (e.firstChild?.nodeType === 3) e.firstChild.data = t; else e.textContent = t;
     e.className = `${e.dataset.c || ''} ${f === 'pct' || f === 'chg' ? sgn(q.chg) : ''}`;
-    if (f === 'p' && q.dir && old !== '–') flash.push([e, q.dir > 0 ? 'f1' : 'f2']);
+    if (f === 'p' && q.dir && old !== '–') { e.classList.add(q.dir > 0 ? 'f1' : 'f2'); lit.set(e, Date.now()); }
   }
-  if (flash.length) { void flash[0][0].offsetWidth; flash.forEach(([e, c]) => e.classList.add(c)); }
+  if (lit.size && !dark) dark = setTimeout(unlit, 260);
 }
 
 const panel = (title, body, note = '', cls = '') => h`<section class="${cls}"><h2>${title}<small>${note}</small></h2>${body}</section>`;
@@ -97,9 +103,10 @@ export async function loadFx(old) {
 }
 
 const EXCH = [['Milano', 'Europe/Rome', 540, 1050], ['Francoforte', 'Europe/Berlin', 540, 1050], ['Londra', 'Europe/London', 480, 990], ['New York', 'America/New_York', 570, 960], ['Tokyo', 'Asia/Tokyo', 540, 930], ['Hong Kong', 'Asia/Hong_Kong', 570, 960]];
+const clocks = {};
 function exchanges(us) {
   return h`<table><tbody>${EXCH.map(([n, tz, o, c]) => {
-    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts().map(x => [x.type, x.value]));
+    const p = Object.fromEntries((clocks[tz] ??= new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })).formatToParts().map(x => [x.type, x.value]));
     const m = +p.hour * 60 + +p.minute, real = n === 'New York' && us;
     const open = real ? us.isOpen : !/Sat|Sun/.test(p.weekday) && m >= o && m < c;
     const st = real && !us.isOpen ? (us.session === 'pre-market' ? 'Pre-apertura' : us.session === 'post-market' ? 'Dopo chiusura' : us.holiday ? 'Festività' : 'Chiusa') : open ? 'Aperta' : 'Chiusa';
@@ -154,9 +161,9 @@ export const views = {
     const sec = () => {
       const r = SECT.map(id => ({ id, v: quotes.get(id)?.pct })), mx = Math.max(1, ...r.map(x => Math.abs(x.v || 0)));
       const el = $('#sec', ctx.el); if (!el) return;
-      el.innerHTML = r.some(x => x.v != null) ? r.sort((a, b) => (b.v ?? -99) - (a.v ?? -99)).map(x => h`<a class="sector" href="${href(x.id)}"><span>${NAMES[x.id]}</span><span class="dv"><i class="${sgn(x.v)}" style="width:${Math.abs(x.v || 0) / mx * 49}%"></i></span><span class="r">${pct(x.v)}</span></a>`).join('') : h`<p class="note">${S.keys.fh ? 'Carico…' : 'Disponibile con la chiave Finnhub.'}</p>`;
+      put(el, r.some(x => x.v != null) ? r.sort((a, b) => (b.v ?? -99) - (a.v ?? -99)).map(x => h`<a class="sector" href="${href(x.id)}"><span>${NAMES[x.id]}</span><span class="dv"><i class="${sgn(x.v)}" style="width:${Math.abs(x.v || 0) / mx * 49}%"></i></span><span class="r">${pct(x.v)}</span></a>`).join('') : h`<p class="note">${S.keys.fh ? 'Carico…' : 'Disponibile con la chiave Finnhub.'}</p>`);
     };
-    sec(); ctx.every(3000, sec);
+    sec(); ctx.live(sec);
     let us; const ex = () => { const e = $('#ex', ctx.el); if (e) e.innerHTML = exchanges(us) + '<p class="note">Orari standard, senza festività (tranne New York con chiave attiva).</p>'; };
     const st = () => api.status().then(r => { us = r; if (ctx.alive()) ex(); }, () => {});
     ex(); st(); ctx.every(30000, () => { ex(); st(); });
@@ -275,13 +282,13 @@ export const views = {
       $('#cc', ctx.el).textContent = 'Totali in ' + S.ccy;
       const sy = S.ccy === 'EUR' ? ' €' : ' $', R = S.positions.map(p => { const q = quotes.get(p.id), c = ccyOf(p.id), val = q?.p * p.qty; return { ...p, q, val, pl: (q?.p - p.cost) * p.qty, plp: (q?.p / p.cost - 1) * 100, V: conv(val, c), PL: conv((q?.p - p.cost) * p.qty, c), D: conv(q?.chg * p.qty, c), C: conv(p.cost * p.qty, c) }; });
       const ok = R.filter(r => isFinite(r.V)), sum = k => ok.reduce((a, r) => a + r[k], 0), V = sum('V'), P = sum('PL'), D = sum('D');
-      $('#tot', ctx.el).innerHTML = R.length ? h`<section><div class="quote"><h1>Valore totale</h1><span class="dim r">oggi</span><span class="px">${ok.length ? num(V) + sy : '–'}</span><span class="ch ${sgn(D)}">${num(D, 2, true)}<br>${pct(V - D ? D / (V - D) * 100 : null)}</span></div>
+      put($('#tot', ctx.el), R.length ? h`<section><div class="quote"><h1>Valore totale</h1><span class="dim r">oggi</span><span class="px">${ok.length ? num(V) + sy : '–'}</span><span class="ch ${sgn(D)}">${num(D, 2, true)}<br>${pct(V - D ? D / (V - D) * 100 : null)}</span></div>
         <div class="ohlc" style="grid-template-columns:1fr 1fr"><div><small>Guadagno totale</small><b class="${sgn(P)}">${num(P, 2, true)}${sy}</b></div><div><small>Rendimento</small><b class="${sgn(P)}">${pct(sum('C') ? P / sum('C') * 100 : null)}</b></div></div>
-        ${ok.length < R.length ? h`<p class="note">${R.length - ok.length} posizioni senza prezzo non sono nel totale.</p>` : ''}</section>` : '';
-      $('#pos', ctx.el).innerHTML = R.length ? h`<div class="scroll"><table><thead><tr><th>Titolo<th class="r">Valore<th class="r">Guadagno<th><span class="vh">Azioni</span></tr></thead><tbody>${R.map(r => h`<tr><td><a href="${href(r.id)}"><b>${label(r.id)}</b><small>${num(r.qty, r.qty % 1 ? 4 : 0)} a ${price(r.cost)}</small></a></td><td class="r">${num(r.val)}<small>${ccyOf(r.id)}${isFinite(r.V) && V ? `, ${num(r.V / V * 100, 1)}%` : ''}</small></td><td class="r ${sgn(r.pl)}">${num(r.pl, 2, true)}<small class="${sgn(r.pl)}">${pct(r.plp)}</small></td><td class="r"><button class="btn x" data-rm="${r.k}" aria-label="Elimina ${label(r.id)}">Togli</button></td></tr>`)}</tbody></table></div>` : h`<p class="err">Nessuna posizione. Aggiungi la prima qui sotto per vedere guadagni e perdite dal vivo.</p>`;
+        ${ok.length < R.length ? h`<p class="note">${R.length - ok.length} posizioni senza prezzo non sono nel totale.</p>` : ''}</section>` : '');
+      put($('#pos', ctx.el), R.length ? h`<div class="scroll"><table><thead><tr><th>Titolo<th class="r">Valore<th class="r">Guadagno<th><span class="vh">Azioni</span></tr></thead><tbody>${R.map(r => h`<tr><td><a href="${href(r.id)}"><b>${label(r.id)}</b><small>${num(r.qty, r.qty % 1 ? 4 : 0)} a ${price(r.cost)}</small></a></td><td class="r">${num(r.val)}<small>${ccyOf(r.id)}${isFinite(r.V) && V ? `, ${num(r.V / V * 100, 1)}%` : ''}</small></td><td class="r ${sgn(r.pl)}">${num(r.pl, 2, true)}<small class="${sgn(r.pl)}">${pct(r.plp)}</small></td><td class="r"><button class="btn x" data-rm="${r.k}" aria-label="Elimina ${label(r.id)}">Togli</button></td></tr>`)}</tbody></table></div>` : h`<p class="err">Nessuna posizione. Aggiungi la prima qui sotto per vedere guadagni e perdite dal vivo.</p>`);
     };
     draw(); ctx.want(S.positions.map(p => p.id)); loadFx().then(r => { fx = r; draw(); }, () => {});
-    ctx.every(1500, () => { if (!$('.sure', ctx.el)) draw(); });
+    ctx.live(() => { if (!$('.sure', ctx.el)) draw(); }, 500);
     $('#pf', ctx.el).onsubmit = e => {
       e.preventDefault(); const id = resolveId($('#p-id').value), qty = parse($('#p-q').value), cost = parse($('#p-c').value);
       if (!id || isFx(id) || !(qty > 0) || !(cost >= 0)) return ctx.toast('Controlla titolo, quantità e prezzo.');
@@ -290,7 +297,7 @@ export const views = {
     if (pre) $('#p-q', ctx.el).focus();
     ctx.click(t => {
       if (t.id === 'cc') { S.ccy = S.ccy === 'EUR' ? 'USD' : 'EUR'; save(); return draw(); }
-      if (t.dataset.rm) { if (t.classList.contains('sure')) { S.positions = S.positions.filter(p => p.k !== t.dataset.rm); save(); t.classList.remove('sure'); draw(); } else { t.classList.add('sure'); t.textContent = 'Conferma'; setTimeout(() => t.classList.remove('sure'), 4000); } }
+      if (t.dataset.rm) { if (t.classList.contains('sure')) { S.positions = S.positions.filter(p => p.k !== t.dataset.rm); save(); t.classList.remove('sure'); draw(); } else { t.classList.add('sure'); t.textContent = 'Conferma'; $('#pos', ctx.el)._h = null; setTimeout(() => { t.classList.remove('sure'); if (t.isConnected) draw(); }, 4000); } }
     });
   },
 
@@ -348,9 +355,9 @@ export const views = {
       $('#sr .scroll', ctx.el)?.scrollTo(sc, 0); $('#sn', ctx.el).textContent = `${r.length} di ${ids.length}, dati per ${Object.keys(M).length}`;
     };
     if (!S.keys.fh) return void ($('#sr', ctx.el).innerHTML = errBox({ kind: 'manca-fh', message: 'Serve la chiave gratuita Finnhub.' }));
-    ctx.want(ids); draw(); ctx.every(2500, draw); $('#sf', ctx.el).oninput = draw; $('#sf', ctx.el).onsubmit = e => e.preventDefault();
+    ctx.want(ids); draw(); const poke = ctx.live(draw, 1500); $('#sf', ctx.el).oninput = draw; $('#sf', ctx.el).onsubmit = e => e.preventDefault();
     ctx.click(t => { const idea = t.closest('[data-idea]')?.dataset.idea; if (idea != null) { const I = { valore: { pe: 18, roe: 10 }, crescita: { g: 15 }, dividendi: { y: 2.5 }, qualita: { roe: 25, g: 5 }, calme: { b: .8 } }[idea] || {}; for (const x of ['pe', 'y', 'cap', 'g', 'roe', 'b']) $('#f-' + x, ctx.el).value = I[x] == null ? '' : num(I[x], I[x] % 1 ? 1 : 0); return draw(); } const k = t.closest('[data-s]')?.dataset.s; if (k) { F.d = F.s === k ? -F.d : -1; F.s = k; draw(); } });
-    await pool(ids, ctx.alive, async i => { try { M[i] = (await api.metric(i, 6, r => { M[i] = r.metric; })).metric || {}; } catch (e) { if (/chiave|rete/.test(e.kind)) return false; } });
+    await pool(ids, ctx.alive, async i => { try { M[i] = (await api.metric(i, 6, r => { M[i] = r.metric; poke(); })).metric || {}; poke(); } catch (e) { if (/chiave|rete/.test(e.kind)) return false; } });
   },
 
   async cambi(ctx) {
@@ -438,10 +445,11 @@ export const views = {
     if (!S.keys.fh) return void ($('#mp', ctx.el).innerHTML = errBox({ kind: 'manca-fh', message: 'Serve la chiave gratuita Finnhub.' }));
     let caps = {}; try { const c = JSON.parse(localStorage.getItem('sestante.caps')); if (Date.now() - c.t < 6048e5) caps = c.v; } catch {}
     ctx.want(UNI); const go = () => draw(UNI.filter(i => caps[i] && quotes.get(i)?.pct != null).map(i => ({ id: i, v: caps[i], c: quotes.get(i).pct })).sort((a, b) => b.v - a.v));
-    go(); ctx.every(2500, go);
-    let stop; await pool(UNI.filter(i => !caps[i]), ctx.alive, async i => { try { const m = (await api.metric(i, 6)).metric; if (m?.marketCapitalization) caps[i] = m.marketCapitalization; } catch (e) { if (/chiave|rete/.test(e.kind)) { stop = e; return false; } } });
+    const keep = () => { if (Object.keys(caps).length) try { localStorage.setItem('sestante.caps', JSON.stringify({ t: Date.now(), v: caps })); } catch {} };
+    go(); const poke = ctx.live(go, 1500);
+    let stop, got = 0; ctx.leave(() => got && keep()); await pool(UNI.filter(i => !caps[i]), ctx.alive, async i => { try { const m = (await api.metric(i, 6)).metric; if (m?.marketCapitalization) { caps[i] = m.marketCapitalization; got++; poke(); } } catch (e) { if (/chiave|rete/.test(e.kind)) { stop = e; return false; } } });
     if (!ctx.alive()) return; if (stop) { if (!Object.keys(caps).length) put($('#mp', ctx.el), errBox(stop)); return; }
-    try { localStorage.setItem('sestante.caps', JSON.stringify({ t: Date.now(), v: caps })); } catch {}
+    if (got) { keep(); got = 0; }
   },
 
   async dashboard(ctx, args) {
@@ -507,7 +515,7 @@ export const views = {
 };
 
 export function setTheme() {
-  const r = document.documentElement; r.dataset.theme = S.theme || 'cobalto';
+  const r = document.documentElement; r.dataset.theme = S.theme || 'cobalto'; newTheme();
   $('meta[name=theme-color]').content = getComputedStyle(r).getPropertyValue('--bg').trim();
 }
 export const GROUPS = [
@@ -625,7 +633,7 @@ async function chartTab(ctx, box, id) {
     const every = f => { const t = setInterval(() => ok() ? f(secs()) : clearInterval(t), 1000); return () => clearInterval(t); };
     const stop = every(s => { if (!quiet && s > 1) el.textContent = `La fonte gratuita consente 8 grafici al minuto. Arriva tra ${s} secondi.`; });
     try {
-      const c = await priceChart(el, $('#lg', box), id, ok, OLD, () => { prev?.destroy(); }).finally(stop); if (!ok()) return c?.destroy?.();
+      const c = await priceChart(el, $('#lg', box), id, ok, OLD, () => { prev?.destroy(); }, quiet ? prev : null).finally(stop); if (!ok()) return c?.destroy?.();
       if (c?.empty) { prev?.destroy(); cur = null; el.className = 'chart busy'; el.textContent = 'Nessuno storico per questo simbolo.'; return; }
       cur = c; $('#lg', box).title = 'Fonte: ' + c.src; if (!c.fresh) return;
       // Sullo schermo c'è l'ultimo grafico visto: lo dico, e lo sostituisco appena arriva quello nuovo.
@@ -651,15 +659,15 @@ async function chartTab(ctx, box, id) {
 }
 
 function tapeTab(ctx, box, id) {
-  const T = [], crypto = isX(id); let dirty = true, dp;
+  const T = [], crypto = isX(id); let dT = false, dB = false, dp;
   box.innerHTML = h`<div class="grid">${crypto ? panel('Book', raw('<div id="bk"><p class="note">Attendo il flusso…</p></div>'), raw('<span id="sp"></span>')) : ''}${panel('Ultimi scambi', raw('<div id="tp"><p class="note">Attendo il primo scambio. A borsa chiusa possono passare minuti.</p></div>'), 'dal vivo')}</div>`;
-  ctx.on('trade', e => { if (e.detail.id !== id) return; const prev = T[0]?.p, t = e.detail; T.unshift({ ...t, dir: crypto ? (t.sell ? -1 : 1) : prev == null ? 0 : Math.sign(t.p - prev) }); T.length = Math.min(T.length, 40); dirty = true; });
-  ctx.on('depth', e => { if (e.detail.id === id) { dp = e.detail; dirty = true; } });
+  ctx.on('trade', e => { if (e.detail.id !== id) return; const prev = T[0]?.p, t = e.detail; T.unshift({ ...t, dir: crypto ? (t.sell ? -1 : 1) : prev == null ? 0 : Math.sign(t.p - prev) }); T.length = Math.min(T.length, 40); dT = true; });
+  ctx.on('depth', e => { if (e.detail.id === id) { dp = e.detail; dB = true; } });
   ctx.every(250, () => {
-    if (!dirty) return; dirty = false;
-    if (T.length) $('#tp', box).innerHTML = h`<table><thead><tr><th>Ora<th class="r">Prezzo<th class="r">Quantità</tr></thead><tbody>${T.map(t => h`<tr><td class="dim">${hms(t.t)}</td><td class="r ${sgn(t.dir)}">${price(t.p)}</td><td class="r">${num(t.q, t.q % 1 ? 5 : 0)}</td></tr>`)}</tbody></table>`;
-    if (dp) {
-      const b = dp.bids.slice(0, 15), a = dp.asks.slice(0, 15), mx = Math.max(...[...a, ...b].map(x => +x[1])), d = dec2(+b[0]?.[0]);
+    if (dT) $('#tp', box).innerHTML = h`<table><thead><tr><th>Ora<th class="r">Prezzo<th class="r">Quantità</tr></thead><tbody>${T.map(t => h`<tr><td class="dim">${hms(t.t)}</td><td class="r ${sgn(t.dir)}">${price(t.p)}</td><td class="r">${num(t.q, t.q % 1 ? 5 : 0)}</td></tr>`)}</tbody></table>`;
+    dT = false;
+    if (dB) {
+      dB = false; const b = dp.bids.slice(0, 15), a = dp.asks.slice(0, 15), mx = Math.max(...[...a, ...b].map(x => +x[1])), d = dec2(+b[0]?.[0]);
       const col = (r, c) => h`<div>${r.map(([p, q]) => h`<div class="lv ${c}"><i style="width:${q / mx * 100}%"></i>${c === 'b' ? h`<span>${num(+q, 4)}</span><span class="up">${num(+p, d)}</span>` : h`<span class="down">${num(+p, d)}</span><span>${num(+q, 4)}</span>`}</div>`)}</div>`;
       $('#bk', box).innerHTML = h`<div class="book"><div class="note">Quantità, acquisto</div><div class="note r">Vendita, quantità</div>${col(b, 'b')}${col(a, 'a')}</div>`;
       if (a[0] && b[0]) $('#sp', box).textContent = `spread ${num((a[0][0] - b[0][0]) / a[0][0] * 100, 4)}%`;

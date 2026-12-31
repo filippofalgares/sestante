@@ -1,6 +1,7 @@
 // Mappamondo: aerei, treni, navi e pullman in movimento.
 import { S, save, h, raw, num, hm, when } from './store.js';
 import { bus } from './api.js';
+import { css } from './charts.js';
 import { t as tr } from './i18n.js';
 import { geoOrthographic, geoPath, geoGraticule10, geoInterpolate, geoDistance, geoCircle, feature, mesh } from '../vendor/geo.js';
 
@@ -13,7 +14,6 @@ const CITY = `Roma 12.5 41.9 1|Milano 9.19 45.46 1|Napoli 14.25 40.85 2|Torino 7
 const TYPES = 'B738 A320 A321 B38M A20N A21N A319 B77W B789 A359 A333 E75L B739 B39M B788 A332 B763 CRJ9 E190 B752 BCS3 AT76 A306 B77L B737 B744 A388 E195 E295 BCS1 CRJ7 B748 A35K B78X B772 A339 DH8D E170 E75S E145 B764 CRJ2 AT75 MD11 B734 B733 E290 C919 A21A B753 C17 GLF6 GLEX CL35 C68A E55P'.split(' ');
 const API = 'https://api.flyitalyadsb.com/v2/', ASK = 'fields=hex,flight,r,t,lat,lon,alt_baro,alt_geom,gs,track,baro_rate,seen_pos&with=route', PER_MIN = 28, BURST = 15;
 let ports = null; const loadPorts = () => ports ? Promise.resolve(ports) : fetch('vendor/aeroporti.txt').then(r => r.text()).then(t => ports = new Map(t.split('\n').map(l => { const p = l.split('|'); return [p[0], { p: [+p[3], +p[2]], n: p[4], c: p[1] || p[0] }]; })));
-const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const DIR = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'];
 const norm = s => String(s).toUpperCase().replace(/[^A-Z0-9]/g, '');
 const lonFix = x => ((x + 540) % 360 + 360) % 360 - 180;
@@ -68,7 +68,7 @@ export async function start(ctx, place) {
     const fill = (o, c) => { g0.beginPath(); path0(o); g0.fillStyle = c; g0.fill(); }, stroke = (o, c, w) => { g0.beginPath(); path0(o); g0.strokeStyle = c; g0.lineWidth = w; g0.stroke(); };
     fill({ type: 'Sphere' }, C.sea); if (cam.k < 6 && !moving) stroke(grat, C.grid, 1);
     const m = !moving && cam.k > 2.2 && B || A;
-    if (m) { fill(m.land, C.land); stroke(m.land, C.line, .8); stroke(m.edge, C.line, moving ? .5 : 1); }
+    if (m) { const L = new Path2D(); geoPath(proj, L)(m.land); g0.fillStyle = C.land; g0.fill(L); g0.strokeStyle = C.line; g0.lineWidth = .8; g0.stroke(L); stroke(m.edge, C.line, moving ? .5 : 1); }
     g0.globalAlpha = .28; fill(night(Date.now()), '#000'); g0.globalAlpha = 1;
     if (!moving) { ways(); lines(); }
     stroke({ type: 'Sphere' }, C.line, 1.5);

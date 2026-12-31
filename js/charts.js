@@ -7,7 +7,10 @@ export const loadCharts = () => lib ??= LC ? Promise.resolve() : new Promise((ok
   s.onload = () => { LC = window.LightweightCharts; ok(); }; s.onerror = () => { lib = null; s.remove(); no(new ApiError('rete', 'Non riesco a caricare i grafici. Controlla la connessione.')); };
   document.head.append(s);
 });
-const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+// Colori del tema, letti una volta sola: rileggerli a ogni disegno costa. `setTheme` li dimentica.
+const seen = new Map();
+export const css = n => { let v = seen.get(n); if (!v && (v = getComputedStyle(document.documentElement).getPropertyValue(n).trim())) seen.set(n, v); return v; };
+export const newTheme = () => seen.clear();
 const tzShift = t => t - new Date(t * 1000).getTimezoneOffset() * 60;
 
 export const sma = (v, n) => { let s = 0; return v.map((x, i) => { s += x; if (i >= n) s -= v[i - n]; return i >= n - 1 ? s / n : null; }); };
@@ -76,15 +79,21 @@ export function slotOf(last, step, ms, stock) {
   const m = new Date(d * 1000); return Math.max(last, Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), 1) / 1000);
 }
 // `before` toglie il grafico precedente solo quando quello nuovo è pronto.
-export async function priceChart(el, legend, id, alive, old, before) {
+// Se `prev` mostra già lo stesso tipo di grafico riceve solo i dati nuovi, senza essere ricostruito.
+export async function priceChart(el, legend, id, alive, old, before, prev) {
   const { tf, ind } = S.chart, [data] = await Promise.all([candles(id, tf, alive, old), loadCharts()]);
   const type = data.daily ? 'area' : TYPES[S.chart.type] ? S.chart.type : 'candele'; // la BCE dà un solo valore al giorno: niente candele
   if (!alive() || !data.bars.length) return data.bars.length ? null : { empty: true };
   const intraday = data.step < 86400;
-  const bars = data.bars.map(b => ({ ...b, time: intraday ? tzShift(b.time) : b.time }));
+  const local = d => d.bars.map(b => ({ ...b, time: intraday ? tzShift(b.time) : b.time })), dig = v => isFx(id) ? (v >= 20 ? 3 : 5) : v >= 1 ? 2 : v >= .01 ? 4 : 8, volumes = d => d.bars.some(b => b.volume);
+  const keyOf = d => [id, tf, S.chart.type, S.chart.scale, ind, S.theme, !!d.daily, volumes(d), dig(d.bars.at(-1).close)].join();
+  if (prev?.key === keyOf(data)) { prev.set(data); return prev; }
+  const bars = local(data), key = keyOf(data);
+  // L'altezza giusta da subito: il grafico non si ridimensiona appena nato.
+  const nPanes = 1 + ['vol', 'rsi', 'macd', 'stoch', 'atr', 'obv'].filter(k => ind.includes(k) && (!/vol|obv/.test(k) || volumes(data))).length; el.style.minHeight = 300 + (nPanes - 1) * 85 + 'px';
   before?.(); el.textContent = ''; el.classList.remove('busy');
   const chart = base(el), up = css('--up'), dn = css('--down');
-  const last = bars.at(-1).close, digits = isFx(id) ? (last >= 20 ? 3 : 5) : last >= 1 ? 2 : last >= .01 ? 4 : 8;
+  const digits = dig(bars.at(-1).close);
   const fmt = { priceFormat: { type: 'custom', minMove: 10 ** -digits, formatter: v => num(v, digits) } };
   const line = (c, pane = 0, w = 2, extra = {}) => chart.addSeries(LC.LineSeries, { color: c, lineWidth: w, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...(pane ? {} : fmt), ...extra }, pane);
   const main = type === 'candele' || type === 'heikin' ? chart.addSeries(LC.CandlestickSeries, { upColor: up, downColor: dn, wickUpColor: up, wickDownColor: dn, borderVisible: false, ...fmt })
@@ -126,43 +135,55 @@ export async function priceChart(el, legend, id, alive, old, before) {
   chart.panes().forEach((p, i) => p.setStretchFactor(i ? 1 : 3.2));
   const volBar = b => ({ time: b.time, value: b.volume, color: (b.close >= b.open ? up : dn) + '99' });
   let vals = [];
-  const compute = () => {
-    const c = bars.map(b => b.close);
-    vals = out.map(o => o.fn(c));
+  // `tail`: è cambiata solo l'ultima candela, basta aggiornare l'ultimo punto di ogni linea.
+  const compute = tail => {
+    const c = bars.map(b => b.close), z = bars.length - 1;
+    vals = out.map(o => o.fn(c)); if (tail && !extra.length) return out.forEach((o, k) => vals[k][z] != null && o.series.update({ time: bars[z].time, value: vals[k][z] }));
     out.forEach((o, k) => o.series.setData(vals[k].map((v, i) => v == null ? { time: bars[i].time } : { time: bars[i].time, value: v })));
     extra.forEach(f => f(c));
   };
   main.setData(points()); levels.forEach(drawLevel); vol?.setData(bars.map(volBar)); compute();
+  const stamp = new Intl.DateTimeFormat(LOC, { ...(intraday && { hour: '2-digit', minute: '2-digit' }), day: 'numeric', month: 'short', ...(!intraday && { year: 'numeric' }), timeZone: 'UTC' });
   const showLegend = i => {
     const b = bars[i] || bars.at(-1), k = bars[i] ? i : bars.length - 1; if (!b) return;
-    const o = { ...(intraday && { hour: '2-digit', minute: '2-digit' }), day: 'numeric', month: 'short', ...(!intraday && { year: 'numeric' }), timeZone: 'UTC' };
-    legend.innerHTML = h`<span>${new Date(b.time * 1000).toLocaleString(LOC, o)}</span>
+    legend.innerHTML = h`<span>${stamp.format(b.time * 1000)}</span>
       <span>A <b>${num(b.open, digits)}</b></span><span>Max <b>${num(b.high, digits)}</b></span><span>Min <b>${num(b.low, digits)}</b></span><span>C <b>${num(b.close, digits)}</b></span>
       ${b.volume ? h`<span>Vol <b>${big(b.volume)}</b></span>` : ''}
       ${out.map((x, j) => h`<span><i style="background:var(${x.color})"></i>${x.name} <b>${num(vals[j][k], x.d)}</b></span>`)}`;
   };
-  const index = new Map(); const reindex = () => bars.forEach((b, i) => index.set(b.time, i)); reindex();
+  const index = new Map(); const reindex = () => { index.clear(); bars.forEach((b, i) => index.set(b.time, i)); }; reindex();
   let cross = -1;
   chart.subscribeCrosshairMove(p => { cross = p.time != null ? index.get(p.time) ?? -1 : -1; showLegend(cross); });
   showLegend(-1);
   chart.timeScale().setVisibleLogicalRange({ from: bars.length - Math.min(data.show, bars.length) - .5, to: bars.length + 1.5 });
 
-  let lastCalc = 0;
+  // Prezzi dal vivo: la candela si ridisegna al massimo cinque volte al secondo, anche se gli scambi sono molti di più.
+  let lastCalc = 0, wait = 0, grown = false;
+  const refresh = () => {
+    wait = 0; const b = bars.at(-1); main.update(points().at(-1));
+    if (grown || Date.now() - lastCalc > 2000) { lastCalc = Date.now(); vol?.update(volBar(b)); compute(!grown); grown = false; }
+    if (cross < 0) showLegend(-1);
+  };
   const onQuote = e => {
-    if (e.detail !== id || data.daily || data.fresh) return; // uno storico vecchio non si allunga con il prezzo di adesso
+    if (e.detail !== id || data.daily || me.fresh) return; // uno storico vecchio non si allunga con il prezzo di adesso
     const q = quotes.get(id); if (!q?.p || q.stale || !q.t) return;
     let b = bars.at(-1);
     const slot = slotOf(b.time, data.step, q.t, !isX(id));
     if (slot == null) return;
-    if (slot > b.time) { b = { time: slot, open: q.p, high: q.p, low: q.p, close: q.p, volume: 0 }; bars.push(b); reindex(); }
-    b.close = q.p; b.high = Math.max(b.high, q.p); b.low = Math.min(b.low, q.p);
-    main.update(points().at(-1));
-    if (Date.now() - lastCalc > 2000) { lastCalc = Date.now(); vol?.update(volBar(b)); compute(); }
-    if (cross < 0) showLegend(-1);
+    if (slot > b.time) { b = { time: slot, open: q.p, high: q.p, low: q.p, close: q.p, volume: 0 }; clearTimeout(wait); if (wait) refresh(); bars.push(b); reindex(); grown = true; }
+    b.close = q.p; b.high = Math.max(b.high, q.p); b.low = Math.min(b.low, q.p); wait ||= setTimeout(refresh, 200);
   };
   bus.addEventListener('quote', onQuote);
   let gone = false;
-  return { at: data.at, fresh: data.fresh, src: data.src, bars, intraday, digits, place(done) { placing = done; }, destroy() { if (gone) return; gone = true; bus.removeEventListener('quote', onQuote); chart.remove(); } };
+  const me = { key, at: data.at, fresh: data.fresh, src: data.src, bars, intraday, digits, place(done) { placing = done; },
+    set(d) {
+      clearTimeout(wait); wait = 0; grown = false; const r = chart.timeScale().getVisibleLogicalRange(), n = bars.length, next = local(d); bars.length = 0; bars.push(...next); reindex(); cross = -1;
+      if (type === 'base') main.applyOptions({ baseValue: { type: 'price', price: bars[Math.max(0, bars.length - d.show)].close } });
+      main.setData(points()); vol?.setData(bars.map(volBar)); compute(); showLegend(-1); if (r) chart.timeScale().setVisibleLogicalRange({ from: r.from + bars.length - n, to: r.to + bars.length - n });
+      Object.assign(me, { at: d.at, fresh: d.fresh, src: d.src });
+    },
+    destroy() { if (gone) return; gone = true; clearTimeout(wait); bus.removeEventListener('quote', onQuote); chart.remove(); } };
+  return me;
 }
 
 // Confronto: ogni serie parte da 0% all'inizio del periodo comune.
