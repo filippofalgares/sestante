@@ -101,7 +101,7 @@ function juice(el, kind) {
   f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'); f.style.height = h + 'px';
   el.replaceChildren(f);
 }
-const juicePanel = (t, kind) => h`${panel(t, raw('<div class="fj" id="fj"></div>'), raw('<a href="https://www.financialjuice.com/" target="_blank" rel="noopener">financialjuice.com</a>'))}<section><p class="note">${kind === 'news' ? 'Titoli' : 'Calendario'} in inglese, forniti dal widget ufficiale di Financial Juice. Non serve una chiave. Se il riquadro resta vuoto, apri il loro sito dal collegamento qui sopra.</p></section>`;
+const juicePanel = (t, kind) => h`${panel(t, raw('<div class="fj" id="fj"></div>'), raw('<a href="https://www.financialjuice.com/" target="_blank" rel="noopener">financialjuice.com</a>'))}<section><p class="note">${kind === 'news' ? 'Titoli in inglese, forniti' : 'Calendario in inglese, fornito'} dal widget ufficiale di Financial Juice. Non serve una chiave. Se il riquadro resta vuoto, apri il loro sito dal collegamento qui sopra.</p>${kind === 'news' ? '' : raw('<div class="pad" style="padding-top:0"><a class="btn" href="https://www.forexfactory.com/calendar" target="_blank" rel="noopener">Apri il calendario di Forex Factory ↗</a></div>')}</section>`;
 
 export const views = {
   async mercati(ctx) {
@@ -266,7 +266,7 @@ export const views = {
 
   async calendario(ctx, [mode = 'utili']) {
     ctx.title('Calendario');
-    ctx.el.innerHTML = h`<div class="tabs">${[['utili', 'Utili'], ['miei', 'Utili dei miei titoli'], ['macro', 'Dati economici'], ['ipo', 'Nuove quotazioni']].map(([k, n]) => h`<a href="#calendario/${k}" ${k === mode ? raw('aria-current="page"') : ''}>${n}</a>`)}</div>${mode === 'macro' ? juicePanel('Dati economici', 'eco') : panel(mode === 'ipo' ? 'Nuove quotazioni' : 'Trimestrali in arrivo', h`<div id="cal">${wait}</div>`, mode === 'miei' ? '30 giorni' : mode === 'ipo' ? '60 giorni' : '7 giorni')}`;
+    ctx.el.innerHTML = h`<div class="tabs">${[['utili', 'Utili'], ['miei', 'Utili dei miei titoli'], ['macro', 'Dati economici'], ['ipo', 'Nuove quotazioni']].map(([k, n]) => h`<a href="#calendario/${k}" ${k === mode ? raw('aria-current="page"') : ''}>${n}</a>`)}<a href="https://www.forexfactory.com/calendar" target="_blank" rel="noopener">Forex Factory ↗</a></div>${mode === 'macro' ? juicePanel('Dati economici', 'eco') : panel(mode === 'ipo' ? 'Nuove quotazioni' : 'Trimestrali in arrivo', h`<div id="cal">${wait}</div>`, mode === 'miei' ? '30 giorni' : mode === 'ipo' ? '60 giorni' : '7 giorni')}`;
     if (mode === 'macro') return juice($('#fj', ctx.el), 'eco');
     fill(ctx, '#cal', async () => {
       const to = n => daysAgo(-n);
