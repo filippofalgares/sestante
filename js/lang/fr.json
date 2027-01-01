@@ -1958,5 +1958,11 @@
 "Agrandi",
 "Très agrandi",
 "Choisissez au moins un widget.",
-"Quand vous changez quelque chose, appuyez à nouveau sur « Ajouter à Plash » et retirez l'ancien site de Plash."
+"Quand vous changez quelque chose, appuyez à nouveau sur « Ajouter à Plash » et retirez l'ancien site de Plash.",
+"Accéléré",
+"Accéléré :",
+"En direct :",
+"Comment les véhicules se déplacent",
+"positions actuelles, à vitesse réelle. Sur le globe entier, un avion semble immobile : zoomez pour le voir avancer.",
+"part de maintenant et montre en quelques secondes les minutes suivantes, puis recommence. C'est une prévision : les avions suivent leur route jusqu'à l'arrivée, les trains les voies selon l'horaire, les navires leur cap actuel. L'heure affichée sur la carte est l'heure simulée. Dans la vue du monde, les trains avancent jusqu'au prochain arrêt, car la source ne fournit pas d'horaires plus longs."
 ]

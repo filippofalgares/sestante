@@ -51,7 +51,8 @@ In Funzioni, alla voce Widget, si creano riquadri con il portafoglio, una dashbo
 | Tassi e curva dell'euro, titoli di Stato a 10 anni | Banca centrale europea | giornaliero; mensile per Euribor e decennali |
 | Assistente (facoltativo) | API di Anthropic, con la chiave dell'utente | su richiesta |
 | Mappamondo: aerei e rotte | FlyItalyADSB (chiave gratuita), CC BY-SA 4.0; compagnia da adsbdb | da 9 secondi (zona ingrandita) a circa 2 minuti (mondo), massimo 30 richieste al minuto |
-| Mappamondo: treni, traghetti, pullman | Transitous (orari pubblici, dal vivo dove disponibili) | posizione calcolata, dati ogni 3-4 minuti |
+| Mappamondo: treni, traghetti, pullman | Transitous (orari pubblici, dal vivo dove disponibili) | posizione calcolata, dati ogni 3-6 minuti |
+| Mappamondo: movimento | "Dal vivo" mostra le posizioni di adesso; "Accelerato" è una previsione dei minuti successivi, da 15 a 180 volte più veloce | fino a 30 immagini al secondo, disegnate dalla scheda grafica |
 | Mappamondo: navi | Fintraffic / digitraffic.fi, CC BY 4.0, solo Mar Baltico | ogni minuto |
 | Storico | Twelve Data | 8 richieste al minuto, 800 al giorno |
 

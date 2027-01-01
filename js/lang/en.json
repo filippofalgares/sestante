@@ -1958,5 +1958,11 @@
 "Enlarged",
 "Extra large",
 "Choose at least one widget.",
-"When you change something press \"Add to Plash\" again and remove the old site from Plash."
+"When you change something press \"Add to Plash\" again and remove the old site from Plash.",
+"Fast-forward",
+"Fast-forward:",
+"Live:",
+"How vehicles move",
+"current positions, at real speed. On the whole globe a plane looks still: zoom in to see it move.",
+"starts from now and shows the next minutes in a few seconds, then starts again. It is a forecast: planes follow their route to the destination, trains follow the tracks on schedule, ships keep their current heading. The time shown on the map is the simulated one. In the world view trains move up to their next stop, because the source does not provide longer schedules."
 ]

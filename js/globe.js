@@ -3,6 +3,7 @@ import { S, save, h, raw, num, hm, when } from './store.js';
 import { bus } from './api.js';
 import { css } from './charts.js';
 import { t as tr } from './i18n.js';
+import { gpu } from './globe-gl.js';
 import { geoOrthographic, geoPath, geoGraticule10, geoInterpolate, geoDistance, geoCircle, feature, mesh } from '../vendor/geo.js';
 
 const RAD = Math.PI / 180, KM = 6371, MIN = 6e4;
@@ -28,21 +29,24 @@ function night(now) {
 }
 
 export async function start(ctx, place) {
-  const G = S.globe ??= {}; G.on ??= { aerei: true, treni: true, navi: true, pullman: false }; G.on.rotte ??= true; delete G.used; delete G.day;
+  const G = S.globe ??= {}; G.on ??= { aerei: true, treni: true, navi: true, pullman: false }; G.on.rotte ??= true; G.fast ??= !matchMedia('(prefers-reduced-motion:reduce)').matches; delete G.used; delete G.day;
   const p0 = PLACES[Object.keys(PLACES).find(k => norm(k) === norm(place || ''))], cam = { x: 12, y: 40, k: 1, ...(p0 ? { x: p0[0], y: p0[1], k: p0[2] } : G.cam) };
   ctx.el.innerHTML = h`<div class="tabs" id="gl">${Object.entries(LAYERS).map(([k, n]) => h`<button data-ly="${k}" aria-pressed="${!!G.on[k]}"><i class="g-${k}"></i>${n}</button>`)}</div>
-    <section class="globe" id="gs"><div class="gc"><canvas id="g0"></canvas><canvas id="g1" role="img" aria-label="Mappamondo con i mezzi in movimento. Per trovare un mezzo usa la ricerca qui sotto."></canvas>
+    <section class="globe" id="gs"><div class="gc"><canvas id="g0"></canvas><canvas id="gv"></canvas><canvas id="g1" role="img" aria-label="Mappamondo con i mezzi in movimento. Per trovare un mezzo usa la ricerca qui sotto."></canvas>
+      <div class="gt"><div><button data-fast="" aria-pressed="${!G.fast}">Dal vivo</button><button data-fast="1" aria-pressed="${!!G.fast}">Accelerato</button></div><span id="gt" translate="no"></span></div>
       <div class="gz"><button data-z="1.7" aria-label="Ingrandisci">+</button><button data-z=".588" aria-label="Riduci">−</button><button data-big aria-label="Mappa più alta">⤢</button></div></div>
       <p class="note" id="gn" role="status">Carico il mappamondo…</p></section>
     <div id="gk"></div><div id="gi"></div>
     <div class="tabs">${Object.keys(PLACES).map(k => h`<button data-pl="${k}">${k}</button>`)}</div>
     <section><form class="f" id="gf" style="grid-template-columns:1fr auto"><label class="l">Cerca un volo o un treno<input class="in" id="gq" placeholder="es. FR816 o FR 9560" autocapitalize="characters" autocorrect="off" spellcheck="false"></label><button class="btn main" style="align-self:end">Trova</button></form></section>
+    <section><h2>Come si muovono i mezzi</h2><p class="note"><b>Dal vivo:</b> posizioni di adesso, a velocità reale. Sul globo intero un aereo sembra fermo: ingrandisci per vederlo avanzare.<br><b>Accelerato:</b> parte da adesso e mostra in pochi secondi i minuti successivi, poi ricomincia. È una previsione: gli aerei seguono la rotta fino all'arrivo, i treni i binari secondo l'orario, le navi la direzione attuale. L'ora mostrata sulla mappa è quella simulata. Nella vista sul mondo i treni avanzano fino alla prossima fermata, perché la fonte non dà orari più lunghi.</p></section>
     <section><h2>Da dove arrivano i dati</h2><p class="note"><b>Aerei:</b> <a href="https://flyitalyadsb.com" target="_blank" rel="noopener">Flight data: FlyItalyADSB (flyitalyadsb.com)</a>, CC BY-SA 4.0, da circa 3.200 antenne di volontari. Su oceani e zone senza antenne molti non si vedono. La rotta è quella che il volo ha fatto più spesso negli ultimi 7 giorni, disegnata come percorso più breve. Nella vista sul mondo gli aerei si aggiornano a turno, circa ogni 2 minuti, e intanto avanzano secondo velocità e direzione; ingrandendo l'aggiornamento è molto più rapido. Compagnia: <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>. Aeroporti: OurAirports.<br>
       <b>Treni, traghetti e pullman:</b> <a href="https://transitous.org/sources/" target="_blank" rel="noopener">Transitous e le sue fonti</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. La posizione è calcolata tra una stazione e l'altra in base agli orari: simbolo pieno se l'orario è aggiornato dal vivo con i ritardi, vuoto se è solo quello previsto. Metropolitane e bus urbani non sono inclusi, e alcuni paesi mancano.<br>
       <b>Navi:</b> segnali AIS del Mar Baltico, <a href="https://www.digitraffic.fi/en/marine-traffic/" target="_blank" rel="noopener">Fintraffic / digitraffic.fi</a>, licenza CC BY 4.0. Per il resto del mondo ci sono solo i traghetti di linea, visibili ingrandendo. Confini: Natural Earth.<br>
       Ingrandendo compaiono anche i treni regionali. La mappa può usare circa 50 MB l'ora: con la rete cellulare spegni i mezzi che non ti servono. Solo a scopo informativo, non per la navigazione. <a href="https://github.com/filippofalgares/sestante/issues" target="_blank" rel="noopener">Contatti e codice</a></p></section>`;
   const $ = s => ctx.el.querySelector(s), box = $('.gc'), c0 = $('#g0'), c1 = $('#g1'), g0 = c0.getContext('2d'), g1 = c1.getContext('2d');
   const C = { sea: css('--sea'), land: css('--land'), line: css('--coast'), grid: css('--grid'), ink: css('--ink'), dim: css('--dim'), panel: css('--panel'), aerei: css('--ink'), way: css('--g-rotte'), treni: css('--g-treni'), navi: css('--g-navi'), pullman: css('--g-pullman') };
+  let V = null; const late = setTimeout(() => { if (ctx.alive()) V = gpu($('#gv')); }, 250); // dopo il primo disegno, così la pagina compare subito
   let W = 0, H = 0, R0 = 1, dpr = 1, moving = false, idle, raf = 0, sel = null, A = null, B = null;
   const proj = geoOrthographic().clipAngle(90), path0 = geoPath(proj, g0), path1 = geoPath(proj, g1), grat = geoGraticule10();
   land(110).then(a => { A = a; if (ctx.alive()) { if (!a) $('#gn').textContent = 'Non riesco a caricare la carta. Controlla la connessione.'; paint(); } });
@@ -50,7 +54,7 @@ export async function start(ctx, place) {
   // ---- Geometria ----
   const R = () => R0 * cam.k;
   let sy, cy, px, py;
-  function aim() { proj.scale(R()).translate([W / 2, H / 2]).rotate([-cam.x, -cam.y]).clipExtent([[-4, -4], [W + 4, H + 4]]); sy = Math.sin(cam.y * RAD); cy = Math.cos(cam.y * RAD); }
+  function aim() { proj.scale(R()).translate([W / 2, H / 2]).rotate([-cam.x, -cam.y]).clipExtent([[-4, -4], [W + 4, H + 4]]); sy = Math.sin(cam.y * RAD); cy = Math.cos(cam.y * RAD); basis(); }
   // Proiezione rapida di un punto: true se è sul lato visibile e dentro il riquadro.
   function put(lon, lat) {
     const d = (lon - cam.x) * RAD, f = lat * RAD, s = Math.sin(f), c = Math.cos(f), cd = Math.cos(d); if (sy * s + cy * c * cd < 0) return false;
@@ -59,6 +63,44 @@ export async function start(ctx, place) {
 
   const front = (lon, lat) => { const d = (lon - cam.x) * RAD, f = lat * RAD, s = Math.sin(f), c = Math.cos(f), cd = Math.cos(d); if (sy * s + cy * c * cd < 0) return false; px = W / 2 + R() * c * Math.sin(d); py = H / 2 - R() * (cy * s - sy * c * cd); return true; };
   let shown = null;
+
+  // ---- Tempo mostrato ----
+  // Dal vivo è l'ora vera. Accelerato parte da adesso, corre in avanti e ricomincia: più si ingrandisce, meno corre.
+  const pace = () => cam.k < 2.5 ? [180, 60] : cam.k < 6 ? [120, 40] : cam.k < 15 ? [60, 30] : cam.k < 30 ? [30, 15] : [15, 8];
+  let off = 0, hold = 800, veil = 1; const clock = () => Date.now() + off;
+  function step(ms) {
+    if (!G.fast) { off = 0; veil = 1; return; } const [x, w] = pace(), end = w * MIN;
+    if (hold > 0) hold -= ms; else off += ms * x; if (off >= end) { off = 0; hold = 1200; }
+    veil = Math.max(0, Math.min(1, (end - off) / x / 400, hold > 0 ? (1200 - hold) / 400 : 1));
+  }
+  let told = ''; function tell() { const s = G.fast ? `${pace()[0]}× · ${hm(clock())} (+${Math.floor(off / MIN)} min)` : hm(Date.now()); if (s !== told) $('#gt').textContent = told = s; }
+
+  // ---- Aerei e navi come punti e direzioni sulla sfera: a ogni fotogramma restano poche moltiplicazioni ----
+  const ball = (lon, lat) => { const a = lon * RAD, b = lat * RAD, c = Math.cos(b); return [c * Math.cos(a), c * Math.sin(a), Math.sin(b)]; };
+  function course(F) {
+    const key = `${!!G.fast},${!!ports}`; if (F.key === key) return; F.key = key; const n = F.n, V = F.V = new Float32Array(n * 6), w = F.w = new Float32Array(n), lim = F.lim = new Float32Array(n).fill(9);
+    for (let i = 0; i < n; i++) {
+      const P = ball(F.lon[i], F.lat[i]), a = F.lon[i] * RAD, b = F.lat[i] * RAD; let U = [0, 0, 0], v = F.v[i] > 0 && F.trk[i] >= 0 ? F.v[i] : 0;
+      if (v) { const r = F.trk[i] * RAD, e = Math.sin(r), o = Math.cos(r); U = [-Math.sin(a) * e - Math.sin(b) * Math.cos(a) * o, Math.cos(a) * e - Math.sin(b) * Math.sin(a) * o, Math.cos(b) * o]; }
+      if (v && G.fast && F.a) {
+        const A = ports?.get(F.a[i]), B = F.a[i] !== F.b[i] && ports?.get(F.b[i]), low = F.alt[i] < 4000 && F.vr[i] < -1.5;
+        if (A && B && !odd(A.p, B.p, [F.lon[i], F.lat[i]])) {
+          const Q = ball(...B.p), d = P[0] * Q[0] + P[1] * Q[1] + P[2] * Q[2], T = Q.map((q, j) => q - d * P[j]), l = Math.hypot(...T);
+          if (l > 1e-6) { U = T.map(x => x / l); lim[i] = Math.atan2(l, d); if (F.vr[i] > 1.5 && lim[i] * KM > 400) v = Math.max(v, 210); }
+        } else if (low) lim[i] = 80 / KM;
+      }
+      V.set(P, i * 6); V.set(U, i * 6 + 3); w[i] = v / 1000 / KM;
+    }
+  }
+  const E = new Float64Array(9), pos = [0, 0, 0], head = [0, 0, 0];
+  const basis = () => { const a = cam.x * RAD, sa = Math.sin(a), ca = Math.cos(a); E.set([-sa, ca, 0, -sy * ca, -sy * sa, cy, cy * ca, cy * sa, sy]); };
+  // Punto raggiunto all'ora t. Falso se il segnale è troppo vecchio o se il volo è già arrivato.
+  function reach(F, i, t, real) {
+    if (real - F.t[i] > (F === now.ships ? 9e5 : 3e5)) return false; const g = F.w[i] * Math.max(0, t - F.t[i]) / 1000; if (g > F.lim[i]) return false;
+    const c = Math.cos(g), s = Math.sin(g), V = F.V, o = i * 6; for (let j = 0; j < 3; j++) { pos[j] = V[o + j] * c + V[o + 3 + j] * s; head[j] = V[o + 3 + j] * c - V[o + j] * s; } return true;
+  }
+  let hx = 0, hy = 0;
+  function spotOf() { if (E[6] * pos[0] + E[7] * pos[1] + E[8] * pos[2] < 0) return false; px = W / 2 + R() * (E[0] * pos[0] + E[1] * pos[1]); py = H / 2 - R() * (E[3] * pos[0] + E[4] * pos[1] + E[5] * pos[2]); if (px < -8 || py < -8 || px > W + 8 || py > H + 8) return false; hx = E[0] * head[0] + E[1] * head[1]; hy = -(E[3] * head[0] + E[4] * head[1] + E[5] * head[2]); return true; }
 
   // ---- Disegno ----
   function ground() {
@@ -70,7 +112,7 @@ export async function start(ctx, place) {
     const m = !moving && cam.k > 2.2 && B || A;
     if (m) { const L = new Path2D(); geoPath(proj, L)(m.land); g0.fillStyle = C.land; g0.fill(L); g0.strokeStyle = C.line; g0.lineWidth = .8; g0.stroke(L); stroke(m.edge, C.line, moving ? .5 : 1); }
     g0.globalAlpha = +css('--shade'); fill(night(Date.now()), '#000'); g0.globalAlpha = 1;
-    if (!moving) { ways(); lines(); }
+    if (!moving) { ways(); lines(); wakes(); }
     stroke({ type: 'Sphere' }, C.line, 1.5);
     if (cam.k > 2.2 && !B) land(50).then(b => { if (b && !B) { B = b; if (ctx.alive()) paint(); } });
   }
@@ -78,19 +120,26 @@ export async function start(ctx, place) {
   function ways() {
     const F = now.sky; shown = null; if (!F || !ports || !G.on.aerei || !G.on.rotte) return; const t = Date.now(), L = [];
     for (let i = 0; i < F.n; i++) { if (!F.a[i] || F.a[i] === F.b[i] || !drift(F, i, t) || !put(at[0], at[1])) continue; const a = ports.get(F.a[i]), b = ports.get(F.b[i]); if (a && b) L.push([i, a.p, b.p, at[0], at[1]]); }
-    const max = 350, cut = max / L.length; let n = 0; g0.beginPath();
+    const max = 600, cut = max / L.length; let n = 0; g0.beginPath();
     for (const [i, a, b, x, y] of L) { if (cut < 1 && (Math.imul(parseInt(F.id[i], 16) || i, 2654435761) >>> 0) / 4294967296 > cut) continue; const p = [x, y]; if (odd(a, b, p)) continue; n++; arc(a, p); arc(p, b); }
-    g0.strokeStyle = C.way; g0.globalAlpha = n > 150 ? .3 : .5; g0.lineWidth = cam.k < 4 ? .8 : 1.1; g0.stroke(); g0.globalAlpha = 1; shown = [n, L.length];
+    g0.strokeStyle = C.way; g0.globalAlpha = n > 150 ? .3 : .5; g0.lineWidth = cam.k < 4 ? .8 : 1.1; g0.stroke(); g0.globalAlpha = 1; shown = [n, L.length]; drawn = F.n;
+  }
+  let drawn = 0;
+  // Navi: il tratto previsto nei prossimi minuti, visibile ingrandendo.
+  function wakes() {
+    const F = now.ships; if (!F || !G.on.navi || !G.fast || cam.k < 6) return; course(F); const t = Date.now(), e = pace()[1] * MIN; g0.beginPath();
+    for (let i = 0; i < F.n; i++) { if (!reach(F, i, t, t) || !spotOf()) continue; const x = px, y = py; if (reach(F, i, t + e, t) && spotOf()) { g0.moveTo(x, y); g0.lineTo(px, py); } }
+    g0.strokeStyle = C.navi; g0.globalAlpha = .5; g0.lineWidth = 1.1; g0.stroke(); g0.globalAlpha = 1;
   }
   const odd = (a, b, p) => (geoDistance(a, p) + geoDistance(p, b)) * KM > geoDistance(a, b) * KM * 1.35 + 250;
   function arc(a, b) { const d = geoDistance(a, b), n = Math.max(1, Math.ceil(d / .06)), f = geoInterpolate(a, b); let pen = false; for (let i = 0; i <= n; i++) { const q = f(i / n); if (!front(q[0], q[1])) { pen = false; continue; } pen ? g0.lineTo(px, py) : g0.moveTo(px, py); pen = true; } }
   // Tratti che i mezzi stanno percorrendo adesso.
   function lines() {
-    const T = rail(); if (!T) return; const t = Date.now(), lim = cam.k < 2.5 ? 2 : 1;
+    const T = rail(); if (!T) return; const t = Date.now(), ahead = t + (G.fast ? pace()[1] * MIN : 0), lim = cam.k < 2.5 ? 2 : 1;
     for (const kd of [3, 1, 2]) {
       if (!G.on[KIND[kd]]) continue; g0.beginPath();
       for (let i = 0; i < T.n; i++) {
-        if (T.kind[i] !== kd || t < T.dep[i] || t > T.end[i]) continue; let pen = false, lx = 0, ly = 0;
+        if (T.kind[i] !== kd || ahead < T.dep[i] || t > T.end[i]) continue; let pen = false, lx = 0, ly = 0;
         for (let q = T.off[i]; q < T.off[i + 1]; q++) { const last = q === T.off[i + 1] - 1; if (!put(T.pts[q * 2], T.pts[q * 2 + 1])) { pen = false; continue; } if (pen && !last && Math.abs(px - lx) < lim && Math.abs(py - ly) < lim) continue; pen ? g0.lineTo(px, py) : g0.moveTo(px, py); pen = true; lx = px; ly = py; }
       }
       g0.strokeStyle = C[KIND[kd]]; g0.globalAlpha = cam.k < 2.5 ? .3 : .45; g0.lineWidth = cam.k < 4 ? .7 : 1.2; g0.stroke(); g0.globalAlpha = 1;
@@ -103,30 +152,49 @@ export async function start(ctx, place) {
       g1.beginPath(); g1.arc(px, py, 2, 0, 7); g1.fillStyle = C.dim; g1.fill(); g1.strokeStyle = C.panel; g1.lineWidth = 3; g1.strokeText(tr(c.n), px + 6, py); g1.fillStyle = C.ink; g1.fillText(tr(c.n), px + 6, py);
     }
   }
-  const tri = (x, y, a, s) => { const u = Math.sin(a), v = -Math.cos(a); g1.moveTo(x + u * s * 1.7, y + v * s * 1.7); g1.lineTo(x - u * s - v * s, y - v * s + u * s); g1.lineTo(x - u * s * .4, y - v * s * .4); g1.lineTo(x - u * s + v * s, y - v * s - u * s); g1.closePath(); };
-  const turn = (lon, lat, trk) => { const X = px, Y = py, r = trk * RAD; put(lon + Math.sin(r) * .02 / Math.max(.05, Math.cos(lat * RAD)), lat + Math.cos(r) * .02); const a = Math.atan2(px - X, Y - py); px = X; py = Y; return a; };
-  let count = {};
+  const tri = (x, y, u, v, s) => { g1.moveTo(x + u * s * 1.7, y + v * s * 1.7); g1.lineTo(x - u * s - v * s, y - v * s + u * s); g1.lineTo(x - u * s * .4, y - v * s * .4); g1.lineTo(x - u * s + v * s, y - v * s - u * s); g1.closePath(); };
+  const count = { aerei: 0, treni: 0, vivi: 0, navi: 0, pullman: 0 };
+  // Quanti mezzi ci sono adesso: sempre le posizioni vere, anche quando la mappa corre in avanti.
+  function tally() {
+    aim(); const t = Date.now(), all = cam.k < 1.5, T = rail(); for (const k in count) count[k] = 0;
+    if (T) for (let i = 0; i < T.n; i++) { const k = KIND[T.kind[i]]; if (!G.on[k] || t < T.dep[i] || t > T.end[i] || !all && !(along(T, i, t) && put(at[0], at[1]))) continue; count[k]++; if (T.kind[i] === 1 && T.live[i]) count.vivi++; }
+    for (const [k, F] of [['navi', now.ships], ['aerei', now.sky]]) if (F && G.on[k]) { course(F); for (let i = 0; i < F.n; i++) if (reach(F, i, t, t) && (all || spotOf())) count[k]++; }
+  }
+  // Con la scheda grafica: treni calcolati qui, aerei e navi calcolati direttamente lì.
+  let D = new Float32Array(9000);
+  function paintV() {
+    const real = Date.now(), t = clock(), z = Math.min(6, 1.3 + Math.log2(cam.k) * 1.05), dot = Math.max(1.3, z * .62), far = cam.k < 2.5, T = rail(), L = []; let n = 0;
+    if (T) { if (D.length < T.n * 3) D = new Float32Array(T.n * 3); for (const kd of [3, 1, 2]) if (G.on[KIND[kd]]) for (let i = 0; i < T.n; i++) { if (T.kind[i] !== kd || !along(T, i, t, real) || !put(at[0], at[1])) continue; D[n * 3] = px; D[n * 3 + 1] = py; D[n * 3 + 2] = T.live[i] ? kd : -kd; n++; } }
+    for (const [k, F, s, old] of [['navi', now.ships, .75, 900], ['aerei', now.sky, 1, 300]]) if (F && G.on[k]) { course(F); L.push({ k, F, c: C[k], size: z * s, old }); }
+    const at2 = sel && where(sel, t) && put(at[0], at[1]) ? [px, py] : null;
+    V.draw({ W, H, R: R(), dpr, E, t, real, veil, far, back: G.fast && !moving ? Math.min(off / 1000, pace()[0] * 3.5) : 0 }, L, D, n, { dot, ring: z + 7, at: at2, c1: C.treni, c2: C.navi, c3: C.pullman, sea: C.sea, ink: C.ink });
+  }
   function vehicles() {
-    aim(); g1.setTransform(dpr, 0, 0, dpr, 0, 0); g1.clearRect(0, 0, W, H); const t = Date.now(), z = Math.min(6, 1.3 + Math.log2(cam.k) * 1.05), dot = Math.max(1.3, z * .62), far = cam.k < 2.5;
-    if (sel) route();
-    const all = cam.k < 1.5; count = { aerei: 0, treni: 0, vivi: 0, navi: 0, pullman: 0 };
+    aim(); g1.setTransform(dpr, 0, 0, dpr, 0, 0); g1.clearRect(0, 0, W, H); const real = Date.now(), t = clock(), z = Math.min(6, 1.3 + Math.log2(cam.k) * 1.05), dot = Math.max(1.3, z * .62), far = cam.k < 2.5;
+    if (sel) route(); if (V?.on) { paintV(); names(); return tell(); }
     const T = rail();
     if (T) for (const kd of [3, 1, 2]) for (const live of [0, 1]) {
-      const k = KIND[kd]; if (!G.on[k]) continue; g1.globalAlpha = live ? 1 : .6; g1.fillStyle = C[k]; g1.beginPath();
-      for (let i = 0; i < T.n; i++) { if (T.kind[i] !== kd || T.live[i] !== live || !along(T, i, t)) continue; const see = put(at[0], at[1]); if (see || all) { count[k]++; if (kd === 1 && live) count.vivi++; } if (!see) continue; if (far) { g1.fillRect(px - dot, py - dot, dot * 2, dot * 2); continue; } if (kd === 3) g1.rect(px - dot, py - dot, dot * 2, dot * 2); else if (kd === 2) { g1.moveTo(px, py - dot * 1.5); g1.lineTo(px + dot * 1.5, py); g1.lineTo(px, py + dot * 1.5); g1.lineTo(px - dot * 1.5, py); g1.closePath(); } else { g1.moveTo(px + dot, py); g1.arc(px, py, dot, 0, 7); } }
-      if (far) ; else if (live) g1.fill(); else { g1.globalAlpha = 1; g1.fillStyle = C.sea; g1.fill(); g1.strokeStyle = C[k]; g1.lineWidth = 1.3; g1.stroke(); } g1.globalAlpha = 1;
+      const k = KIND[kd]; if (!G.on[k]) continue; g1.globalAlpha = (live ? 1 : .6) * veil; g1.fillStyle = C[k]; g1.beginPath();
+      for (let i = 0; i < T.n; i++) { if (T.kind[i] !== kd || T.live[i] !== live || !along(T, i, t, real) || !put(at[0], at[1])) continue; if (far) { g1.fillRect(px - dot, py - dot, dot * 2, dot * 2); continue; } if (kd === 3) g1.rect(px - dot, py - dot, dot * 2, dot * 2); else if (kd === 2) { g1.moveTo(px, py - dot * 1.5); g1.lineTo(px + dot * 1.5, py); g1.lineTo(px, py + dot * 1.5); g1.lineTo(px - dot * 1.5, py); g1.closePath(); } else { g1.moveTo(px + dot, py); g1.arc(px, py, dot, 0, 7); } }
+      if (far) ; else if (live) g1.fill(); else { g1.globalAlpha = veil; g1.fillStyle = C.sea; g1.fill(); g1.strokeStyle = C[k]; g1.lineWidth = 1.3; g1.stroke(); }
     }
+    // Scia: la strada fatta negli ultimi secondi di corsa.
+    const tail = G.fast && !moving ? Math.min(off / 1000, pace()[0] * 3.5) * R() : 0;
     for (const [k, F] of [['navi', now.ships], ['aerei', now.sky]]) {
-      if (!F || !G.on[k]) continue; g1.fillStyle = C[k]; g1.strokeStyle = C.sea; g1.lineWidth = .8; g1.beginPath(); let m = 0;
-      for (let i = 0; i < F.n; i++) { if (!drift(F, i, t)) continue; const see = put(at[0], at[1]); if (see || all) count[k]++; if (!see) continue; if (far) { g1.fillRect(px - .8, py - .8, 1.6, 1.6); continue; } if (++m % 150 === 0) { g1.fill(); if (!moving) g1.stroke(); g1.beginPath(); } tri(px, py, F.trk[i] >= 0 ? turn(at[0], at[1], F.trk[i]) : 0, k === 'navi' ? z * .75 : z); }
-      if (!far) { g1.fill(); if (!moving) g1.stroke(); }
+      if (!F || !G.on[k]) continue; course(F); g1.fillStyle = C[k]; g1.lineWidth = .8; g1.globalAlpha = veil; const L = []; let m = 0;
+      for (let i = 0; i < F.n; i++) if (reach(F, i, t, real) && spotOf()) L.push(px, py, hx, hy, F.w[i]);
+      if (tail) { g1.beginPath(); for (let i = 0; i < L.length; i += 5) { const q = tail * L[i + 4]; if (!q) continue; g1.moveTo(L[i], L[i + 1]); g1.lineTo(L[i] - L[i + 2] * q, L[i + 1] - L[i + 3] * q); } g1.strokeStyle = C[k]; g1.globalAlpha = .4 * veil; g1.lineWidth = far ? 1 : 1.4; g1.stroke(); g1.globalAlpha = veil; g1.lineWidth = .8; }
+      if (far) { for (let i = 0; i < L.length; i += 5) g1.fillRect(L[i] - .8, L[i + 1] - .8, 1.6, 1.6); continue; }
+      g1.strokeStyle = C.sea; g1.beginPath();
+      for (let i = 0; i < L.length; i += 5) { if (++m % 150 === 0) { g1.fill(); if (!moving) g1.stroke(); g1.beginPath(); } const l = Math.hypot(L[i + 2], L[i + 3]); l > .01 ? tri(L[i], L[i + 1], L[i + 2] / l, L[i + 3] / l, k === 'navi' ? z * .75 : z) : tri(L[i], L[i + 1], 0, -1, k === 'navi' ? z * .75 : z); }
+      g1.fill(); if (!moving) g1.stroke();
     }
-    names(); if (sel && where(sel, t) && put(at[0], at[1])) { g1.beginPath(); g1.arc(px, py, z + 7, 0, 7); g1.strokeStyle = C.ink; g1.lineWidth = 2; g1.stroke(); }
+    g1.globalAlpha = 1; names(); if (sel && where(sel, t) && put(at[0], at[1])) { g1.beginPath(); g1.arc(px, py, z + 7, 0, 7); g1.strokeStyle = C.ink; g1.lineWidth = 2; g1.stroke(); } tell();
   }
   function route() {
     const r = sel.route; if (!r) return; const c = C[sel.kind];
     const go = (o, dash, w) => { g1.beginPath(); path1(o); g1.setLineDash(dash); g1.strokeStyle = c; g1.lineWidth = w; g1.stroke(); g1.setLineDash([]); };
-    if (r.line) go(r.line, [], 2.5); else if (where(sel, Date.now())) { const p = [...at]; go({ type: 'LineString', coordinates: [r.a, p] }, [], 2.5); go({ type: 'LineString', coordinates: [p, r.b] }, [5, 5], 2); }
+    if (r.line) go(r.line, [], 2.5); else if (where(sel, clock())) { const p = [...at]; go({ type: 'LineString', coordinates: [r.a, p] }, [], 2.5); go({ type: 'LineString', coordinates: [p, r.b] }, [5, 5], 2); }
     g1.font = `600 13px ${css('--font')}`; g1.textBaseline = 'middle';
     for (const [q, n] of [[r.a, r.an], [r.b, r.bn]]) if (put(q[0], q[1])) { g1.beginPath(); g1.arc(px, py, 4, 0, 7); g1.fillStyle = c; g1.fill(); g1.strokeStyle = C.panel; g1.lineWidth = 4; const left = px > W * .7; g1.textAlign = left ? 'right' : 'left'; g1.strokeText(n, px + (left ? -8 : 8), py - 10); g1.fillStyle = C.ink; g1.fillText(n, px + (left ? -8 : 8), py - 10); g1.textAlign = 'left'; }
   }
@@ -136,20 +204,18 @@ export async function start(ctx, place) {
   // ---- Posizioni ----
   const at = [0, 0], now = {};
   // Treni: punto del tracciato raggiunto a quest'ora, a velocità costante tra due fermate.
-  function along(T, i, t) {
-    if (t < T.dep[i] || t > T.end[i]) return false; const a = T.off[i], b = T.off[i + 1] - 1, f = T.arr[i] > T.dep[i] ? Math.min(1, (t - T.dep[i]) / (T.arr[i] - T.dep[i])) : 1, d = f * T.cum[b];
+  // Andando avanti nel tempo, dopo l'ultimo tratto conosciuto il treno resta alla fermata.
+  function along(T, i, t, real = t) {
+    if (t < T.dep[i] || t > T.end[i] && !(t > real && real <= T.end[i] && T.id[i + 1] !== T.id[i])) return false; const a = T.off[i], b = T.off[i + 1] - 1, f = T.arr[i] > T.dep[i] ? Math.min(1, (t - T.dep[i]) / (T.arr[i] - T.dep[i])) : 1, d = f * T.cum[b];
     let lo = a, hi = b; while (hi - lo > 1) { const m = (lo + hi) >> 1; T.cum[m] <= d ? lo = m : hi = m; }
     const g = hi > lo && T.cum[hi] > T.cum[lo] ? Math.min(1, (d - T.cum[lo]) / (T.cum[hi] - T.cum[lo])) : 0; at[0] = T.pts[lo * 2] + (T.pts[hi * 2] - T.pts[lo * 2]) * g; at[1] = T.pts[lo * 2 + 1] + (T.pts[hi * 2 + 1] - T.pts[lo * 2 + 1]) * g; return true;
   }
-  // Aerei e navi: ultima posizione ricevuta, spostata lungo la rotta per i secondi trascorsi.
-  function drift(F, i, t) {
-    const age = t - F.t[i], max = F === now.ships ? 9e5 : 3e5; if (age > max) return false; at[0] = F.lon[i]; at[1] = F.lat[i];
-    if (F.v[i] > 0 && F.trk[i] >= 0) { const d = F.v[i] * Math.max(0, age) / 1000 / (KM * 1000) / RAD, r = F.trk[i] * RAD; at[1] = Math.max(-89, Math.min(89, at[1] + d * Math.cos(r))); at[0] = lonFix(at[0] + d * Math.sin(r) / Math.max(.02, Math.cos(at[1] * RAD))); } return true;
-  }
+  // Aerei e navi: ultima posizione ricevuta, spostata lungo la rotta per il tempo trascorso.
+  function drift(F, i, t) { course(F); if (!reach(F, i, t, Date.now())) return false; at[0] = Math.atan2(pos[1], pos[0]) / RAD; at[1] = Math.asin(Math.max(-1, Math.min(1, pos[2]))) / RAD; return true; }
   // Una zona ingrandita ha più treni, ma vale solo finché la vista ci sta dentro.
-  const rail = () => now.near && inside(now.near.box) && Date.now() - now.near.got < 5 * MIN ? now.near : now.world;
-  const find = s => { const F = s.kind === 'aerei' ? now.sky : s.src === 'ships' ? now.ships : rail(); if (!F) return null; let i = s.F === F ? s.i : -1; if (i < 0) { i = F.id.indexOf(s.id); if (i < 0) return null; } if (F.arr) { const t = Date.now(); while (i + 1 < F.n && F.id[i + 1] === s.id && t > F.end[i]) i++; while (i > 0 && F.id[i - 1] === s.id && t < F.dep[i]) i--; } s.F = F; s.i = i; return F; };
-  const where = (s, t) => { const F = find(s); return !!F && (F.arr ? along(F, s.i, t) : drift(F, s.i, t)); };
+  const rail = () => now.near && inside(now.near.box) && Date.now() - now.near.got < Math.max(5, now.near.win * .6) * MIN ? now.near : now.world;
+  const find = (s, t = Date.now()) => { const F = s.kind === 'aerei' ? now.sky : s.src === 'ships' ? now.ships : rail(); if (!F) return null; let i = s.F === F ? s.i : -1; if (i < 0) { i = F.id.indexOf(s.id); if (i < 0) return null; } if (F.arr) { while (i + 1 < F.n && F.id[i + 1] === s.id && t > F.end[i]) i++; while (i > 0 && F.id[i - 1] === s.id && t < F.dep[i]) i--; } s.F = F; s.i = i; return F; };
+  const where = (s, t) => { const F = find(s, t); return !!F && (F.arr ? along(F, s.i, t, Date.now()) : drift(F, s.i, t)); };
 
   // ---- Richieste ----
   const wk = new Worker(new URL('./globe-worker.js', import.meta.url), { type: 'module' }), wait = new Map(); let seq = 0;
@@ -164,7 +230,7 @@ export async function start(ctx, place) {
   async function load(k, job, keep) {
     const s = src[k]; s.busy = true; s.last = Date.now(); say();
     try { const v = await ask(job); s.err = null; s.tries = 0; keep(v); if (ctx.alive()) { vehicles(); if (k === 'transit') paint(); } }
-    catch (e) { if (e === 'troppi' && s.lv > 5) { s.cap = s.lv - 1; s.free = Date.now() + 2 * MIN; s.busy = false; return ctx.alive() && due(); } s.err = e; s.tries = (s.tries || 0) + 1; s.stop = Date.now() + (e === 'limite' ? 10 * MIN : Math.min(5 * MIN, 4000 * 2 ** (s.tries - 1))); }
+    catch (e) { if (e === 'troppi' && (s.win > 5 && s.lv > 4 || s.lv > 5)) { if (s.win > 5) s.most = Math.max(5, s.win >> 1); else s.cap = s.lv - 1; s.free = Date.now() + 2 * MIN; s.busy = false; return ctx.alive() && due(); } s.err = e; s.tries = (s.tries || 0) + 1; s.stop = Date.now() + (e === 'limite' ? 10 * MIN : Math.min(5 * MIN, 4000 * 2 ** (s.tries - 1))); }
     s.busy = false; if (ctx.alive()) { say(); due(); }
   }
   // ---- Aerei: una richiesta alla volta, entro 30 al minuto ----
@@ -199,18 +265,18 @@ export async function start(ctx, place) {
     if (!ctx.alive() || document.hidden || moving) return; const t = Date.now(), free = k => !src[k].busy && t > (src[k].stop || 0) && src[k].on.some(l => G.on[l]);
     if (S.keys.fa && G.on.aerei) while (t > (src.sky.stop || 0) && fly1(t)) ;
     if (free('transit')) {
-      const v = view(1.4), area = (v.n - v.s) * (v.e - v.w), s = src.transit; if (t > (s.free || 0)) s.cap = 8;
-      const lv = !now.world || !flat(v) || area > 1500 ? 4 : Math.min(s.cap, area > 250 ? 6 : area > 40 ? 7 : 8), T = lv === 4 ? now.world : now.near, ok = T && T.lv >= lv && inside(T.box);
-      if ((!ok || t - T.got > (lv === 4 ? 4 : 3) * MIN) && t - (s.last || 0) > 3000) {
-        const b = lv === 4 ? { s: -60, n: 80, w: -179.9, e: 179.9 } : v, prec = { 4: 2, 6: 3, 7: 3, 8: 4 }[lv]; s.lv = lv; const iso = x => new Date(x).toISOString().slice(0, 19) + 'Z';
-        const q = new URLSearchParams({ zoom: lv, min: `${b.s.toFixed(3)},${b.w.toFixed(3)}`, max: `${b.n.toFixed(3)},${b.e.toFixed(3)}`, startTime: iso(t - MIN), endTime: iso(t + (lv === 4 ? 6 : 5) * MIN), precision: prec });
-        load('transit', { job: 'transit', url: 'https://api.transitous.org/api/v5/map/trips?' + q, page: location.origin + location.pathname, prec }, r => { r.got = Date.now(); r.lv = lv; if (lv === 4) now.world = r; else { r.box = b; now.near = r; } });
+      const v = view(1.4), area = (v.n - v.s) * (v.e - v.w), s = src.transit; if (t > (s.free || 0)) { s.cap = 8; s.most = 99; }
+      const lv = !now.world || !flat(v) || area > 1500 ? 4 : Math.min(s.cap, area > 250 ? 6 : area > 40 ? 7 : 8), T = lv === 4 ? now.world : now.near, need = lv > 4 && G.fast ? pace()[1] : 5, ok = T && T.lv >= lv && inside(T.box) && (lv === 4 || T.need >= need);
+      if ((!ok || t - T.got > (lv === 4 ? 4 : Math.min(6, Math.max(3, T.win * .3))) * MIN) && t - (s.last || 0) > 3000) {
+        const b = lv === 4 ? { s: -60, n: 80, w: -179.9, e: 179.9 } : v, prec = { 4: 2, 6: 3, 7: 3, 8: 4 }[lv]; s.lv = lv; s.win = lv === 4 ? 6 : Math.min(need, s.most); const win = s.win, iso = x => new Date(x).toISOString().slice(0, 19) + 'Z';
+        const q = new URLSearchParams({ zoom: lv, min: `${b.s.toFixed(3)},${b.w.toFixed(3)}`, max: `${b.n.toFixed(3)},${b.e.toFixed(3)}`, startTime: iso(t - MIN), endTime: iso(t + win * MIN), precision: prec });
+        load('transit', { job: 'transit', url: 'https://api.transitous.org/api/v5/map/trips?' + q, page: location.origin + location.pathname, prec }, r => { r.got = Date.now(); r.lv = lv; r.win = win; r.need = need; if (lv === 4) now.world = r; else { r.box = b; now.near = r; } });
       }
     }
     if (free('ships') && t - (now.ships?.got || 0) > MIN && t - (src.ships.last || 0) > 5000) load('ships', { job: 'ships', url: 'https://meri.digitraffic.fi/api/ais/v1/locations' }, r => { r.got = Date.now(); now.ships = r; });
   }
   function say() {
-    if (!ctx.alive()) return; const n = v => num(v, 0), out = [], c = count;
+    if (!ctx.alive()) return; tally(); const n = v => num(v, 0), out = [], c = count;
     const T = rail(); if (G.on.aerei && now.sky) out.push(`${n(c.aerei)} aerei`); if (G.on.treni && T) out.push(`${n(c.treni)} treni, ${n(c.vivi)} con orario dal vivo`); if (G.on.navi && (now.ships || T)) out.push(`${n(c.navi)} navi`); if (G.on.pullman && T) out.push(`${n(c.pullman)} pullman`);
     const bad = [], load = []; for (const k in src) { const s = src[k]; if (!s.on.some(l => G.on[l]) || k === 'sky' && (!S.keys.fa || s.err === 'chiave')) continue; if (s.err) bad.push(s.err === 'limite' ? `${WHO[k]}: limite gratuito raggiunto, riprovo più tardi` : `${WHO[k]} non risponde, riprovo`); else if (s.busy && !(k === 'sky' ? now.sky : k === 'transit' ? T : now[k])) load.push(WHO[k]); }
     $('#gn').innerHTML = h`${out.length ? (cam.k < 1.5 ? 'Nel mondo: ' : 'In vista: ') + out.join(' · ') : load.length || bad.length ? '' : 'Nessun mezzo scelto. Accendine uno qui sopra.'}${load.length ? h`${out.length ? raw('<br>') : ''}Carico ${load.join(', ')}…` : ''}${G.on.aerei && now.sky && left > 3 && !src.sky.err ? raw('<br>Sto aggiungendo altri aerei…') : ''}${G.on.aerei && G.on.rotte && shown && shown[0] < shown[1] * .8 ? h`<br>Rotte: ne mostro ${n(shown[0])} su ${n(shown[1])}. Ingrandisci per vederle tutte.` : ''}${bad.map(b => h`<br><span class="down">${b}</span>`)}`;
@@ -259,8 +325,8 @@ export async function start(ctx, place) {
   const sets = () => [['transit', rail()], ['ships', now.ships], ['sky', now.sky]].filter(x => x[1]);
   const kindOf = (k, F, i) => k === 'sky' ? 'aerei' : k === 'ships' ? 'navi' : KIND[F.kind[i]];
   function pick(x, y) {
-    let best = null, bd = 24; const t = Date.now(); aim();
-    for (const [k, F] of sets()) for (let i = 0; i < F.n; i++) { const kd = kindOf(k, F, i); if (!G.on[kd] || !(k === 'transit' ? along(F, i, t) : drift(F, i, t)) || !put(at[0], at[1])) continue; const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = [F, i, kd, k]; } }
+    let best = null, bd = 24; const t = clock(), real = Date.now(); aim();
+    for (const [k, F] of sets()) for (let i = 0; i < F.n; i++) { const kd = kindOf(k, F, i); if (!G.on[kd] || !(k === 'transit' ? along(F, i, t, real) : drift(F, i, t)) || !put(at[0], at[1])) continue; const d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = [F, i, kd, k]; } }
     choose(best && mk(...best));
   }
   async function search(q) {
@@ -269,7 +335,7 @@ export async function start(ctx, place) {
     let r = look(n); if (!r || norm(r[0].name[r[1]]) !== n) { const f = /^[A-Z0-9]{2}\d{1,4}$/.test(n) && await json('https://api.adsbdb.com/v0/callsign/' + n).then(x => x?.response?.flightroute, () => null); if (f?.callsign_icao) r = look(norm(f.callsign_icao)) || r; }
     if (!r && S.keys.fa && /^[A-Z]{2,3}\d[A-Z0-9]{0,4}$|^[A-Z0-9]{2}\d{1,4}$/.test(n) && room(Date.now())) { spend(Date.now()); const x = await ask({ job: 'air', url: `${API}callsign/${n},?${ASK}`, key: S.keys.fa }).catch(() => null); if (x) { now.sky = x; if (x.got) { r = [x, x.id.indexOf(x.hit), 'aerei', 'sky']; } } }
     if (!ctx.alive()) return; if (!r) return ctx.toast('Non trovato tra i mezzi sulla mappa in questo momento.');
-    G.on[r[2]] = true; lights(); const s = mk(...r); if (where(s, Date.now())) fly(at[0], at[1], Math.max(cam.k, 6)); choose(s); box.scrollIntoView({ block: 'nearest' });
+    G.on[r[2]] = true; lights(); const s = mk(...r); if (where(s, clock())) fly(at[0], at[1], Math.max(cam.k, 6)); choose(s); box.scrollIntoView({ block: 'nearest' });
   }
   const lights = () => { ctx.el.querySelectorAll('[data-ly]').forEach(b => b.setAttribute('aria-pressed', !!G.on[b.dataset.ly])); save(); };
 
@@ -294,6 +360,7 @@ export async function start(ctx, place) {
   ctx.click(t => {
     const b = t.closest('button'); if (!b) return; const d = b.dataset;
     if (d.ly) { G.on[d.ly] = !G.on[d.ly]; lights(); if (sel && !G.on[sel.kind]) choose(null); keyBox(); paint(); requestAnimationFrame(() => requestAnimationFrame(say)); due(); }
+    else if ('fast' in d) { G.fast = !!d.fast; off = 0; hold = 800; save(); ctx.el.querySelectorAll('[data-fast]').forEach(x => x.setAttribute('aria-pressed', !!x.dataset.fast === G.fast)); paint(); due(); }
     else if (d.z) fly(cam.x, cam.y, cam.k * d.z); else if (d.pl) fly(...PLACES[d.pl]); else if ('x' in d) choose(null); else if ('big' in d) { G.big = !G.big; save(); size(); }
   });
 
@@ -303,7 +370,11 @@ export async function start(ctx, place) {
   }
   const ro = new ResizeObserver(() => { if (box.clientWidth !== W) size(); }); ro.observe(box); addEventListener('resize', size); size();
   const seen = () => { if (!document.hidden) due(); }; document.addEventListener('visibilitychange', seen);
-  let n = 0; ctx.every(1000, () => { if (!moving) { vehicles(); if (++n % (G.on.rotte && G.on.aerei && now.sky ? 6 : 20) === 0) paint(); say(); if (sel) card(); } due(); });
-  ctx.leave(() => { wk.terminate(); ro.disconnect(); removeEventListener('resize', size); document.removeEventListener('visibilitychange', seen); cancelAnimationFrame(anim); clearTimeout(idle); });
+  // Accelerato: circa 25 immagini al secondo, meno se il dispositivo fatica. Dal vivo bastano quelle che servono a vedere il movimento.
+  let lag = 0, cost = 2, last = performance.now(), tm = 0, near = true; const io = new IntersectionObserver(e => { near = e.at(-1).isIntersecting; }); io.observe(box);
+  const rest = () => Math.max(cost * 3, !near || document.hidden ? 1000 : G.fast ? document.hasFocus() ? 26 : 100 : Math.min(1000, Math.max(100, 5000 / cam.k)));
+  const spin = () => { tm = setTimeout(() => requestAnimationFrame(x => { if (!ctx.alive()) return; step(Math.min(250, Math.max(0, x - last))); last = x; if (near && !moving) { const a = performance.now(); if (V?.on && !(sel?.route && ++lag % 8 === 0)) { aim(); paintV(); tell(); } else vehicles(); cost = cost * .9 + (performance.now() - a) * .1; } spin(); }), rest()); }; spin();
+  let n = 0; ctx.every(1000, () => { if (!moving) { const every = G.on.rotte && G.on.aerei && now.sky && (!G.fast || now.sky.n > drawn * 1.08) ? 6 : 20; if (++n % every === 0) paint(); say(); if (sel) card(); } due(); });
+  ctx.leave(() => { wk.terminate(); ro.disconnect(); removeEventListener('resize', size); document.removeEventListener('visibilitychange', seen); cancelAnimationFrame(anim); clearTimeout(idle); clearTimeout(tm); io.disconnect(); clearTimeout(late); V?.end(); });
   loadPorts().then(() => ctx.alive() && paint(), () => {}); keyBox(); due();
 }
