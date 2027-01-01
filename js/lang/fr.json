@@ -1914,5 +1914,12 @@
 "Les données ne sont pas arrivées entières. Revenez dans Blackglass et touchez à nouveau « Envoyer les données ».",
 "Données manquantes. Ouvrez Blackglass, allez dans Widget et touchez « Envoyer les données ».",
 "Supprimer les données de cet iPhone",
-"sans prix"
+"sans prix",
+"Ces widgets se préparent depuis l'iPhone, pas depuis l'ordinateur. Ouvrez Blackglass sur l'iPhone, allez dans Fonctions, puis Widget, et suivez les étapes indiquées.",
+"Si vous avez relié vos appareils dans Profil, vous y trouverez les mêmes widgets.",
+"Sur l'ordinateur",
+"Remplissez « Créer un widget » et cliquez sur « Créer le widget » : il apparaît en haut de cette page.",
+"Sous le widget, cliquez sur « Ouvrir dans une fenêtre ». Elle se met à jour en direct et peut rester à côté des autres fenêtres.",
+"S'il est vide, il manque les positions ou les clés dans cette app : celles de l'iPhone ne passent pas toutes seules.",
+"Relier l'iPhone dans Profil"
 ]

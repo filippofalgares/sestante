@@ -1914,5 +1914,12 @@
 "The data didn't arrive complete. Go back to Blackglass and tap \"Send the data\" again.",
 "Data is missing. Open Blackglass, go to Widget and tap \"Send the data\".",
 "Delete the data from this iPhone",
-"without a price"
+"without a price",
+"These widgets are set up on the iPhone, not on the computer. Open Blackglass on the iPhone, go to Functions, then Widget, and follow the steps there.",
+"If you linked your devices in Profile, you'll find the same widgets there.",
+"On your computer",
+"Fill in \"Create a widget\" and press \"Create the widget\": it appears at the top of this page.",
+"Under the widget press \"Open in a window\". It updates live and you can keep it next to your other windows.",
+"If it's empty, this app is missing your positions or keys: the ones on the iPhone don't carry over on their own.",
+"Link the iPhone in Profile"
 ]
