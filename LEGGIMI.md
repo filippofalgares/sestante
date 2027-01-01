@@ -78,7 +78,12 @@ In Funzioni, alla voce Widget, si creano riquadri con il portafoglio, una dashbo
 - Spread, strategie, rischio, laboratorio e rapporto aziendale sono calcoli dell'app: valori teorici o basati sul passato.
 - Senza la chiave di Claude l'assistente risponde solo con i dati dell'app, sul dispositivo. Con la chiave, la domanda e i dati necessari vanno ad Anthropic.
 - I file Excel sono creati sul telefono e contengono i valori del momento.
-- Gli avvisi scattano solo ad app aperta.
+- Avvisi (`js/segnali.js`): scattano solo ad app aperta. Prezzo e variazione del giorno a ogni quotazione; RSI a 14 giorni e incrocio con la media su chiusure giornaliere più il prezzo di adesso; notizie ogni 10 minuti e utili ogni 6 ore, solo se resta margine nella quota gratuita di Finnhub. Ciò che è già stato visto resta nel dispositivo, in `sestante.visti`.
+- Valutazione (`js/analisi.js`, conti in `js/conti.js`): flussi di cassa per azione attualizzati, crescita scelta per cinque anni che poi scende fino a quella di lungo periodo. I bilanci USA danno flussi già al netto degli interessi, quindi la stima è il valore delle azioni. Tutte le ipotesi si possono cambiare.
+- Economia dei Paesi: BCE (inflazione armonizzata, PIL, disoccupazione, debito dei Paesi europei) e, tramite DBnomics, BEA, ONS, Statistics Japan, OCSE e Fondo Monetario. I Paesi pubblicano con ritardi diversi e la data è accanto a ogni valore.
+- Forza delle valute: variazione media contro le altre sette, dai cambi giornalieri BCE. Stagionalità: chiusure mensili senza dividendi, con una prova statistica che tiene conto dei dodici mesi.
+- Ottimizza e Contro un indice (`js/pesi.js`): un anno di prezzi con pesi positivi e un massimo per titolo; nessuna previsione dei rendimenti. L'indice è un fondo quotato negli USA.
+- Diario (`js/diario.js`): costo medio ponderato con commissioni e cambio BCE del giorno. Non sostituisce i documenti del broker.
 - I piani gratuiti sono per uso personale. I dati sono informativi, non consulenza finanziaria.
 
 ## Sviluppo

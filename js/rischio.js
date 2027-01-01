@@ -4,11 +4,12 @@ import { api, candles, quotes, ecb, OLD } from './api.js';
 import { $, sgn, panel, wait, errBox, put, pool, href, nameOf, heat, kv, loadFx, parse, resolveId, IDX, SECT, WORLD, COMM, BONDS, NAMES } from './views.js';
 import { xy, msg, css, last } from './dash.js';
 import { inp, short, need, tabs, D } from './pro.js';
+import { ottimizza, indice } from './pesi.js';
 
 const mean = a => a.reduce((s, v) => s + v, 0) / a.length, cov = (a, b) => { const x = mean(a), y = mean(b); let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - x) * (b[i] - y); return s / (a.length - 1); }, sdev = a => Math.sqrt(cov(a, a));
 const DEMO = [['SPY', 10], ['AAPL', 12], ['TLT', 30], ['GLD', 8], ['X:BTCUSDT', .04]].map(([id, qty]) => ({ id, qty, cost: 0 }));
-export const PORT = [['portafoglio', 'Posizioni'], ['rischio', 'Risk management'], ['pac', 'PAC']];
-const TAB = [['', 'Portafoglio'], ['titoli', 'Per titolo'], ['diversificazione', 'Diversificazione'], ['limiti', 'Limiti']];
+export const PORT = [['portafoglio', 'Posizioni'], ['rischio', 'Risk management'], ['diario', 'Diario'], ['pac', 'PAC']];
+const TAB = [['', 'Portafoglio'], ['titoli', 'Per titolo'], ['diversificazione', 'Diversificazione'], ['limiti', 'Limiti'], ['ottimizza', 'Ottimizza'], ['indice', 'Contro un indice']];
 
 // Perdite possibili sui giorni passati, con i pesi di oggi. `R`: rendimenti giornalieri di ogni titolo.
 export function riskOf(W, R) {
@@ -21,15 +22,18 @@ export const levelOf = v => 1 + [.5, 2, 5, 10, 15, 25].filter(x => v >= x).lengt
 const WORDS = ['', 'Molto basso', 'Molto basso', 'Basso', 'Medio', 'Medio-alto', 'Alto', 'Molto alto'];
 // `OTHER`: fondi che l'app non conosce, per i quali la fonte non indica un'azienda.
 // Quanto è concentrato al suo interno un fondo noto: uno sull'S&P 500 equivale a circa 50 titoli di pari peso.
-const INSIDE = { SPY: .02, QQQ: .04, DIA: .045, IWM: .002, FEZ: .035, EEM: .01 }, OTHER = new Set(), inside = i => OTHER.has(i) ? .05 : INSIDE[i] ?? (SECT.includes(i) ? .09 : WORLD.includes(i) ? .06 : BONDS.includes(i) ? .01 : 1), fund = i => inside(i) < 1;
+const INSIDE = { SPY: .02, QQQ: .04, DIA: .045, IWM: .002, FEZ: .035, EEM: .01 }, OTHER = new Set(), inside = i => OTHER.has(i) ? .05 : INSIDE[i] ?? (SECT.includes(i) ? .09 : WORLD.includes(i) ? .06 : BONDS.includes(i) ? .01 : 1);
+const fund = i => inside(i) < 1;
 export const names = (W, ids) => 1 / W.reduce((a, w, n) => a + w * w * inside(ids[n]), 0);
 const IND = [[/semicond|tech|software|communications/i, 'Tecnologia'], [/media|telecom/i, 'Comunicazioni'], [/bank|insur|financ/i, 'Finanza'], [/health|pharma|biotech|life sci/i, 'Salute'], [/energy|oil|gas/i, 'Energia'], [/utilit/i, 'Utility'], [/real estate/i, 'Immobiliare'], [/beverage|food|tobacco|consumer products/i, 'Beni di base'], [/retail|auto|hotel|leisure|textile|apparel|luxury|diversified consumer|distributors/i, 'Beni voluttuari'], [/chemic|metal|mining|paper|packag/i, 'Materiali'], [/aero|defense|airline|machin|industr|logist|transport|road|marine|building|construct|electrical|commercial|professional|trading/i, 'Industria']];
 export const sectorOf = (id, p) => isX(id) ? 'Crypto' : isFx(id) ? 'Valute' : OTHER.has(id) ? 'Altri fondi' : BONDS.includes(id) ? 'Obbligazioni' : COMM.includes(id) ? 'Materie prime' : SECT.includes(id) ? NAMES[id] : IDX.includes(id) || WORLD.includes(id) ? 'Fondi su più settori' : p?.finnhubIndustry ? IND.find(x => x[0].test(p.finnhubIndustry))?.[1] || 'Altro' : 'Settore non disponibile';
 const countryOf = (id, p) => { if (isX(id)) return 'Crypto, senza paese'; if (isFx(id)) return 'Valute, senza paese'; if (COMM.includes(id)) return 'Materie prime, senza paese'; if (id === 'EEM') return 'Emergenti'; if (id === 'FEZ') return 'Area euro'; if (WORLD.includes(id)) return NAMES[id]; if (IDX.includes(id) || SECT.includes(id) || BONDS.includes(id)) return 'Stati Uniti'; if (p?.country === 'US') return 'Stati Uniti'; try { return p?.country ? new Intl.DisplayNames(LOC, { type: 'region' }).of(p.country) : 'Paese non disponibile'; } catch { return 'Paese non disponibile'; } };
 const cls = i => isX(i) ? 'c' : isFx(i) ? 'f' : BONDS.includes(i) ? 'b' : COMM.includes(i) ? 'm' : 'e', CLS = { c: 'Crypto', b: 'Obbligazioni', m: 'Materie prime', e: 'Azioni', f: 'Valute' };
-const plain = v => String(+v.toFixed(2)).replace('.', ','), sign = () => ({ EUR: '€', USD: '$', GBP: '£' })[S.ccy] || S.ccy, z = (v, d) => Math.abs(v) < .5 / 10 ** d ? 0 : v, cash = (v, s) => `${num(z(v, 2), Math.abs(v) < 100 ? 2 : 0, s)} ${sign()}`, per = (v, d = 1, s) => num(z(v * 100, d), d, s) + '%', two = v => num(z(v, 2));
+const plain = v => String(+v.toFixed(2)).replace('.', ','), sign = () => ({ EUR: '€', USD: '$', GBP: '£' })[S.ccy] || S.ccy, z = (v, d) => Math.abs(v) < .5 / 10 ** d ? 0 : v;
+export const cash = (v, s) => `${num(z(v, 2), Math.abs(v) < 100 ? 2 : 0, s)} ${sign()}`, per = (v, d = 1, s) => num(z(v * 100, d), d, s) + '%', two = v => num(z(v, 2));
 // Limiti scelti dalla persona, in percentuale. Quelli iniziali sono un punto di partenza prudente.
-const LIM = { t: 20, s: 40, c: 20, v: 2, d: 30 }, limits = () => ({ ...LIM, ...(S.rlim || {}) });
+const LIM = { t: 20, s: 40, c: 20, v: 2, d: 30 };
+const limits = () => ({ ...LIM, ...(S.rlim || {}) });
 const CRISIS = { e: -34, c: -50, b: 5, m: -5 };
 
 // ---- Dati: un anno di prezzi per titolo, riusati passando da una pagina all'altra ----
@@ -43,12 +47,12 @@ async function gather(ctx, ids, tick) {
   const o = { key, at: Date.now(), bars, bad, prof, fx, hist, ids }; if (ctx.alive() && !Object.keys(bad).length) KEEP = o; return o;
 }
 // Cambio di ogni giorno verso la valuta dei totali: l'ultimo noto a quella data.
-function rateOn(hist, c) { if (!hist || c === S.ccy) return null; let i = 0; return t => { if (hist[i][0] > t) i = 0; while (i + 1 < hist.length && hist[i + 1][0] <= t) i++; const v = hist[i][1], a = c === 'EUR' ? 1 : v[c], b = S.ccy === 'EUR' ? 1 : v[S.ccy]; return b / a; }; }
+export function rateOn(hist, c) { if (!hist || c === S.ccy) return null; let i = 0; return t => { if (hist[i][0] > t) i = 0; while (i + 1 < hist.length && hist[i + 1][0] <= t) i++; const v = hist[i][1], a = c === 'EUR' ? 1 : v[c], b = S.ccy === 'EUR' ? 1 : v[S.ccy]; return b / a; }; }
 function prepare(G) {
   const ok = G.ids.filter(i => G.bars[i]?.length > 40), lost = G.ids.filter(i => !ok.includes(i)); if (!ok.length) return { err: Object.values(G.bad)[0] || need('Prezzi non disponibili in questo momento.') };
-  const all = [...new Set([...ok, ...(G.bars.SPY ? ['SPY'] : [])])], M = all.map(i => new Map(G.bars[i].map(b => [b.time, b.close]))), T = [...M[0].keys()].filter(t => M.every(m => m.has(t))).slice(-253); if (T.length < 40) return { err: need('I titoli non hanno abbastanza giorni in comune.') };
+  const all = [...new Set([...ok, ...(G.bars.SPY ? ['SPY'] : [])])], M = all.map(i => new Map(G.bars[i].map(b => [b.time, b.close]))), T0 = [...M[0].keys()].filter(t => M.every(m => m.has(t))), T = T0.filter(t => t >= last(T0) - 366 * 86400); if (T.length < 40) return { err: need('I titoli non hanno abbastanza giorni in comune.') };
   const ret = m => T.slice(1).map((t, k) => m.get(t) / m.get(T[k]) - 1), L = M.map(ret), R = ok.map((i, n) => { const f = rateOn(G.hist, ccyOf(i)); return f ? ret(new Map(T.map(t => [t, M[n].get(t) * f(t)]))) : L[n]; }), spy = G.bars.SPY ? L[all.indexOf('SPY')] : null, sv = spy && cov(spy, spy);
-  const sd = R.map(sdev); return { ok, lost, T: T.slice(1), R, spy, sd, betas: spy ? ok.map((_, n) => cov(L[n], spy) / sv) : null, C: R.map((a, i) => R.map((b, j) => i === j ? 1 : cov(a, b) / (sd[i] * sd[j]))), Y: Math.sqrt(ok.some(isStock) ? 252 : 365), fxIn: !!G.hist, mixed: ok.some(i => ccyOf(i) !== S.ccy) };
+  const sd = R.map(sdev); return { ok, lost, T: T.slice(1), R, spy, sd, hist: G.hist, T0: T, betas: spy ? ok.map((_, n) => cov(L[n], spy) / sv) : null, C: R.map((a, i) => R.map((b, j) => i === j ? 1 : cov(a, b) / (sd[i] * sd[j]))), Y: Math.sqrt((T.length - 1) / ((last(T) - T[0]) / 31557600)), fxIn: !!G.hist, mixed: ok.some(i => ccyOf(i) !== S.ccy) };
 }
 // Tutti i numeri della pagina, con i prezzi di questo momento.
 function model(G, A, pos, cost) {
@@ -169,6 +173,7 @@ const PAGES = {
       put(el('#l1'), h`<table class="lines"><tbody>${C.map(c => h`<tr><td>${mark(c.s)}<b>${c.n}</b><small>${c.what}</small><span class="lim"><i class="${c.s}" style="width:${Math.min(100, c.v / c.lim * 80)}%"></i></span>${c.fix ? h`<small>Per rientrare: ${c.fix[2] ? 'tenere in contanti circa' : 'spostare su altro circa'} ${cash(c.fix[0])}${c.fix[1] ? ` (${num(c.fix[0] / m.px(c.fix[1]), c.fix[0] / m.px(c.fix[1]) < 10 ? 2 : 0)} ${short(c.fix[1])})` : ''}</small>` : ''}</td><td class="r"><b class="${c.s === 'low' ? 'down' : ''}">${per(c.v)}</b><small>limite ${per(c.lim, c.lim * 100 % 1 ? 1 : 0)}</small></td></tr>`)}</tbody></table>`); this.price?.();
     },
   },
+  ottimizza, indice,
 };
 
 export async function rischio(ctx, args) {

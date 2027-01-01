@@ -22,7 +22,7 @@ export function xy(ctx, el, o) {
   let sel = null; el.classList.add('xy'); el.innerHTML = '<div class="legend"></div><svg role="img"></svg>'; const lg = el.firstChild, svg = el.lastChild; let X, W;
   const draw = () => {
     const o = el._o; W = el.clientWidth; if (!W) return; const H = o.h || 210, L = 8, R = 52, T = 8, B = 24, xs = o.series.flatMap(s => s.pts.map(p => p[0])), all = o.series.flatMap(s => s.pts.map(p => p[1])).concat(o.series.some(s => s.type === 'bar' || s.type === 'stack' || s.zero) ? [0] : []);
-    if (!xs.length) return; const [x0, x1] = o.xd || [Math.min(...xs), Math.max(...xs)]; let y0 = Math.min(...all), y1 = Math.max(...all); const pad = (y1 - y0 || Math.abs(y1) || 1) * .06; if (y0 !== 0) y0 -= pad; if (y1 !== 0) y1 += pad;
+    if (!xs.length) return; const [x0, x1] = o.xd || [Math.min(...xs), Math.max(...xs)]; let y0 = Math.min(...all), y1 = Math.max(...all); const pad = (y1 - y0 || Math.abs(y1) || 1) * .06; if (y0 !== 0) y0 -= pad; if (y1 !== 0) y1 += pad; if (y0 === y1) y1 = y0 + 1;
     X = v => L + (v - x0) / (x1 - x0 || 1) * (W - L - R); const Y = v => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B), f = n => n.toFixed(1), line = p => p.map((q, i) => (i ? 'L' : 'M') + f(X(q[0])) + ' ' + f(Y(q[1]))).join('');
     let g = nice(y0, y1).map(v => `<line x1="${L}" x2="${W - R}" y1="${f(Y(v))}" y2="${f(Y(v))}" class="gr"/><text x="${W - R + 6}" y="${f(Y(v) + 4)}">${o.yf(v)}</text>`).join('');
     let px = -99; for (const [v, t] of (o.xt || nice(x0, x1).map(v => [v, o.xf(v)]))) { const x = X(v), w = String(t).length * 6.2; if (x - w / 2 < px + 6 || x > W - R + 10) continue; px = Math.max(L, x - w / 2) + w; g += `<text x="${f(clamp(x, L + w / 2, W - R + 8))}" y="${H - 7}" text-anchor="middle">${t}</text>`; }

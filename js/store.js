@@ -6,7 +6,7 @@ const defaults = {
     { name: 'Principali', ids: ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA', 'X:BTCUSDT', 'X:ETHUSDT'] },
     { name: 'Italia (USA)', ids: ['RACE', 'STLA', 'E', 'STM', 'EWI'] },
   ],
-  list: 0, positions: [], alerts: [], ccy: 'EUR',
+  list: 0, positions: [], alerts: [], signals: [], ops: [], ccy: 'EUR',
   chart: { type: 'candele', tf: '1G', ind: ['vol', 'sma20'] },
   compare: ['X:BTCUSDT', 'X:ETHUSDT'], recent: [], td: { day: '', n: 0 },
 };
@@ -15,7 +15,7 @@ export const MINI = /^#mini\//.test(location.hash);
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 // Versione in uso: va cambiata insieme a `V` in sw.js.
-export const VER = 40;
+export const VER = 41;
 export const S = { ...structuredClone(defaults), ...saved };
 // Due soli aspetti, scuro e chiaro. `look` serve alla versione 21, che senza ripartirebbe dal suo aspetto iniziale.
 S.theme = S.theme === 'chiaro' ? 'chiaro' : 'scuro'; S.look = 21;
@@ -36,6 +36,9 @@ export function importData(text) {
   S.list = 0;
   S.positions = (d.positions || []).filter(p => okId(p.id) && +p.qty > 0 && +p.cost >= 0).map(p => ({ k: K(p.k), id: p.id, qty: +p.qty, cost: +p.cost }));
   S.alerts = (d.alerts || []).filter(a => okId(a.id) && +a.price > 0).map(a => ({ k: K(a.k), id: a.id, op: a.op === '<' ? '<' : '>', price: +a.price, hit: +a.hit || 0 }));
+  // Avvisi più ricchi e diario: nelle copie vecchie non ci sono e restano quelli già presenti.
+  if (Array.isArray(d.signals)) S.signals = d.signals.filter(a => a && okId(a.id) && ['var', 'news', 'utili', 'rsi', 'media'].includes(a.t)).map(a => ({ k: K(a.k), id: a.id, t: a.t, hit: +a.hit || 0, ...(a.op && { op: a.op === '<' ? '<' : '>' }), ...(+a.v > 0 && { v: +a.v }), ...(isFinite(a.n) && a.n !== null && { n: +a.n }), ...(a.w && { w: String(a.w).slice(0, 40) }), ...(a.day && { day: String(a.day).slice(0, 10) }), ...(a.done && { done: String(a.done).slice(0, 10) }) })).filter(a => a.t === 'news' || a.t === 'utili' ? a.t === 'news' || a.n >= 0 : a.op && (a.t === 'media' ? a.n > 0 : a.v > 0));
+  if (Array.isArray(d.ops)) S.ops = d.ops.filter(o => o && okId(o.id) && /^\d{4}-\d\d-\d\d$/.test(o.d) && +o.qty > 0 && +o.price >= 0).map(o => ({ k: K(o.k), id: o.id, ...(o.s && { s: 1 }), ...(o.o && { o: 1 }), d: o.d, qty: +o.qty, price: +o.price, fee: Math.max(0, +o.fee || 0), ...(o.n && { n: String(o.n).slice(0, 120) }) }));
   save();
 }
 
@@ -47,10 +50,10 @@ export function setLang(l) { if (!Object.hasOwn(LANGS, l)) return; if ((l === 'e
 export function exportAll() { const { td, sy, ...rest } = S; return JSON.stringify({ v: VER, at: Date.now(), dati: rest, nomi: JSON.parse(localStorage.getItem('sestante.names') || '{}') }); }
 export function importAll(text) {
   const { dati: d, nomi } = JSON.parse(text), plain = v => v && typeof v === 'object' && !Array.isArray(v), next = {}; if (!plain(d) || !plain(d.keys)) throw Error('formato non riconosciuto');
-  const { keys, lists, positions, alerts, me, td, sy, ...rest } = d; importData(JSON.stringify({ lists, positions, alerts }));
+  const { keys, lists, positions, alerts, signals = [], ops = [], me, td, sy, ...rest } = d; importData(JSON.stringify({ lists, positions, alerts, signals, ops }));
   for (const [k, v] of Object.entries(rest)) if (!(k in defaults) || (typeof v === typeof defaults[k] && Array.isArray(v) === Array.isArray(defaults[k]))) next[k] = v;
-  for (const k of Object.keys(S)) if (!['keys', 'lists', 'list', 'positions', 'alerts', 'td', 'sy'].includes(k)) delete S[k];
-  Object.assign(S, structuredClone(defaults), { lists: S.lists, positions: S.positions, alerts: S.alerts, td: S.td }, next, { list: 0, keys: Object.fromEntries(Object.keys(defaults.keys).map(k => [k, typeof keys[k] === 'string' ? keys[k].trim() : ''])) });
+  for (const k of Object.keys(S)) if (!['keys', 'lists', 'list', 'positions', 'alerts', 'signals', 'ops', 'td', 'sy'].includes(k)) delete S[k];
+  Object.assign(S, structuredClone(defaults), { lists: S.lists, positions: S.positions, alerts: S.alerts, signals: S.signals, ops: S.ops, td: S.td }, next, { list: 0, keys: Object.fromEntries(Object.keys(defaults.keys).map(k => [k, typeof keys[k] === 'string' ? keys[k].trim() : ''])) });
   if (plain(me)) S.me = Object.fromEntries(Object.entries(me).map(([k, v]) => [k, k === 'at' ? +v || Date.now() : String(v ?? '').slice(0, 2000)])); save();
   if (plain(nomi)) localStorage.setItem('sestante.names', JSON.stringify(Object.fromEntries(Object.entries(nomi).filter(([k, v]) => cleanId(k) === k && typeof v === 'string'))));
 }

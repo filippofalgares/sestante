@@ -15,7 +15,7 @@ const toast = m => { const d = document.createElement('div'); d.textContent = m;
 let token = 0, leave = [], want = [], deep = null, touch = false;
 const lives = new Set();
 addEventListener('pointerdown', () => { touch = true; }, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { touch = false; }, 60), true);
-const background = () => [...S.positions.map(p => p.id), ...S.alerts.filter(a => !a.hit).map(a => a.id), ...(S.lists[S.list]?.ids || [])];
+const background = () => [...S.positions.map(p => p.id), ...S.alerts.filter(a => !a.hit).map(a => a.id), ...(S.signals || []).filter(a => a.t === 'var' || !a.hit && (a.t === 'rsi' || a.t === 'media')).map(a => a.id), ...(S.lists[S.list]?.ids || [])];
 // Prima i titoli della schermata aperta (se sono pochi), poi quelli dell'utente, infine i pannelli lunghi.
 const split = () => { const few = want.filter(isStock).length <= 25; const first = few ? want : want.slice(0, 4); return [[...new Set([...first, ...TAPE])], background(), few ? [] : want.slice(4)]; };
 function sync(force) {
@@ -65,14 +65,17 @@ const dirty = new Set(); let due = 0, last = 0;
 const flush = () => requestAnimationFrame(() => { due = 0; last = Date.now(); paint(dirty); if (lives.size && want.some(i => dirty.has(i))) lives.forEach(o => o.poke()); dirty.clear(); });
 const tick = () => { const now = Date.now(); if (now - moved < 120 && now - last < 1000) { due = setTimeout(tick, 120); return; } flush(); };
 bus.addEventListener('quote', e => {
-  dirty.add(e.detail); checkAlerts(e.detail);
+  dirty.add(e.detail); checkAlerts(e.detail); sig?.quote(e.detail);
   due ||= setTimeout(tick, Math.max(0, last + pace() - Date.now()));
 });
+let sig = null; // avvisi più ricchi (segnali.js), caricati dopo l'avvio
+function ring(m, tag, title = 'Avviso') {
+  toast(m); beep(); if ('Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification(t(title), { body: t(m), icon: 'icons/192.png', tag }));
+}
 function checkAlerts(id) {
   if (MINI) return; const q = quotes.get(id); if (!q || q.stale) return;
   for (const a of S.alerts) if (!a.hit && a.id === id && (a.op === '>' ? q.p >= a.price : q.p <= a.price)) {
-    a.hit = Date.now(); save(); const m = `${label(id)} ${a.op === '>' ? 'sopra' : 'sotto'} ${price(a.price)}: ora ${price(q.p)}`; toast(m); beep();
-    if ('Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification(t('Avviso di prezzo'), { body: t(m), icon: 'icons/192.png', tag: a.k }));
+    a.hit = Date.now(); save(); const m = `${label(id)} ${a.op === '>' ? 'sopra' : 'sotto'} ${price(a.price)}: ora ${price(q.p)}`; ring(m, a.k, 'Avviso di prezzo');
     bus.dispatchEvent(new CustomEvent('alert'));
   }
 }
@@ -112,9 +115,9 @@ const q = $('#q'), sug = $('#sug'); let items = [], sel = -1, timer, ask = 0;
 const byName = t => { t = t.trim().toLowerCase(); const k = known(); return t.length > 2 ? k.find(([, n]) => n.toLowerCase() === t) || k.find(([, n]) => n.toLowerCase().startsWith(t + ' ')) : null; };
 function interpret(text) {
   const w = text.trim().toLowerCase().split(/[\s,]+/).filter(Boolean); if (!w.length) return null;
-  const f = FUNCS.find(f => f.k.split(' ').includes(w[0]) || [f.n, t(f.n)].some(n => n.toLowerCase() === w.join(' ')));
+  const f = FUNCS.find(f => f.k.split(' ').includes(w[0]) || [f.n, t(f.n)].some(n => n.toLowerCase() === w.join(' ') || n.toLowerCase() === w[0]));
   if (/\?\s*$/.test(text) || (w.length > 2 && !f && text !== text.toUpperCase())) return '#assistente/' + encodeURIComponent(text.trim());
-  if (f) return ['#avvisi', '#portafoglio', '#opzioni', '#strategie', '#laboratorio', '#condividi', '#pac', '#widget'].includes(f.go) && w[1] ? f.go + '/' + encodeURIComponent(resolveId(w[1])) : f.go === '#confronto' && w[1] ? '#confronto/' + w.slice(1, 5).map(x => encodeURIComponent(resolveId(x))).join('/') : f.go;
+  if (f) return ['#avvisi', '#portafoglio', '#opzioni', '#strategie', '#laboratorio', '#condividi', '#pac', '#widget', '#valutazione', '#stagionalita', '#diario'].includes(f.go) && w[1] ? f.go + '/' + encodeURIComponent(resolveId(w[1])) : f.go === '#confronto' && w[1] ? '#confronto/' + w.slice(1, 5).map(x => encodeURIComponent(resolveId(x))).join('/') : f.go;
   if (TAB_WORDS[w[1]]) return href(resolveId(w[0]), TAB_WORDS[w[1]]);
   if (w.length === 1 && TAB_WORDS[w[0]] && S.recent.some(isStock)) return href(w[0] === 'book' ? S.recent.find(isX) || 'X:BTCUSDT' : S.recent.find(isStock), TAB_WORDS[w[0]]);
   if (w.length > 1 && w.length < 5 && w.every(x => x.length < 13) && text === text.toUpperCase()) return '#confronto/' + w.map(x => encodeURIComponent(resolveId(x))).join('/');
@@ -172,7 +175,10 @@ bus.addEventListener('synced', e => {
 });
 if (!MINI && localStorage.getItem('sestante.sync')) import('./sync.js').then(m => m.start()).catch(e => console.warn(e));
 // A schermo pronto prepara in disparte grafici e schermate, così si aprono all'istante.
-if (!MINI) setTimeout(async () => { for (const f of [loadCharts, () => import('./dash.js'), () => import('./globe.js'), () => import('./pro.js'), () => import('./pac.js'), () => import('./rischio.js'), () => import('./aiuto.js'), () => import('./profilo.js')]) { await f().catch(() => {}); await new Promise(r => setTimeout(r, 250)); } }, 1200);
+if (!MINI) setTimeout(async () => { for (const f of [loadCharts, () => import('./dash.js'), () => import('./globe.js'), () => import('./pro.js'), () => import('./pac.js'), () => import('./rischio.js'), () => import('./aiuto.js'), () => import('./profilo.js'), () => import('./analisi.js'), () => import('./diario.js')]) { await f().catch(() => {}); await new Promise(r => setTimeout(r, 250)); } }, 1200);
+
+// Avvisi su notizie, utili e indicatori: partono a schermo pronto.
+if (!MINI) setTimeout(() => import('./segnali.js').then(m => { sig = m; m.start(ring); }).catch(e => console.warn(e)), 2500);
 
 // Su telefoni Android e finestre strette del computer un invito discreto a installare, finché non lo si chiude.
 if (!MINI) { const f = () => import('./installa.js').then(m => m.invita()).catch(() => {}); window.installEvent ? f() : addEventListener('installabile', f, { once: true }); }

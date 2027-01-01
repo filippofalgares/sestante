@@ -153,6 +153,21 @@ export const ecbData = (k, old = 0) => read('ecb-' + k, (k === 'GOV' || k === 'E
   const m = new Map(), L = t.trim().split(/\r?\n/).slice(1).map(l => l.split(',')); for (const c of L) { const n = c[0].split('.')[ECB[k][1]], v = parseFloat(c.at(-1)); if (n && isFinite(v)) (m.get(n) || m.set(n, []).get(n)).push([c.at(-2), v]); }
   const v = [...m].map(([n, p]) => { const y = n.match(/^SR_(\d+)([MY])$/); return { n, ...(y ? { y: y[2] === 'M' ? y[1] / 12 : +y[1] } : {}), p: p.sort((a, b) => a[0] < b[0] ? -1 : 1) }; }); if (!v.length) throw new ApiError('fonte', 'La BCE non ha restituito dati.'); return k === 'YC' ? v.sort((a, b) => a.y - b.y) : v;
 }), { old, disk: true });
+// Inflazione, crescita, lavoro e debito dei Paesi. `e`: BCE, con la posizione del Paese nel codice. `d`: istituti nazionali e OCSE, via DBnomics.
+const OC = (s, L) => Object.fromEntries(L.map(([k, c]) => [k, s.replace('*', c)])), MACRO = {
+  inflazione: { e: ['HICP/M.IT+DE+FR+ES+U2.N.000000.4D0.ANR', 2], d: { US: 'BEA/NIPA-T20804/DPCERG-M', GB: 'ONS/MM23/D7G7.M', JP: 'STATJP/CPIm/001', ...OC('OECD/DSD_PRICES@DF_PRICES_ALL/*.M.N.CPI.PA._T.N.GY', [['CN', 'CHN'], ['CA', 'CAN'], ['CH', 'CHE']]) }, yoy: ['US', 'JP'] },
+  pil: { e: ['MNA/Q.Y.IT+DE+FR+ES+I10.W2.S1.S1.B.B1GQ._Z._Z._Z.XDC+EUR.LR.GY', 3], d: { US: 'BEA/NIPA-T10111/A191RO-Q', GB: 'ONS/PN2/IHYR.Q', ...OC('OECD/DSD_NAMAIN1@DF_QNA_EXPENDITURE_GROWTH_OECD/Q.Y.*.S1.S1.B1GQ._Z._Z._Z.PC.L.GY.T0102', [['JP', 'JPN'], ['CN', 'CHN'], ['CA', 'CAN'], ['CH', 'CHE']]) } },
+  lavoro: { e: ['LFSI/M.IT+DE+FR+ES+U2+US+JP.S.UNEHRT.TOTAL0.15_74.T', 2], d: { GB: 'ONS/LMS/MGSX.M', CA: 'OECD/DSD_LFS@DF_IALFS_UNE_M/CAN.UNE_LF_M.PT_LF_SUB._Z.Y._T.Y_GE15._Z.M' } },
+  debito: { e: ['GFS/Q.N.IT+DE+FR+ES+I10.W0.S13.S1.C.L.LE.GD.T._Z.XDC_R_B1GQ_CY._T.F.V.N._T', 3], d: OC('IMF/WEO:2025-04/*.GGXWDG_NGDP.pcent_gdp', [['US', 'USA'], ['GB', 'GBR'], ['JP', 'JPN'], ['CN', 'CHN'], ['CA', 'CAN'], ['CH', 'CHE']]), to: '2024' },
+};
+// Torna { Paese: [[periodo, valore], …] }. Gli indici dei prezzi diventano variazione rispetto a un anno prima.
+export const macro = (k, src, old = 0) => read(`macro-${k}-${src}`, 12 * H, async () => {
+  const M = MACRO[k], out = {};
+  if (src === 'e') { const t = await slowJson(`https://data-api.ecb.europa.eu/service/data/${M.e[0]}?startPeriod=1999-01&format=csvdata&detail=dataonly`, r => r.text()); for (const l of t.trim().split(/\r?\n/).slice(1)) { const c = l.split(','), n = c[0].split('.')[M.e[1]], v = parseFloat(c.at(-1)); if (n && isFinite(v)) (out[n === 'I10' ? 'U2' : n] ??= []).push([c.at(-2), v]); } Object.values(out).forEach(p => p.sort((a, b) => a[0] < b[0] ? -1 : 1)); }
+  else { const r = await slowJson(`https://api.db.nomics.world/v22/series?observations=1&metadata=false&series_ids=${encodeURIComponent(Object.values(M.d).join(','))}`), by = new Map((r.series?.docs || []).map(s => [`${s.provider_code}/${s.dataset_code}/${s.series_code}`, s]));
+    for (const [n, id] of Object.entries(M.d)) { const s = by.get(id); if (!s) continue; let p = s.period.map((d, i) => [d, s.value[i]]).filter(x => typeof x[1] === 'number' && (!M.to || x[0] <= M.to)); if (M.yoy?.includes(n)) { const m = new Map(p); p = p.map(([d, v]) => [d, (v / m.get(`${d.slice(0, 4) - 1}${d.slice(4)}`) - 1) * 100]).filter(x => isFinite(x[1])); } p = p.filter(x => x[0] >= '1999'); if (p.length) out[n] = p; } }
+  if (!Object.keys(out).length) throw new ApiError('fonte', 'I dati economici non sono disponibili in questo momento.'); return out;
+}, { old, disk: true });
 export const ecbInfo = (from, base, symbols, old = 0) =>
   read('ecb' + from + base + symbols, 30 * M, () => getJson(`https://api.frankfurter.dev/v1/${from}..?base=${base}${symbols ? '&symbols=' + symbols : ''}`), { id: 'ecb' + span(from) + base + symbols, old, disk: true });
 export const ecb = (...a) => ecbInfo(...a).then(r => r.v);

@@ -265,7 +265,7 @@ export const views = {
       ${cell(id, 'p', 'px')}<span class="ch">${cell(id, 'chg')}<br>${cell(id, 'pct')}</span></div>
       <div class="ohlc">${[['Apert.', 'o'], ['Max', 'h'], ['Min', 'l'], isX(id) ? ['Vol. 24h', 'v'] : ['Chius. prec.', 'pc']].map(([n, f]) => h`<div><small>${n}</small>${cell(id, f)}</div>`)}</div>
       <p class="note">${isX(id) ? 'Variazione sulle ultime 24 ore. ' : isFx(id) ? 'Riferimento BCE giornaliero. ' : ''}${isFx(id) ? '' : h`Ultimo scambio ${cell(id, 't')}`}</p></section>
-      <div class="tabs">${Object.entries(T).map(([k, v]) => h`<a href="${href(id, k)}" ${k === tab ? raw('aria-current="page"') : ''}>${v}</a>`)}<button data-al>Crea avviso</button><button data-pos>Aggiungi al portafoglio</button><a href="#condividi/${encodeURIComponent(id)}">Condividi</a></div><div id="tb"></div>`;
+      <div class="tabs">${Object.entries(T).map(([k, v]) => h`<a href="${href(id, k)}" ${k === tab ? raw('aria-current="page"') : ''}>${v}</a>`)}${isStock(id) ? h`<a href="#valutazione/${encodeURIComponent(id)}">Valutazione</a>` : ''}${isFx(id) ? '' : h`<a href="#stagionalita/${encodeURIComponent(id)}">Stagionalità</a>`}<button data-al>Crea avviso</button><button data-pos>Aggiungi al portafoglio</button><a href="#condividi/${encodeURIComponent(id)}">Condividi</a></div><div id="tb"></div>`;
     $('.tabs [aria-current]', ctx.el)?.scrollIntoView({ block: 'nearest', inline: 'center' });
     $('#star', ctx.el).onclick = e => { const l = S.lists[S.list].ids, i = l.indexOf(id); i < 0 ? l.push(id) : l.splice(i, 1); save(); e.target.textContent = inList() ? 'In lista' : 'Aggiungi'; ctx.toast(inList() ? `Aggiunto a ${S.lists[S.list].name}` : `Tolto da ${S.lists[S.list].name}`); };
     $('[data-al]', ctx.el).onclick = () => ctx.go('#avvisi/' + encodeURIComponent(id));
@@ -290,7 +290,7 @@ export const views = {
   async portafoglio(ctx, [pre]) {
     ctx.title('Portafoglio');
     pre = pre ? cleanId(pre) : ''; let fx;
-    ctx.el.innerHTML = h`<div class="tabs"><a href="#portafoglio" aria-current="page">Posizioni</a><a href="#rischio">Risk management</a><a href="#pac">PAC</a><a href="#esporta/portafoglio">Porta in Excel</a></div><div id="tot"></div>${panel('Posizioni', raw('<div id="pos"></div>'), raw('<button class="btn" id="cc" style="min-height:32px"></button>'))}
+    ctx.el.innerHTML = h`<div class="tabs"><a href="#portafoglio" aria-current="page">Posizioni</a><a href="#rischio">Risk management</a><a href="#diario">Diario</a><a href="#pac">PAC</a><a href="#esporta/portafoglio">Porta in Excel</a></div><div id="tot"></div>${panel('Posizioni', raw('<div id="pos"></div>'), raw('<button class="btn" id="cc" style="min-height:32px"></button>'))}
       ${panel('Aggiungi una posizione', h`<form class="f" id="pf"><label class="l full">Titolo<input class="in" id="p-id" value="${pre ? (isStock(pre) ? pre : label(pre)) : ''}" placeholder="es. AAPL o BTC" autocapitalize="characters" autocorrect="off" required></label>
       <label class="l">Quantità<input class="in" id="p-q" inputmode="decimal" required></label><label class="l">Prezzo medio pagato<input class="in" id="p-c" inputmode="decimal" required></label><button class="btn main full">Aggiungi</button></form><p class="note">Resta solo su questo dispositivo. Il prezzo va nella valuta del titolo: dollari per le azioni USA.</p>`)}`;
     const conv = (v, c) => { if (c === S.ccy) return v; if (!fx) return NaN; return v / fx.now[c] * fx.now[S.ccy]; };
@@ -380,7 +380,7 @@ export const views = {
   async cambi(ctx) {
     ctx.title('Cambi');
     const C = ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'CNY', 'CAD', 'AUD'];
-    ctx.el.innerHTML = h`<div class="acts" style="margin:0 0 10px"><a class="btn" href="#calendario/macro">Calendario forex</a></div>${panel('Convertitore', h`<div id="cv">${wait}</div>`)}${panel('Tabella incrociata', h`<div id="mx">${wait}</div>`, raw('<span id="fd"></span>'))}${panel('Coppie principali', h`<div id="fp">${wait}</div>`, 'variazione giornaliera')}`;
+    ctx.el.innerHTML = h`<div class="tabs"><a href="#cambi" aria-current="page">Cambi</a><a href="#forza">Forza delle valute</a><a href="#calendario/macro">Calendario forex</a></div>${panel('Convertitore', h`<div id="cv">${wait}</div>`)}${panel('Tabella incrociata', h`<div id="mx">${wait}</div>`, raw('<span id="fd"></span>'))}${panel('Coppie principali', h`<div id="fp">${wait}</div>`, 'variazione giornaliera')}`;
     try {
       const r = await loadFx(), all = Object.keys(r.now).sort(); if (!ctx.alive()) return;
       $('#fd', ctx.el).textContent = 'BCE, ' + day(r.date);
@@ -408,20 +408,6 @@ export const views = {
     const Z = c.series || []; if (Z.length < 2) return;
     $('#co', ctx.el).innerHTML = panel('Correlazione', h`<div class="scroll"><table><thead><tr><th>Titolo${Z.map(z => h`<th class="r">${label(z.id)}`)}</tr></thead><tbody>${Z.map(a => h`<tr><td><b>${label(a.id)}</b></td>${Z.map(b => { const v = a === b ? 1 : correlation(a, b); return h`<td class="r" style="background:${heat(v, 1)}">${num(v)}</td>`; })}</tr>`)}</tbody></table></div><p class="note">Rendimenti nel periodo scelto. 1 si muovono insieme, 0 nessun legame, −1 opposti.</p>`) + panel(`Rapporto ${label(Z[0].id)} / ${label(Z[1].id)}`, raw('<div class="chart sm" id="rc"></div>'), 'prezzo diviso prezzo');
     rc = ratioChart($('#rc', ctx.el), Z[0], Z[1]); if (!rc) $('#rc', ctx.el).textContent = 'Nessun istante in comune tra i due titoli.';
-  },
-
-  async avvisi(ctx, [pre]) {
-    ctx.title('Avvisi'); pre = pre ? cleanId(pre) : ''; const q = quotes.get(pre);
-    ctx.el.innerHTML = h`${panel('Nuovo avviso', h`<form class="f" id="af"><label class="l full">Titolo<input class="in" id="a-id" value="${pre ? (isStock(pre) ? pre : label(pre)) : ''}" placeholder="es. TSLA o BTC" autocapitalize="characters" autocorrect="off" required></label><label class="l">Quando il prezzo<select class="in" id="a-op"><option value="&gt;">sale sopra</option><option value="&lt;">scende sotto</option></select></label><label class="l">Prezzo<input class="in" id="a-p" inputmode="decimal" value="${q?.p ? price(q.p).replace(/\./g, '') : ''}" required></label><button class="btn main full">Crea avviso</button></form>`)}
-      ${panel('I tuoi avvisi', raw('<div id="al"></div>'))}<section><p class="note">Gli avvisi scattano mentre Blackglass è aperta. iOS ferma le web app chiuse, quindi per ordini importanti usa anche gli avvisi del tuo broker.</p>${'Notification' in window && Notification.permission === 'default' ? raw('<div class="pad" style="padding-top:0"><button class="btn" id="np">Mostra anche le notifiche di sistema</button></div>') : ''}</section>`;
-    const draw = () => { const el = $('#al', ctx.el); if (el) el.innerHTML = S.alerts.length ? h`<table><tbody>${S.alerts.map(a => h`<tr><td><a href="${href(a.id)}"><b>${label(a.id)}</b><small>${a.op === '>' ? 'sopra' : 'sotto'} ${price(a.price)}</small></a></td><td class="r">${cell(a.id, 'p')}<small>${a.hit ? 'scattato ' + ago(a.hit) : 'attivo'}</small></td><td class="r">${a.hit ? h`<button class="btn" data-re="${a.k}">Riattiva</button> ` : ''}<button class="btn x" data-rm="${a.k}">Togli</button></td></tr>`)}</tbody></table>` : h`<p class="err">Nessun avviso attivo.</p>`; };
-    draw(); ctx.want(S.alerts.map(a => a.id)); ctx.on('alert', draw);
-    $('#af', ctx.el).onsubmit = e => { e.preventDefault(); const id = resolveId($('#a-id').value), p = parse($('#a-p').value); if (!id || isFx(id) || !(p > 0)) return ctx.toast(isFx(id || '') ? 'Gli avvisi non coprono i cambi: la BCE li aggiorna una volta al giorno.' : 'Controlla titolo e prezzo.'); S.alerts.unshift({ k: uid(), id, op: $('#a-op').value, price: p, hit: 0 }); save(); ctx.want(S.alerts.map(a => a.id)); draw(); ctx.toast('Avviso creato'); };
-    ctx.click(async t => {
-      if (t.id === 'np') { const r = await Notification.requestPermission(); ctx.toast(r === 'granted' ? 'Notifiche attive' : 'Notifiche non consentite'); t.remove(); }
-      if (t.dataset.rm) { S.alerts = S.alerts.filter(a => a.k !== t.dataset.rm); save(); draw(); }
-      if (t.dataset.re) { S.alerts.find(a => a.k === t.dataset.re).hit = 0; save(); draw(); }
-    });
   },
 
   async opzioni(ctx, [pre]) {
@@ -475,6 +461,7 @@ export const views = {
     catch (e) { console.error(e); if (ctx.alive()) ctx.el.innerHTML = panel('Dashboard', raw('<p class="err">La dashboard non si è caricata. Controlla la connessione e riapri questa schermata.</p>')); }
   },
 
+  avvisi: lazy('Avvisi', () => import('./segnali.js'), 'avvisi'), diario: lazy('Diario', () => import('./diario.js'), 'diario'), valutazione: lazy('Valutazione', () => import('./analisi.js'), 'valutazione'), stagionalita: lazy('Stagionalità', () => import('./analisi.js'), 'stagionalita'), forza: lazy('Forza delle valute', () => import('./analisi.js'), 'forza'), economia: lazy('Economia dei Paesi', () => import('./analisi.js'), 'economia'),
   installa: lazy('Installa l\'app', () => import('./installa.js'), 'installa'), profilo: lazy('Profilo e lingua', () => import('./profilo.js'), 'profilo'), pac: lazy('PAC', () => import('./pac.js'), 'pac', true), tassi: lazy('Tassi', () => import('./pro.js'), 'tassi'), spread: lazy('Spread', () => import('./pro.js'), 'spread'), strategie: lazy('Strategie con opzioni', () => import('./pro.js'), 'strategie'), rischio: lazy('Risk management', () => import('./rischio.js'), 'rischio'), laboratorio: lazy('Laboratorio', () => import('./pro.js'), 'laboratorio'),
   assistente: lazy('Assistente', () => import('./aiuto.js'), 'assistente'), condividi: lazy('Condividi', () => import('./aiuto.js'), 'condividi'), widget: lazy('Widget', () => import('./widget.js'), 'widget'), mini: lazy('Widget', () => import('./widget.js'), 'mini'), esporta: lazy('Dati per Excel', () => import('./aiuto.js'), 'esporta'), scuola: lazy('Scuola', () => import('./aiuto.js'), 'scuola'),
 
@@ -541,16 +528,20 @@ export const GROUPS = [
     { n: 'Dashboard', d: 'Quadro, volatilità, analisi, book', go: '#dashboard', k: 'dashboard cruscotto quadro' },
     { n: 'Lista', d: 'I titoli che segui', go: '#lista', k: 'lista preferiti' },
     { n: 'Notizie', d: 'Ultime notizie per tema', go: '#notizie', k: 'notizie news' },
-    { n: 'Calendario forex', d: 'Inflazione, lavoro, banche centrali', go: '#calendario/macro', k: 'calendario forex factory economico dati economici macro economia inflazione tassi eventi' },
+    { n: 'Calendario forex', d: 'Inflazione, lavoro, banche centrali', go: '#calendario/macro', k: 'calendario forex factory economico dati economici macro tassi eventi' },
     { n: 'Financial Juice', d: 'Titoli flash in tempo reale', go: '#notizie/flash', k: 'flash juice squawk' },
     { n: 'Mappa del mercato', d: 'Riquadri per peso e variazione', go: '#mappa', k: 'mappa heatmap' },
     { n: 'Tassi', d: 'Fed, BCE, curve e spread BTP-Bund', go: '#tassi', k: 'tassi tasso treasury bund btp euribor curva fed bce monetario' },
+    { n: 'Economia dei Paesi', d: 'Inflazione, PIL, lavoro e debito nel tempo', go: '#economia', k: 'economia inflazione pil disoccupazione debito paesi macro storico' },
     { n: 'Cambi', d: 'Convertitore e tabella', go: '#cambi', k: 'cambi valute convertitore' },
+    { n: 'Forza delle valute', d: 'Quale valuta è forte e quale è debole', go: '#forza', k: 'forza valute valuta forte debole dollaro euro' },
     { n: 'Classifica crypto', d: 'Rialzi, ribassi, volumi', go: '#crypto', k: 'crypto criptovalute classifica' },
     { n: 'Mappamondo', d: 'Aerei, treni e navi in movimento', go: '#mappamondo', k: 'mappamondo globo voli aerei treni navi rotte trasporti' },
   ]],
   ['Aziende', [
     { n: 'Selezione titoli', d: 'Filtra per P/E, dividendo, crescita', go: '#selezione', k: 'selezione filtri screener classifica' },
+    { n: 'Valutazione', d: 'Stima quanto vale un\'azione dalla sua cassa', go: '#valutazione', k: 'valutazione valore dcf fair stima cassa' },
+    { n: 'Stagionalità', d: 'I mesi migliori e peggiori di un titolo', go: '#stagionalita', k: 'stagionalita stagionalità mesi mese' },
     { n: 'Confronto', d: 'Fino a quattro rendimenti', go: '#confronto', k: 'confronto confronta' },
     { n: 'Utili in arrivo', d: 'Calendario delle trimestrali', go: '#calendario', k: 'calendario trimestrali utili' },
     { n: 'Nuove quotazioni', d: 'Calendario delle IPO', go: '#calendario/ipo', k: 'ipo quotazioni' },
@@ -565,9 +556,12 @@ export const GROUPS = [
     { n: 'Superficie di volatilità', d: 'Opzioni crypto in 3D, curve e scambi', go: '#dashboard/volatilita', k: 'volatilita volatilità superficie sorriso' },
     { n: 'Libro degli ordini', d: 'Profondità e scambi crypto', go: '#dashboard/book', k: 'book ordini profondita profondità' },
     { n: 'Portafoglio', d: 'Guadagni e perdite dal vivo', go: '#portafoglio', k: 'portafoglio posizioni' },
+    { n: 'Diario delle operazioni', d: 'Acquisti, vendite e guadagni realizzati', go: '#diario', k: 'diario operazioni acquisti vendite realizzati registro storico' },
     { n: 'PAC, piano di accumulo', d: 'Simula il rendimento, in futuro e sul passato', go: '#pac', k: 'pac accumulo rata rate risparmio' },
     { n: 'Risk management', d: 'Rischio del portafoglio, per titolo e diversificazione', go: '#rischio', k: 'rischio rischi risk management var stress esposizione gestione' },
     { n: 'Diversificazione', d: 'Settori, paesi e titoli che si muovono insieme', go: '#rischio/diversificazione', k: 'diversificazione settori correlazione portafoglio' },
+    { n: 'Ottimizza il portafoglio', d: 'Pesi diversi per ridurre il rischio', go: '#rischio/ottimizza', k: 'ottimizza ottimizzazione pesi bilancia ribilancia' },
+    { n: 'Confronto con un indice', d: 'Batti il mercato? E grazie a quali titoli', go: '#rischio/indice', k: 'indice benchmark batti mercato contributo' },
     { n: 'Limiti e quantità da comprare', d: 'I tuoi limiti di rischio e la misura della posizione', go: '#rischio/limiti', k: 'limiti limite quantita quantità posizione stop size' },
   ]],
   ['Strumenti e dati', [
@@ -576,7 +570,7 @@ export const GROUPS = [
     { n: 'Widget', d: 'Portafoglio e grafici sulla schermata Home e sul Mac', go: '#widget', k: 'widget widgets home finestra scrivania' },
     { n: 'Assistente', d: 'Fai una domanda in italiano', go: '#assistente', k: 'assistente chiedi domanda claude ai' },
     { n: 'Laboratorio', d: 'Prova una strategia sul passato', go: '#laboratorio', k: 'laboratorio backtest quantitativa quant' },
-    { n: 'Avvisi', d: 'Soglie di prezzo', go: '#avvisi', k: 'avvisi avviso allarme' },
+    { n: 'Avvisi', d: 'Prezzo, notizie, utili e indicatori', go: '#avvisi', k: 'avvisi avviso allarme notifica rsi' },
     { n: 'Condividi', d: 'Invia una scheda con WhatsApp o Mail', go: '#condividi', k: 'condividi invia messaggio chat' },
     { n: 'Dati per Excel', d: 'Prezzi, storico, bilanci in un file', go: '#esporta', k: 'esporta excel fogli scarica' },
     { n: 'Scuola', d: 'Percorsi guidati e domande', go: '#scuola', k: 'scuola impara corso guida aiuto' },
