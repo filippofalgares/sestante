@@ -32,9 +32,9 @@ In Funzioni, alla voce Widget, si creano riquadri con il portafoglio, una dashbo
 - **iPhone**: li disegna [Scriptable](https://apps.apple.com/app/scriptable/id1405459188), un'app gratuita, perché una web app non può aggiungere widget. La pagina Widget dà il codice da incollare (senza chiavi) e invia i dati, che restano nel portachiavi del dispositivo. È iOS a decidere quando aggiornarli.
 - **Computer**: ogni widget si apre in una finestrella dal vivo (`#mini/...`), che legge i dati dell'app e non li riscrive. Un Mac con macOS Sonoma o più recente può anche mostrare sulla scrivania i widget dell'iPhone. Lì in Parameter va scritto il nome seguito da `mac` (`Portafoglio mac`): il widget usa scritte vere e nessuno sfondo, perché macOS può togliere i colori.
 
-- **Scrivania del Mac**: la pagina Widget, aperta dal Mac, crea `blackglass.jsx` per [Übersicht](https://tracesof.net/uebersicht/), un'app gratuita. Il file contiene chiavi e posizioni, quindi non va condiviso.
+- **Scrivania del Mac**: la pagina Widget, aperta dal Mac, crea un link a `scrivania.html` per [Plash](https://sindresorhus.com/plash), un'app gratuita. Chiavi e posizioni stanno nel link dopo il `#`: non arrivano a nessun sito, ma il link non va condiviso.
 
-`js/disegno.js` contiene conti e disegno, uguali nell'app, in Scriptable e in Übersicht; `js/raccolta.js` legge prezzi e storici fuori dall'app; `js/scriptable.js` e `js/scrivania.js` girano solo in Scriptable e in Übersicht. Se cambiano i dati inviati, aumentare `CODICE` in `js/disegno.js`: lo script chiederà di copiare di nuovo il codice.
+`js/disegno.js` contiene conti e disegno, uguali nell'app, in Scriptable e sulla scrivania; `js/raccolta.js` legge prezzi e storici fuori dall'app; `js/scriptable.js` gira solo in Scriptable, `js/scrivania.js` in `scrivania.html`. Se cambiano i dati inviati, aumentare `CODICE` in `js/disegno.js`: lo script chiederà di copiare di nuovo il codice.
 
 ## Fonti e limiti
 

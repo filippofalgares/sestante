@@ -1,6 +1,7 @@
-// Prezzi e storici per i widget fuori dall'app: li usano Scriptable (iPhone) e Übersicht (Mac).
-// Come disegno.js viene incollato dentro il codice da copiare: niente import, e in quel codice sta sotto disegno.js, da cui prende servono().
+// Prezzi e storici per i widget fuori dall'app: li usano Scriptable (iPhone) e scrivania.js (Mac).
+// Come disegno.js viene incollato dentro il codice da copiare, senza la riga che richiama disegno.js.
 // json(url) legge una fonte; memoria.leggi() e memoria.scrivi(testo) tengono gli ultimi dati buoni; conto limita gli storici delle azioni per giro.
+import { servono } from './disegno.js';
 export const MIN = 6e4, leggi = f => { try { return JSON.parse(f()); } catch (e) { return null; } };
 export const buono = d => d && Array.isArray(d.w) && d.w.length && Array.isArray(d.pos) && d.k && d.tx ? { ...d, nomi: d.nomi || {} } : null;
 export async function raccogli(D, w, json, memoria, conto = { n: 0 }) {

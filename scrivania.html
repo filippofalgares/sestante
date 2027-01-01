@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://finnhub.io https://api.twelvedata.com https://data-api.binance.vision https://api.frankfurter.dev; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackglass</title>
+<style>
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+#blackglass{position:fixed;inset:16px 16px 96px;display:flex;gap:16px;align-items:flex-start}
+#blackglass.giu{align-items:flex-end}#blackglass.destra{flex-direction:row-reverse}
+#blackglass>div{display:flex;flex-direction:column;gap:16px}
+canvas{display:block;border-radius:22px;box-shadow:0 6px 24px rgba(0,0,0,.28)}
+p{margin:0;padding:14px 18px;border-radius:14px;background:#0d0d0f;color:#fff;font:15px system-ui,sans-serif}
+</style>
+</head>
+<body><div id="blackglass"></div><script type="module" src="js/scrivania.js"></script></body>
+</html>
