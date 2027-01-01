@@ -1,6 +1,6 @@
 // Conti e disegno dei widget. Lo stesso codice gira nell'app (canvas) e in Scriptable sull'iPhone:
 // widget.js lo unisce a scriptable.js quando prepara il codice da copiare. Per questo qui non ci sono import.
-export const CODICE = 1; // da aumentare quando il codice in Scriptable va copiato di nuovo
+export const CODICE = 2; // da aumentare quando il codice in Scriptable va copiato di nuovo
 export const TAGLIE = { p: [170, 170], m: [364, 170], g: [364, 382] };
 export const GIORNI = { '1G': 1, '1M': 31, '3M': 92, '6M': 183, '1A': 366 };
 const TEMI = {

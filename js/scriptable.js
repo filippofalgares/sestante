@@ -4,23 +4,32 @@ const CASSA = 'blackglass.dati', fm = FileManager.local(), FILE = fm.joinPath(fm
 const leggi = f => { try { return JSON.parse(f()); } catch (e) { return null; } };
 const buono = d => d && Array.isArray(d.w) && d.w.length && Array.isArray(d.pos) && d.k && d.tx ? { ...d, nomi: d.nomi || {} } : null;
 
-const par = args.queryParameters || {};
-if (par.dati) {
-  const d = buono(leggi(() => par.dati)); if (d) Keychain.set(CASSA, JSON.stringify(d));
-  const a = new Alert(); a.title = 'Blackglass'; a.message = !d ? BASE.rotti : d.v > CODICE ? BASE.vecchio : BASE.ricevuti; if (d) a.addAction(BASE.anteprima); a.addCancelAction(BASE.fine);
-  if (await a.presentAlert() === 0 && d) await mostra(d, d.w[0], 'g');
-} else {
-  const D = buono(leggi(() => Keychain.get(CASSA))), scelto = String(args.widgetParameter || par.apri || '').trim().toLowerCase(), w = D && (D.w.find(x => x.n.toLowerCase() === scelto) || D.w[0]);
-  if (config.runsInWidget || config.runsInAccessoryWidget) Script.setWidget(D ? await costruisci(D, w, config.widgetFamily) : avviso(BASE.niente));
-  else if (!D) { const a = new Alert(); a.title = 'Blackglass'; a.message = BASE.niente; a.addAction(BASE.fine); await a.presentAlert(); }
-  else if (par.apri) await mostra(D, w, 'g');
-  else {
-    const a = new Alert(); a.title = 'Blackglass'; D.w.forEach(x => a.addAction(x.n)); a.addDestructiveAction(BASE.elimina); a.addCancelAction(BASE.fine); const i = await a.presentSheet();
-    if (i === D.w.length) { Keychain.remove(CASSA); if (fm.fileExists(FILE)) fm.remove(FILE); } else if (i >= 0) await mostra(D, D.w[i], 'g');
-  }
+// Un errore non deve lasciare il widget vuoto: si mostra che cosa non va.
+try { await avvia(); } catch (e) {
+  const t = `${BASE.errore} ${e && e.message || e}${e && e.line ? ' (' + e.line + ')' : ''}`;
+  if (config.runsInWidget || config.runsInAccessoryWidget) Script.setWidget(avviso(t)); else await chiedi(t, []);
 }
 Script.complete();
 
+async function avvia() {
+  const par = args.queryParameters || {}, nelWidget = config.runsInWidget || config.runsInAccessoryWidget;
+  if (par.dati) return ricevi(par.dati);
+  const D = Keychain.contains(CASSA) ? buono(leggi(() => Keychain.get(CASSA))) : null, scelto = String(args.widgetParameter || par.apri || '').trim().toLowerCase(), w = D && (D.w.find(x => x.n.toLowerCase() === scelto) || D.w[0]);
+  if (nelWidget) return Script.setWidget(D ? await costruisci(D, w, config.widgetFamily) : avviso(BASE.niente));
+  if (!D) return ricevi(Pasteboard.pasteString(), true);
+  if (par.apri) return mostra(D, w, 'g');
+  const n = D.w.length, i = await chiedi('', [...D.w.map(x => x.n), BASE.appunti], BASE.elimina);
+  if (i >= 0 && i < n) return mostra(D, D.w[i], 'g');
+  if (i === n) return ricevi(Pasteboard.pasteString(), true);
+  if (i === n + 1) { Keychain.remove(CASSA); if (fm.fileExists(FILE)) fm.remove(FILE); }
+}
+// Dati arrivati dal collegamento oppure copiati con "Copia i dati". Dopo la lettura gli appunti si svuotano: contengono le chiavi.
+async function ricevi(testo, appunti) {
+  const d = buono(leggi(() => testo)); if (!d) return chiedi(appunti ? BASE.niente : BASE.rotti, []);
+  Keychain.set(CASSA, JSON.stringify(d)); if (appunti) Pasteboard.copyString('');
+  if (await chiedi(d.v > CODICE ? BASE.vecchio : BASE.ricevuti, [BASE.anteprima]) === 0) await mostra(d, d.w[0], 'g');
+}
+async function chiedi(testo, voci, rossa) { const a = new Alert(); a.title = 'Blackglass'; if (testo) a.message = testo; voci.forEach(v => a.addAction(v)); if (rossa) a.addDestructiveAction(rossa); a.addCancelAction(BASE.fine); return rossa ? a.presentSheet() : a.presentAlert(); }
 function avviso(t) { const l = new ListWidget(); l.backgroundColor = new Color('#0c0c0e'); const x = l.addText(t); x.textColor = new Color('#fafafa'); x.font = Font.systemFont(12); x.minimumScaleFactor = .6; return l; }
 async function mostra(D, w, tg) { const l = await costruisci(D, w, { p: 'small', m: 'medium', g: 'large' }[tg]); await l[{ p: 'presentSmall', m: 'presentMedium', g: 'presentLarge' }[tg]](); }
 

@@ -1921,5 +1921,11 @@
 "Fill in \"Create a widget\" and press \"Create the widget\": it appears at the top of this page.",
 "Under the widget press \"Open in a window\". It updates live and you can keep it next to your other windows.",
 "If it's empty, this app is missing your positions or keys: the ones on the iPhone don't carry over on their own.",
-"Link the iPhone in Profile"
+"Link the iPhone in Profile",
+"Data is missing. Open Blackglass, go to Widget and tap \"Copy the data\". Then come back here and run the script again.",
+"Something's wrong:",
+"Read the copied data",
+"Data copied. Now open Scriptable and run the script.",
+"Scriptable doesn't open, or says the script doesn't exist? Tap \"Copy the data\", then open Scriptable and run the script with the triangle. If it asks to paste, allow it.",
+"Copy the data"
 ]

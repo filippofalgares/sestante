@@ -1921,5 +1921,11 @@
 "Remplissez « Créer un widget » et cliquez sur « Créer le widget » : il apparaît en haut de cette page.",
 "Sous le widget, cliquez sur « Ouvrir dans une fenêtre ». Elle se met à jour en direct et peut rester à côté des autres fenêtres.",
 "S'il est vide, il manque les positions ou les clés dans cette app : celles de l'iPhone ne passent pas toutes seules.",
-"Relier l'iPhone dans Profil"
+"Relier l'iPhone dans Profil",
+"Données manquantes. Ouvrez Blackglass, allez dans Widget et touchez « Copier les données ». Puis revenez ici et relancez le script.",
+"Un problème est survenu :",
+"Lire les données copiées",
+"Données copiées. Ouvrez maintenant Scriptable et lancez le script.",
+"Scriptable ne s'ouvre pas, ou dit que le script n'existe pas ? Touchez « Copier les données », ouvrez Scriptable et lancez le script avec le triangle. S'il demande à coller, autorisez-le.",
+"Copier les données"
 ]
