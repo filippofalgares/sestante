@@ -1927,5 +1927,6 @@
 "Leer los datos copiados",
 "Datos copiados. Ahora abre Scriptable y ejecuta el script.",
 "¿Scriptable no se abre o dice que el script no existe? Toca \"Copiar los datos\", abre Scriptable y ejecuta el script con el triángulo. Si pide pegar, permítelo.",
-"Copiar los datos"
+"Copiar los datos",
+"En el Mac, en Parameter escribe el nombre del widget seguido de mac, por ejemplo \"Cartera mac\": así se lee incluso cuando macOS quita los colores."
 ]

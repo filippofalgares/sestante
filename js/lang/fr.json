@@ -1927,5 +1927,6 @@
 "Lire les données copiées",
 "Données copiées. Ouvrez maintenant Scriptable et lancez le script.",
 "Scriptable ne s'ouvre pas, ou dit que le script n'existe pas ? Touchez « Copier les données », ouvrez Scriptable et lancez le script avec le triangle. S'il demande à coller, autorisez-le.",
-"Copier les données"
+"Copier les données",
+"Sur le Mac, dans Parameter, écrivez le nom du widget suivi de mac, par exemple « Portefeuille mac » : il reste ainsi lisible même quand macOS retire les couleurs."
 ]

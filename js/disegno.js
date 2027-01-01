@@ -1,6 +1,6 @@
 // Conti e disegno dei widget. Lo stesso codice gira nell'app (canvas) e in Scriptable sull'iPhone:
 // widget.js lo unisce a scriptable.js quando prepara il codice da copiare. Per questo qui non ci sono import.
-export const CODICE = 2; // da aumentare quando il codice in Scriptable va copiato di nuovo
+export const CODICE = 3; // da aumentare quando il codice in Scriptable va copiato di nuovo
 export const TAGLIE = { p: [170, 170], m: [364, 170], g: [364, 382] };
 export const GIORNI = { '1G': 1, '1M': 31, '3M': 92, '6M': 183, '1A': 366 };
 const TEMI = {
@@ -56,6 +56,8 @@ export function modello(w, D, Q, H, fx) {
 }
 
 // ---- Disegno ----
+// Punti di un andamento dentro un rettangolo.
+export const punti = (L, x, y, w, h, sp = 2) => { const a = Math.min(...L), b = Math.max(...L), n = Math.min(L.length, Math.round(w)); return Array.from({ length: n }, (_, i) => [x + i / (n - 1) * w, y + h - ((L[Math.round(i / (n - 1) * (L.length - 1))] - a) / (b - a || 1) * (h - sp * 2) + sp)]); };
 // Larghezza stimata di un testo: Scriptable non sa misurarla.
 const largo = (s, z, b) => { let w = 0; for (const c of s) w += /[.,:;'|!il ]/.test(c) ? .29 : /[0-9+\-−]/.test(c) ? .63 : /[A-ZÀ-Ý%€$MW]/.test(c) ? .7 : .56; return w * z * (b ? 1.04 : 1); };
 // g: { testo(s, x, y, w, lato, misura, grassetto, colore), linea(punti, colore, spessore), area(punti, base, colore, opacità), box(x, y, w, h, raggio, colore) }
@@ -63,7 +65,7 @@ export function disegna(g, tg, M, c, at) {
   const [W, H] = TAGLIE[tg], X = 14, U = W - 28;
   const scrivi = (s, x, y, w, z, o = {}) => { s = String(s ?? ''); while (z > (o.min || z * .72) && largo(s, z, o.b) > w) z -= .5; if (largo(s, z, o.b) > w) { while (s.length > 1 && largo(s + '…', z, o.b) > w) s = s.slice(0, -1).trimEnd(); s += '…'; } g.testo(s, x, y, w, o.a || 's', z, !!o.b, o.c || c.ink); };
   const tinta = v => v > 0 ? c.up : v < 0 ? c.down : c.dim;
-  const grafico = (L, x, y, w, h, col, sp = 2) => { if (!L) return; const a = Math.min(...L), b = Math.max(...L), n = Math.min(L.length, Math.round(w)), P = Array.from({ length: n }, (_, i) => [x + i / (n - 1) * w, y + h - ((L[Math.round(i / (n - 1) * (L.length - 1))] - a) / (b - a || 1) * (h - sp * 2) + sp)]); g.area(P, y + h, col, .2); g.linea(P, col, sp); };
+  const grafico = (L, x, y, w, h, col, sp = 2) => { if (!L) return; const P = punti(L, x, y, w, h, sp); g.area(P, y + h, col, .2); g.linea(P, col, sp); };
   const targa = (t, v, x, y, w = 62, h = 20) => { g.box(x, y, w, h, 5, v == null || !v ? c.line : v > 0 ? c.bup : c.bdn); scrivi(t, x + 4, y + 2.5, w - 8, 12, { a: 'c', b: true, c: v ? '#ffffff' : c.ink }); };
   const pz = tg === 'p' ? 58 : 98, ora = () => (at || tg !== 'p') && scrivi(tg === 'p' ? at : `${M.tf}   ${at}`.trim(), W - X - pz + 4, 14, pz - 4, 11, { a: 'd', c: c.dim }); // periodo e ora dell'ultimo prezzo
   if (M.vuoto) {

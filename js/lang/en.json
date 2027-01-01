@@ -1927,5 +1927,6 @@
 "Read the copied data",
 "Data copied. Now open Scriptable and run the script.",
 "Scriptable doesn't open, or says the script doesn't exist? Tap \"Copy the data\", then open Scriptable and run the script with the triangle. If it asks to paste, allow it.",
-"Copy the data"
+"Copy the data",
+"On the Mac, under Parameter type the widget's name followed by mac, for example \"Portfolio mac\": that way it stays readable even when macOS removes the colours."
 ]
