@@ -58,6 +58,16 @@ export function modello(w, D, Q, H, fx) {
 // ---- Disegno ----
 // Punti di un andamento dentro un rettangolo.
 export const punti = (L, x, y, w, h, sp = 2) => { const a = Math.min(...L), b = Math.max(...L), n = Math.min(L.length, Math.round(w)); return Array.from({ length: n }, (_, i) => [x + i / (n - 1) * w, y + h - ((L[Math.round(i / (n - 1) * (L.length - 1))] - a) / (b - a || 1) * (h - sp * 2) + sp)]); };
+// Pennello per un canvas (app e Mac).
+export const pennello = g => {
+  const via = P => { g.beginPath(); P.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); }; g.lineJoin = 'round';
+  return {
+    testo(s, x, y, q, lato, z, b, k) { g.font = `${b ? 600 : 400} ${z}px system-ui,-apple-system,sans-serif`; g.fillStyle = k; g.textAlign = lato === 'd' ? 'right' : lato === 'c' ? 'center' : 'left'; g.fillText(s, lato === 'd' ? x + q : lato === 'c' ? x + q / 2 : x, y + z * .95); },
+    linea(P, k, s) { via(P); g.strokeStyle = k; g.lineWidth = s; g.stroke(); },
+    area(P, base, k, o) { via([...P, [P[P.length - 1][0], base], [P[0][0], base]]); g.globalAlpha = o; g.fillStyle = k; g.fill(); g.globalAlpha = 1; },
+    box(x, y, q, a, raggio, k) { g.beginPath(); g.roundRect(x, y, q, a, raggio); g.fillStyle = k; g.fill(); },
+  };
+};
 // Larghezza stimata di un testo: Scriptable non sa misurarla.
 const largo = (s, z, b) => { let w = 0; for (const c of s) w += /[.,:;'|!il ]/.test(c) ? .29 : /[0-9+\-−]/.test(c) ? .63 : /[A-ZÀ-Ý%€$MW]/.test(c) ? .7 : .56; return w * z * (b ? 1.04 : 1); };
 // g: { testo(s, x, y, w, lato, misura, grassetto, colore), linea(punti, colore, spessore), area(punti, base, colore, opacità), box(x, y, w, h, raggio, colore) }
