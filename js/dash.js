@@ -75,7 +75,7 @@ async function quadro(ctx, box) {
     ${panel('Migliori e peggiori', raw('<div class="two" id="lead"></div>'), 'tra 32 grandi titoli USA')}
     ${panel('Movimenti nel mondo', raw('<div id="wm"></div>'), 'variazione del giorno')}
     ${panel('Ultime notizie', h`<div id="dn">${wait}</div>`, raw('<a href="#notizie">Tutte</a>'))}
-    ${panel('Altre viste', h`<div class="fn">${[['#calendario/macro', 'Dati economici', 'Calendario dal vivo'], ['#multigrafico', 'Multigrafico', 'Fino a sei grafici insieme'], ['#mappa', 'Mappa del mercato', 'Riquadri per peso'], ['#mappamondo', 'Mappamondo', 'Aerei, treni e navi']].map(([a, b, c]) => h`<a href="${a}"><b>${b}</b><span>${c}</span></a>`)}</div>`)}</div>`;
+    ${panel('Altre viste', h`<div class="fn">${[['#calendario/macro', 'Calendario forex', 'Calendario dal vivo'], ['#multigrafico', 'Multigrafico', 'Fino a sei grafici insieme'], ['#mappa', 'Mappa del mercato', 'Riquadri per peso'], ['#mappamondo', 'Mappamondo', 'Aerei, treni e navi']].map(([a, b, c]) => h`<a href="${a}"><b>${b}</b><span>${c}</span></a>`)}</div>`)}</div>`;
   ctx.want([...new Set([...TILE, ...SECT, ...IDX, ...COMM, ...BONDS, ...WORLD, ...UNI, ...CRY])]);
   const draw = () => {
     const q = id => quotes.get(id), P = $('#kt', box); if (!P) return;

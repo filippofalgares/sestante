@@ -127,7 +127,7 @@ function juice(el, kind) {
   f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'); f.style.height = h + 'px';
   el.replaceChildren(f);
 }
-const juicePanel = (t, kind) => h`${panel(t, raw('<div class="fj" id="fj"></div>'), raw('<a href="https://www.financialjuice.com/" target="_blank" rel="noopener">financialjuice.com</a>'))}<section><p class="note">${kind === 'news' ? 'Titoli in inglese, forniti' : 'Calendario in inglese, fornito'} dal widget ufficiale di Financial Juice. Non serve una chiave. Se il riquadro resta vuoto, apri il loro sito dal collegamento qui sopra.</p>${kind === 'news' ? '' : raw('<div class="pad" style="padding-top:0"><a class="btn" href="https://www.forexfactory.com/calendar" target="_blank" rel="noopener">Apri il calendario di Forex Factory ↗</a></div>')}</section>`;
+const juicePanel = (t, kind) => h`${panel(t, raw('<div class="fj" id="fj"></div>'), raw('<a href="https://www.financialjuice.com/" target="_blank" rel="noopener">financialjuice.com</a>'))}<section><p class="note">${kind === 'news' ? 'Titoli in inglese, forniti' : 'Calendario in inglese, fornito'} dal widget ufficiale di Financial Juice. Non serve una chiave. Se il riquadro resta vuoto, apri il loro sito dal collegamento qui sopra.</p></section>`;
 
 export { $, $$, sgn, panel, wait, errBox, put, fill, pool, heat, kv, newsRows, IDX, WORLD, COMM, BONDS, SECT, CRY, UNI, FXP, NAMES };
 // Le schermate meno usate si caricano alla prima apertura.
@@ -326,7 +326,7 @@ export const views = {
 
   async calendario(ctx, [mode = 'utili']) {
     ctx.title('Calendario');
-    ctx.el.innerHTML = h`<div class="tabs">${[['utili', 'Utili'], ['miei', 'Utili dei miei titoli'], ['macro', 'Dati economici'], ['ipo', 'Nuove quotazioni']].map(([k, n]) => h`<a href="#calendario/${k}" ${k === mode ? raw('aria-current="page"') : ''}>${n}</a>`)}<a href="https://www.forexfactory.com/calendar" target="_blank" rel="noopener">Forex Factory ↗</a></div>${mode === 'macro' ? juicePanel('Dati economici', 'eco') : panel(mode === 'ipo' ? 'Nuove quotazioni' : 'Trimestrali in arrivo', h`<div id="cal">${wait}</div>`, mode === 'miei' ? '30 giorni' : mode === 'ipo' ? '60 giorni' : '7 giorni')}`;
+    ctx.el.innerHTML = h`<div class="tabs">${[['macro', 'Calendario forex'], ['utili', 'Utili'], ['miei', 'Utili dei miei titoli'], ['ipo', 'Nuove quotazioni']].map(([k, n]) => h`<a href="#calendario/${k}" ${k === mode ? raw('aria-current="page"') : ''}>${n}</a>`)}</div>${mode === 'macro' ? h`<div class="acts" style="margin:0 0 10px"><a class="btn" href="https://www.forexfactory.com/calendar" target="_blank" rel="noopener">Apri il calendario di Forex Factory ↗</a></div>${juicePanel('Calendario forex', 'eco')}` : panel(mode === 'ipo' ? 'Nuove quotazioni' : 'Trimestrali in arrivo', h`<div id="cal">${wait}</div>`, mode === 'miei' ? '30 giorni' : mode === 'ipo' ? '60 giorni' : '7 giorni')}`;
     if (mode === 'macro') return juice($('#fj', ctx.el), 'eco');
     fill(ctx, '#cal', async () => {
       const to = n => daysAgo(-n);
@@ -380,7 +380,7 @@ export const views = {
   async cambi(ctx) {
     ctx.title('Cambi');
     const C = ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'CNY', 'CAD', 'AUD'];
-    ctx.el.innerHTML = h`${panel('Convertitore', h`<div id="cv">${wait}</div>`)}${panel('Tabella incrociata', h`<div id="mx">${wait}</div>`, raw('<span id="fd"></span>'))}${panel('Coppie principali', h`<div id="fp">${wait}</div>`, 'variazione giornaliera')}`;
+    ctx.el.innerHTML = h`<div class="acts" style="margin:0 0 10px"><a class="btn" href="#calendario/macro">Calendario forex</a></div>${panel('Convertitore', h`<div id="cv">${wait}</div>`)}${panel('Tabella incrociata', h`<div id="mx">${wait}</div>`, raw('<span id="fd"></span>'))}${panel('Coppie principali', h`<div id="fp">${wait}</div>`, 'variazione giornaliera')}`;
     try {
       const r = await loadFx(), all = Object.keys(r.now).sort(); if (!ctx.alive()) return;
       $('#fd', ctx.el).textContent = 'BCE, ' + day(r.date);
@@ -541,10 +541,10 @@ export const GROUPS = [
     { n: 'Dashboard', d: 'Quadro, volatilità, analisi, book', go: '#dashboard', k: 'dashboard cruscotto quadro' },
     { n: 'Lista', d: 'I titoli che segui', go: '#lista', k: 'lista preferiti' },
     { n: 'Notizie', d: 'Ultime notizie per tema', go: '#notizie', k: 'notizie news' },
+    { n: 'Calendario forex', d: 'Inflazione, lavoro, banche centrali', go: '#calendario/macro', k: 'calendario forex factory economico dati economici macro economia inflazione tassi eventi' },
     { n: 'Financial Juice', d: 'Titoli flash in tempo reale', go: '#notizie/flash', k: 'flash juice squawk' },
     { n: 'Mappa del mercato', d: 'Riquadri per peso e variazione', go: '#mappa', k: 'mappa heatmap' },
     { n: 'Tassi', d: 'Fed, BCE, curve e spread BTP-Bund', go: '#tassi', k: 'tassi tasso treasury bund btp euribor curva fed bce monetario' },
-    { n: 'Dati economici', d: 'Inflazione, lavoro, banche centrali', go: '#calendario/macro', k: 'macro economia inflazione tassi' },
     { n: 'Cambi', d: 'Convertitore e tabella', go: '#cambi', k: 'cambi valute convertitore' },
     { n: 'Classifica crypto', d: 'Rialzi, ribassi, volumi', go: '#crypto', k: 'crypto criptovalute classifica' },
     { n: 'Mappamondo', d: 'Aerei, treni e navi in movimento', go: '#mappamondo', k: 'mappamondo globo voli aerei treni navi rotte trasporti' },
