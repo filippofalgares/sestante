@@ -290,7 +290,7 @@ export const views = {
   async portafoglio(ctx, [pre]) {
     ctx.title('Portafoglio');
     pre = pre ? cleanId(pre) : ''; let fx;
-    ctx.el.innerHTML = h`<div class="tabs"><a href="#portafoglio" aria-current="page">Posizioni</a><a href="#rischio">Rischio</a><a href="#pac">PAC</a><a href="#esporta/portafoglio">Porta in Excel</a></div><div id="tot"></div>${panel('Posizioni', raw('<div id="pos"></div>'), raw('<button class="btn" id="cc" style="min-height:32px"></button>'))}
+    ctx.el.innerHTML = h`<div class="tabs"><a href="#portafoglio" aria-current="page">Posizioni</a><a href="#rischio">Risk management</a><a href="#pac">PAC</a><a href="#esporta/portafoglio">Porta in Excel</a></div><div id="tot"></div>${panel('Posizioni', raw('<div id="pos"></div>'), raw('<button class="btn" id="cc" style="min-height:32px"></button>'))}
       ${panel('Aggiungi una posizione', h`<form class="f" id="pf"><label class="l full">Titolo<input class="in" id="p-id" value="${pre ? (isStock(pre) ? pre : label(pre)) : ''}" placeholder="es. AAPL o BTC" autocapitalize="characters" autocorrect="off" required></label>
       <label class="l">Quantità<input class="in" id="p-q" inputmode="decimal" required></label><label class="l">Prezzo medio pagato<input class="in" id="p-c" inputmode="decimal" required></label><button class="btn main full">Aggiungi</button></form><p class="note">Resta solo su questo dispositivo. Il prezzo va nella valuta del titolo: dollari per le azioni USA.</p>`)}`;
     const conv = (v, c) => { if (c === S.ccy) return v; if (!fx) return NaN; return v / fx.now[c] * fx.now[S.ccy]; };
@@ -475,7 +475,7 @@ export const views = {
     catch (e) { console.error(e); if (ctx.alive()) ctx.el.innerHTML = panel('Dashboard', raw('<p class="err">La dashboard non si è caricata. Controlla la connessione e riapri questa schermata.</p>')); }
   },
 
-  profilo: lazy('Profilo e lingua', () => import('./profilo.js'), 'profilo'), pac: lazy('PAC', () => import('./pac.js'), 'pac', true), tassi: lazy('Tassi', () => import('./pro.js'), 'tassi'), spread: lazy('Spread', () => import('./pro.js'), 'spread'), strategie: lazy('Strategie con opzioni', () => import('./pro.js'), 'strategie'), rischio: lazy('Rischio di portafoglio', () => import('./pro.js'), 'rischio'), laboratorio: lazy('Laboratorio', () => import('./pro.js'), 'laboratorio'),
+  profilo: lazy('Profilo e lingua', () => import('./profilo.js'), 'profilo'), pac: lazy('PAC', () => import('./pac.js'), 'pac', true), tassi: lazy('Tassi', () => import('./pro.js'), 'tassi'), spread: lazy('Spread', () => import('./pro.js'), 'spread'), strategie: lazy('Strategie con opzioni', () => import('./pro.js'), 'strategie'), rischio: lazy('Risk management', () => import('./rischio.js'), 'rischio'), laboratorio: lazy('Laboratorio', () => import('./pro.js'), 'laboratorio'),
   assistente: lazy('Assistente', () => import('./aiuto.js'), 'assistente'), condividi: lazy('Condividi', () => import('./aiuto.js'), 'condividi'), widget: lazy('Widget', () => import('./widget.js'), 'widget'), mini: lazy('Widget', () => import('./widget.js'), 'mini'), esporta: lazy('Dati per Excel', () => import('./aiuto.js'), 'esporta'), scuola: lazy('Scuola', () => import('./aiuto.js'), 'scuola'),
 
   // Il mappamondo si carica solo quando serve.
@@ -566,7 +566,9 @@ export const GROUPS = [
     { n: 'Libro degli ordini', d: 'Profondità e scambi crypto', go: '#dashboard/book', k: 'book ordini profondita profondità' },
     { n: 'Portafoglio', d: 'Guadagni e perdite dal vivo', go: '#portafoglio', k: 'portafoglio posizioni' },
     { n: 'PAC, piano di accumulo', d: 'Simula il rendimento, in futuro e sul passato', go: '#pac', k: 'pac accumulo rata rate risparmio' },
-    { n: 'Rischio di portafoglio', d: 'Perdita possibile e prove di stress', go: '#rischio', k: 'rischio var stress' },
+    { n: 'Risk management', d: 'Rischio del portafoglio, per titolo e diversificazione', go: '#rischio', k: 'rischio rischi risk management var stress esposizione gestione' },
+    { n: 'Diversificazione', d: 'Settori, paesi e titoli che si muovono insieme', go: '#rischio/diversificazione', k: 'diversificazione settori correlazione portafoglio' },
+    { n: 'Limiti e quantità da comprare', d: 'I tuoi limiti di rischio e la misura della posizione', go: '#rischio/limiti', k: 'limiti limite quantita quantità posizione stop size' },
   ]],
   ['Strumenti e dati', [
     { n: 'Profilo e lingua', d: 'Dati personali, lingua, copia di sicurezza', go: '#profilo', k: 'profilo account lingua language idioma langue utente' },

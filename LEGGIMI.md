@@ -60,6 +60,7 @@ In Funzioni, alla voce Widget, si creano riquadri con il portafoglio, una dashbo
 - Borsa Italiana e le altre borse europee in diretta richiedono un abbonamento a pagamento.
 - Stagionalità e volatilità sono calcolate dall'app sullo storico della fonte.
 - Il simulatore di PAC usa ipotesi scelte dall'utente per il futuro e prezzi mensili senza dividendi per il passato.
+- Risk management (`js/rischio.js`): un anno di prezzi giornalieri convertiti nella valuta scelta, con i pesi di oggi. Livello da 1 a 7 dalle classi di volatilità dei fondi europei; titoli equivalenti = 1 / somma dei pesi al quadrato, con una stima per i fondi. I limiti sono salvati sul dispositivo e nel profilo.
 - Spread, strategie, rischio, laboratorio e rapporto aziendale sono calcoli dell'app: valori teorici o basati sul passato.
 - Senza la chiave di Claude l'assistente risponde solo con i dati dell'app, sul dispositivo. Con la chiave, la domanda e i dati necessari vanno ad Anthropic.
 - I file Excel sono creati sul telefono e contengono i valori del momento.
