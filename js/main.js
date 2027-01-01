@@ -1,4 +1,4 @@
-import { S, MINI, save, isX, isStock, cleanId, label, h, price } from './store.js';
+import { S, MINI, dead, save, isX, isStock, cleanId, label, h, price } from './store.js';
 import { loadLang, t, t as tr, TABW } from './i18n.js';
 import { api, bus, quotes, conn, stream, reconnect, refreshQuotes, persistQuotes } from './api.js';
 import { loadCharts } from './charts.js';
@@ -6,6 +6,7 @@ import { views, FUNCS, TAB_WORDS, TAPE, paint, cell, href, openNews, setTheme, r
 
 // La lingua prima di tutto il resto, così lo schermo nasce già tradotto. Se il file manca si resta in italiano.
 await loadLang().catch(e => console.warn(e));
+document.querySelectorAll('[data-prima]').forEach(e => e.removeAttribute('translate')); // schermata di prima.js: era già tradotta
 FUNCS.forEach(f => { const k = t(f.k); if (k !== f.k) f.k += ' ' + k; }); Object.assign(TAB_WORDS, TABW);
 const $ = s => document.querySelector(s), view = $('#view');
 const toast = m => { const d = document.createElement('div'); d.textContent = m; $('#toast').append(d); setTimeout(() => d.remove(), 5000); };
@@ -45,6 +46,11 @@ function route() {
   if (!want.length) sync();
 }
 addEventListener('hashchange', route);
+// Le schede si aprono quando il dito scende, senza aspettare che si alzi. Dove un tocco può essere l'inizio di uno scorrimento vale solo per il mouse.
+addEventListener('pointerdown', e => {
+  if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; const a = e.target.closest?.(e.pointerType === 'mouse' ? 'nav a,#watch a[href^="#"]' : 'nav>a');
+  if (a?.hash && !(e.pointerType !== 'mouse' && innerWidth >= 1000) && a.hash !== location.hash) location.hash = a.hash;
+});
 document.addEventListener('click', e => {
   const n = e.target.closest('[data-news]'); if (n) return openNews(n.dataset.news);
   if (e.target.closest('[data-close]') || e.target.id === 'sheet' || e.target.closest('#sheet a[href^="#"]')) return $('#sheet').close();
@@ -52,11 +58,15 @@ document.addEventListener('click', e => {
 });
 
 // ---- Prezzi: il primo subito, poi al massimo cinque ridisegni al secondo per tutti insieme ----
+// Mentre si scorre aspettano un attimo, così lo scorrimento resta fluido. Sul computer, con un'altra app in primo piano, basta uno al secondo.
+let moved = 0; view.addEventListener('scroll', () => { moved = Date.now(); }, { passive: true });
+const pace = () => innerWidth >= 1000 && !MINI && !document.hasFocus() ? 1000 : 200;
 const dirty = new Set(); let due = 0, last = 0;
 const flush = () => requestAnimationFrame(() => { due = 0; last = Date.now(); paint(dirty); if (lives.size && want.some(i => dirty.has(i))) lives.forEach(o => o.poke()); dirty.clear(); });
+const tick = () => { const now = Date.now(); if (now - moved < 120 && now - last < 1000) { due = setTimeout(tick, 120); return; } flush(); };
 bus.addEventListener('quote', e => {
   dirty.add(e.detail); checkAlerts(e.detail);
-  due ||= setTimeout(flush, Math.max(0, last + 200 - Date.now()));
+  due ||= setTimeout(tick, Math.max(0, last + pace() - Date.now()));
 });
 function checkAlerts(id) {
   if (MINI) return; const q = quotes.get(id); if (!q || q.stale) return;
@@ -68,6 +78,16 @@ function checkAlerts(id) {
 }
 let audio; addEventListener('pointerdown', () => { try { audio ??= new AudioContext(); audio.resume(); } catch {} }, { once: true });
 function beep() { if (audio?.state !== 'running') return; [0, .18].forEach(t => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.12, audio.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + t + .15); o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .16); }); }
+
+// ---- Ultima schermata, per l'avvio successivo (la mostra prima.js) ----
+// Solo Mercati dall'inizio e solo ciò che entra nello schermo: poche decine di kB.
+function keepView() {
+  if (MINI || dead || !/^(#mercati)?$/.test(location.hash) || view.scrollTop > 4 || !view.querySelector('#nw')) return;
+  const copy = (e, cut) => { const c = e.cloneNode(true); if (cut) { const L = [...e.querySelectorAll('.grid section')], C = [...c.querySelectorAll('.grid section')]; L.forEach((x, i) => { if (x.offsetTop > innerHeight) C[i].remove(); }); } c.querySelectorAll('.f1,.f2').forEach(x => x.classList.remove('f1', 'f2')); return c.innerHTML; };
+  const r = document.documentElement, h = { view: copy(view, true), tape: copy($('#tape')) }; for (const i of ['side', 'foot', 'watch']) if ($('#' + i)?.children.length) h[i] = copy($('#' + i));
+  try { localStorage.setItem('sestante.prima', JSON.stringify({ k: [S.theme, S.lang || 'it', innerWidth, innerHeight].join(), r: [...r.classList].filter(c => c === 'app' || c === 'sotto'), vh: r.style.getPropertyValue('--vh'), b: document.body.className, h })); } catch {}
+}
+addEventListener('pagehide', keepView); document.addEventListener('visibilitychange', () => { if (document.hidden) keepView(); }); setTimeout(keepView, 6000);
 
 // ---- Stato della connessione ----
 function showConn() {

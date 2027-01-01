@@ -40,9 +40,9 @@ nav{flex:none;display:flex;background:var(--panel);border-top:1px solid var(--li
 nav a{flex:1 1 auto;display:grid;place-content:center;justify-items:center;gap:2px;height:52px;font-size:clamp(10px,2.85vw,12px);line-height:1.1;white-space:nowrap;color:var(--dim);border-top:3px solid transparent}
 nav a[aria-current]{color:var(--ink);font-weight:600;border-color:var(--accent);background:var(--head)}
 
-.grid{columns:340px;column-gap:6px}
+.grid{columns:340px;column-gap:6px}.grid.fix{columns:auto}.cols{display:flex;gap:6px;align-items:flex-start}.cols>div{flex:1 1 0;min-width:0}
 /* Una colonna sola: niente impaginazione a colonne, che va rifatta a ogni prezzo. */
-@media(max-width:699px){.grid{columns:auto;display:flow-root}}
+@media(max-width:699px){.grid{columns:auto;display:flow-root}.grid>section{content-visibility:auto;contain-intrinsic-size:auto 320px}}
 section{background:var(--panel);border:1px solid var(--line);margin-bottom:6px}.grid section{break-inside:avoid}.wide{column-span:all}
 section>h2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0;padding:4px 10px;min-height:30px;background:var(--head);font-size:15px;font-weight:600}
 h2 small{font-weight:400;font-size:13px;color:var(--dim);text-align:end}

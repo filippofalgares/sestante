@@ -1,6 +1,6 @@
 import { VER, S, save, uid, cleanId, isX, isFx, isStock, label, ccyOf, cryptoParts, h, raw, safeUrl, num, price, pct, big, hm, hms, day, when, daysAgo, ymd, ago, exportData, importData, LOC, LANG, LANGS, setLang } from './store.js';
 import { api, candles, ecb, watch, spare, OLD, quotes, failed, bus, waiting, tdUsed, tdEta, testKeys, clearCache } from './api.js';
-import { newTheme, priceChart, compareChart, ratioChart, correlation, miniChart, IND, TF, TYPES, SCALES } from './charts.js';
+import { newTheme, frame, priceChart, compareChart, ratioChart, correlation, miniChart, IND, TF, TYPES, SCALES } from './charts.js';
 import { option, impliedVol, bond, bondYield } from './calc.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -19,14 +19,15 @@ export const cell = (id, f, cls = '') => {
 const range = id => h`<span class="rng" data-q="${id}" data-f="rng" role="img" aria-label="Posizione tra minimo e massimo"><i style="${quotes.get(id)?.h ? '' : 'display:none;'}left:${rngPos(quotes.get(id))}%"></i></span>`;
 const rngPos = q => q && q.h > q.l ? Math.max(0, Math.min(100, (q.p - q.l) / (q.h - q.l) * 100)) : 50;
 // Lampeggio di un prezzo che cambia: acceso e spento, non sfumato. Una sfumatura costringe a ridisegnare 60 volte al secondo.
+// Si spegne insieme ai prezzi successivi, nello stesso fotogramma; da solo soltanto se non ne arrivano.
 const lit = new Map(); let dark = 0;
 function unlit() {
-  dark = 0; const now = Date.now(); lit.forEach((t, e) => { if (now - t >= 240) { e.classList.remove('f1', 'f2'); lit.delete(e); } });
-  if (lit.size) dark = setTimeout(unlit, 120);
+  clearTimeout(dark); dark = 0; const now = Date.now(); lit.forEach((t, e) => { if (now - t >= 190) { e.classList.remove('f1', 'f2'); lit.delete(e); } });
+  if (lit.size) dark = setTimeout(unlit, 450);
 }
 // `ids` è un titolo o un insieme di titoli: una sola passata sulla pagina per tutti.
 export function paint(ids, root = document) {
-  const one = typeof ids === 'string';
+  const one = typeof ids === 'string'; if (!one && lit.size) unlit();
   for (const e of $$(one ? `[data-q="${ids}"]` : '[data-q]', root)) {
     const id = e.dataset.q; if (!one && !ids.has(id)) continue;
     const q = quotes.get(id), f = e.dataset.f;
@@ -37,7 +38,7 @@ export function paint(ids, root = document) {
     e.className = `${e.dataset.c || ''} ${f === 'pct' || f === 'chg' ? sgn(q.chg) : ''}`;
     if (f === 'p' && q.dir && old !== '–') { e.classList.add(q.dir > 0 ? 'f1' : 'f2'); lit.set(e, Date.now()); }
   }
-  if (lit.size && !dark) dark = setTimeout(unlit, 260);
+  if (lit.size && !dark) dark = setTimeout(unlit, 450);
 }
 
 const panel = (title, body, note = '', cls = '') => h`<section class="${cls}"><h2>${title}<small>${note}</small></h2>${body}</section>`;
@@ -130,9 +131,9 @@ const juicePanel = (t, kind) => h`${panel(t, raw('<div class="fj" id="fj"></div>
 
 export { $, $$, sgn, panel, wait, errBox, put, fill, pool, heat, kv, newsRows, IDX, WORLD, COMM, BONDS, SECT, CRY, UNI, FXP, NAMES };
 // Le schermate meno usate si caricano alla prima apertura.
-const lazy = (t, load, fn) => async (ctx, args) => {
+const lazy = (t, load, fn, slow) => async (ctx, args) => {
   ctx.title(t); ctx.el.innerHTML = panel(t, wait);
-  try { const m = await load(); if (ctx.alive()) await m[fn](ctx, args); }
+  try { const m = await load(); if (slow) await frame(); if (ctx.alive()) await m[fn](ctx, args); }
   catch (e) { console.error(e); if (ctx.alive()) ctx.el.innerHTML = panel(t, raw('<p class="err">Questa schermata non si è caricata. Controlla la connessione e riaprila.</p>')); }
 };
 // Riquadro con iniziali e nome, in cima a Funzioni e al profilo.
@@ -144,9 +145,24 @@ export function meCard(link = true) {
 }
 export const langButtons = () => h`<div class="tabs pad wrap" style="margin:0" translate="no">${Object.entries(LANGS).map(([k, n]) => h`<button type="button" data-lang="${k}" lang="${k}" aria-pressed="${k === LANG}">${n}</button>`)}</div>`;
 
+// Su schermi larghi il browser reimpagina tutte le colonne a ogni prezzo. Qui le colonne che ha scelto diventano fisse: stesso aspetto, molto meno lavoro.
+export function fixCols(ctx) {
+  const g = $('.grid', ctx.el); if (!g) return;
+  const run = () => {
+    if (!g.isConnected) return; g.querySelectorAll(':scope>.cols').forEach(c => c.replaceWith(...[...c.children].flatMap(x => [...x.children]))); g.classList.remove('fix'); if (innerWidth < 700) return;
+    const L = [...g.children], groups = []; let at = null;
+    L.map(e => [e, e.classList.contains('wide') ? null : e.offsetLeft]).forEach(([e, x]) => { if (x == null) return void (at = null); if (!at) groups.push(at = new Map()); (at.get(x) || at.set(x, []).get(x)).push(e); });
+    for (const m of groups) { const c = document.createElement('div'); c.className = 'cols'; m.values().next().value[0].before(c); for (const k of [...m.keys()].sort((a, b) => a - b)) { const d = document.createElement('div'); d.append(...m.get(k)); c.append(d); } }
+    g.classList.add('fix');
+  };
+  let t, w = g.clientWidth; const o = new ResizeObserver(() => { if (g.clientWidth === w) return; w = g.clientWidth; clearTimeout(t); t = setTimeout(run, 100); });
+  run(); o.observe(g); ctx.leave(() => { o.disconnect(); clearTimeout(t); }); return run;
+}
+
 export const views = {
   async mercati(ctx) {
     ctx.title('Mercati');
+    const was = i => { const e = 'prima' in ctx.el.dataset && $(i, ctx.el); return raw(e ? e.innerHTML : '<p class="note">Carico…</p>'); }, fx0 = was('#fx'), nw0 = was('#nw'); delete ctx.el.dataset.prima;
     ctx.el.innerHTML = h`<div class="grid">${keyBanner()}
       ${panel('Borsa USA', qTable(IDX), 'tramite ETF')}
       ${panel('Crypto', qTable(CRY), 'ultime 24 ore')}
@@ -154,9 +170,9 @@ export const views = {
       ${panel('Mondo', qTable(WORLD), 'ETF quotati a New York')}
       ${panel('Materie prime', qTable(COMM), 'tramite ETF')}
       ${panel('Obbligazioni', qTable(BONDS), 'tramite ETF')}
-      ${panel('Cambi', raw('<div id="fx"><p class="note">Carico…</p></div>'), raw('<span id="fxd">BCE</span>'))}
+      ${panel('Cambi', h`<div id="fx">${fx0}</div>`, raw('<span id="fxd">BCE</span>'))}
       ${panel('Borse', raw('<div id="ex"></div>'), 'ora locale')}
-      ${panel('Ultime notizie', raw('<div id="nw"><p class="note">Carico…</p></div>'), raw('<a href="#notizie">Tutte</a>'), 'wide')}</div>`;
+      ${panel('Ultime notizie', h`<div id="nw">${nw0}</div>`, raw('<a href="#notizie">Tutte</a>'), 'wide')}</div>`;
     ctx.want([...IDX, ...SECT, ...WORLD, ...COMM, ...BONDS, ...CRY]);
     const sec = () => {
       const r = SECT.map(id => ({ id, v: quotes.get(id)?.pct })), mx = Math.max(1, ...r.map(x => Math.abs(x.v || 0)));
@@ -164,10 +180,11 @@ export const views = {
       put(el, r.some(x => x.v != null) ? r.sort((a, b) => (b.v ?? -99) - (a.v ?? -99)).map(x => h`<a class="sector" href="${href(x.id)}"><span>${NAMES[x.id]}</span><span class="dv"><i class="${sgn(x.v)}" style="width:${Math.abs(x.v || 0) / mx * 49}%"></i></span><span class="r">${pct(x.v)}</span></a>`).join('') : h`<p class="note">${S.keys.fh ? 'Carico…' : 'Disponibile con la chiave Finnhub.'}</p>`);
     };
     sec(); ctx.live(sec);
+    const cols = fixCols(ctx);
     let us; const ex = () => { const e = $('#ex', ctx.el); if (e) e.innerHTML = exchanges(us) + '<p class="note">Orari standard, senza festività (tranne New York con chiave attiva).</p>'; };
     const st = () => api.status().then(r => { us = r; if (ctx.alive()) ex(); }, () => {});
     ex(); st(); ctx.every(30000, () => { ex(); st(); });
-    fill(ctx, '#fx', async () => { const r = await loadFx(OLD); if (ctx.alive()) $('#fxd', ctx.el).textContent = 'BCE, ' + day(r.date); return qTable(FXP.map(p => 'FX:' + p)); });
+    fill(ctx, '#fx', async () => { const r = await loadFx(OLD); if (ctx.alive()) $('#fxd', ctx.el).textContent = 'BCE, ' + day(r.date); return qTable(FXP.map(p => 'FX:' + p)); }).then(() => ctx.alive() && cols?.());
     const news = () => fill(ctx, '#nw', async () => newsRows(cleanNews(await api.news('general', 3)).slice(0, 8)));
     news(); ctx.every(60000, news); ctx.on('resume', news);
   },
@@ -458,13 +475,13 @@ export const views = {
     catch (e) { console.error(e); if (ctx.alive()) ctx.el.innerHTML = panel('Dashboard', raw('<p class="err">La dashboard non si è caricata. Controlla la connessione e riapri questa schermata.</p>')); }
   },
 
-  profilo: lazy('Profilo e lingua', () => import('./profilo.js'), 'profilo'), pac: lazy('PAC', () => import('./pac.js'), 'pac'), tassi: lazy('Tassi', () => import('./pro.js'), 'tassi'), spread: lazy('Spread', () => import('./pro.js'), 'spread'), strategie: lazy('Strategie con opzioni', () => import('./pro.js'), 'strategie'), rischio: lazy('Rischio di portafoglio', () => import('./pro.js'), 'rischio'), laboratorio: lazy('Laboratorio', () => import('./pro.js'), 'laboratorio'),
+  profilo: lazy('Profilo e lingua', () => import('./profilo.js'), 'profilo'), pac: lazy('PAC', () => import('./pac.js'), 'pac', true), tassi: lazy('Tassi', () => import('./pro.js'), 'tassi'), spread: lazy('Spread', () => import('./pro.js'), 'spread'), strategie: lazy('Strategie con opzioni', () => import('./pro.js'), 'strategie'), rischio: lazy('Rischio di portafoglio', () => import('./pro.js'), 'rischio'), laboratorio: lazy('Laboratorio', () => import('./pro.js'), 'laboratorio'),
   assistente: lazy('Assistente', () => import('./aiuto.js'), 'assistente'), condividi: lazy('Condividi', () => import('./aiuto.js'), 'condividi'), widget: lazy('Widget', () => import('./widget.js'), 'widget'), mini: lazy('Widget', () => import('./widget.js'), 'mini'), esporta: lazy('Dati per Excel', () => import('./aiuto.js'), 'esporta'), scuola: lazy('Scuola', () => import('./aiuto.js'), 'scuola'),
 
   // Il mappamondo si carica solo quando serve.
   async mappamondo(ctx, [place]) {
     ctx.title('Mappamondo'); ctx.el.innerHTML = panel('Mappamondo', wait);
-    try { const m = await import('./globe.js'); if (ctx.alive()) await m.start(ctx, place); }
+    try { const m = await import('./globe.js'); await frame(); if (ctx.alive()) await m.start(ctx, place); }
     catch (e) { console.error(e); if (ctx.alive()) ctx.el.innerHTML = panel('Mappamondo', raw('<p class="err">Il mappamondo non si è caricato. Controlla la connessione e riapri questa schermata.</p>')); }
   },
 

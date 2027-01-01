@@ -57,6 +57,8 @@ export function sar(b, st = .02, mx = .2) {
   });
 }
 export const TYPES = { candele: 'Candele', vuote: 'Candele vuote', heikin: 'Heikin Ashi', barre: 'Barre', linea: 'Linea', gradini: 'Gradini', area: 'Area', base: 'Sopra/sotto' };
+// Lascia disegnare la pagina prima di un lavoro lungo.
+export const frame = () => new Promise(r => { if (document.hidden) return r(); const t = setTimeout(r, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); })); });
 export const SCALES = { norm: 'Scala normale', log: 'Logaritmica', perc: 'Percentuale' };
 export const IND = { vol: 'Volumi', sma20: 'Media 20', sma50: 'Media 50', ema12: 'Media esp. 12', bb: 'Bollinger', vwap: 'VWAP', sar: 'SAR', rsi: 'RSI 14', macd: 'MACD', stoch: 'Stocastico', atr: 'ATR 14', obv: 'OBV' };
 const base = el => LC.createChart(el, {
@@ -88,6 +90,7 @@ export async function priceChart(el, legend, id, alive, old, before, prev) {
   const local = d => d.bars.map(b => ({ ...b, time: intraday ? tzShift(b.time) : b.time })), dig = v => isFx(id) ? (v >= 20 ? 3 : 5) : v >= 1 ? 2 : v >= .01 ? 4 : 8, volumes = d => d.bars.some(b => b.volume);
   const keyOf = d => [id, tf, S.chart.type, S.chart.scale, ind, S.theme, !!d.daily, volumes(d), dig(d.bars.at(-1).close)].join();
   if (prev?.key === keyOf(data)) { prev.set(data); return prev; }
+  if (!prev) { await frame(); if (!alive()) return null; }
   const bars = local(data), key = keyOf(data);
   // L'altezza giusta da subito: il grafico non si ridimensiona appena nato.
   const nPanes = 1 + ['vol', 'rsi', 'macd', 'stoch', 'atr', 'obv'].filter(k => ind.includes(k) && (!/vol|obv/.test(k) || volumes(data))).length; el.style.minHeight = 300 + (nPanes - 1) * 85 + 'px';
