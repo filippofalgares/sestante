@@ -1,6 +1,6 @@
 # Blackglass
 
-Terminale di mercato per iPhone e computer: una web app che si installa da Safari o da Chrome.
+Terminale di mercato per iPhone, Android, Windows e Mac: una web app che si installa dal browser.
 Nome, icona, grafica e comandi sono originali. Non è collegata a Bloomberg L.P.
 Fino alla versione 20 si chiamava Sestante: indirizzo, copie di sicurezza e dati salvati mantengono il vecchio nome interno, così continuano a funzionare.
 
@@ -14,8 +14,22 @@ Fino alla versione 20 si chiamava Sestante: indirizzo, copie di sicurezza e dati
    - FlyItalyADSB (https://flyitalyadsb.com/it/dati/api/): aerei e rotte sul mappamondo.
    - Claude (https://platform.claude.com/settings/keys), facoltativa e a consumo: conversazione libera con l'assistente.
 
-Le chiavi restano sul telefono. Inseriscile dall'app installata: Safari e l'app sulla Home hanno memorie separate.
+Le chiavi restano sul dispositivo. Inseriscile dall'app installata: Safari e l'app sulla Home hanno memorie separate.
 Crypto e cambi funzionano senza chiavi.
+
+## Installazione su Android
+
+1. Apri l'indirizzo in **Chrome** e premi **Installa** nella barra in basso. Se non compare: menu con i tre puntini, poi **Installa app** o **Aggiungi a schermata Home**.
+2. Apri Blackglass dalla nuova icona. Tenendola premuta si aprono subito Mercati, Portafoglio, Dashboard e Notizie.
+
+Le app installate dal browser non possono mettere widget nella Home di Android.
+
+## Installazione su Windows
+
+1. Apri l'indirizzo in **Microsoft Edge** o **Chrome** e premi **Installa l'app** nel menu a sinistra, oppure l'icona di installazione nella barra dell'indirizzo.
+2. Blackglass compare nel menu Start e si disinstalla come gli altri programmi.
+
+La pagina **Installa l'app** (`#installa`, in Funzioni) riconosce il dispositivo, mostra i passi per tutti e quattro i sistemi e il codice QR del link. `icons/qr.svg` punta all'indirizzo pubblicato qui: se pubblichi altrove, rifallo e cambia `QR` in `js/installa.js`.
 
 ## Installazione su Mac
 

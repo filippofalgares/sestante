@@ -2,6 +2,7 @@
 // Su iPhone questo file non viene caricato.
 import { S, save, hooks, label, isFx, h } from './store.js';
 import { api, bus, refreshQuotes } from './api.js';
+import { DEV, chiedi, installed } from './installa.js';
 import { GROUPS, cell, href, nameOf, paint, loadFx, cleanNews, newsRows, setTheme } from './views.js';
 
 const $ = s => document.querySelector(s), body = document.body, KEY = 'sestante.desk';
@@ -10,7 +11,6 @@ const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(pref)); } ca
 const MAIN = ['mercati', 'dashboard', 'lista', 'notizie', 'mappamondo', 'portafoglio'], plain = x => { try { return decodeURIComponent(x); } catch { return x; } }, hash = () => plain(location.hash || '#mercati');
 const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
 export const wide = matchMedia('(min-width:1000px) and (min-height:500px)');
-const installed = () => navigator.standalone || matchMedia('(display-mode:standalone)').matches;
 
 let app, sig = '', newsAt = 0;
 
@@ -39,18 +39,10 @@ function shape() { body.classList.toggle('nolist', !!pref.nolist); $('#wtog').se
 function dialog(title, html) {
   const d = $('#sheet'); d.innerHTML = h`<div class="in-d"><h2>${title}</h2>${html}<div class="acts"><button class="btn" data-close>Chiudi</button></div></div>`; if (!d.open) d.showModal();
 }
-const KEYS = [['⌘ K', 'Cerca un titolo o una funzione'], ['1 – 6', 'Apri Mercati, Dashboard, Lista, Notizie, Mappamondo, Portafoglio'], ['J / K', 'Titolo seguente o precedente della lista'], ['L', 'Mostra o nascondi la lista a destra'], ['T', 'Passa da Scuro a Chiaro'], ['?', 'Mostra le scorciatoie']];
+const CMD = /mac|iphone/.test(DEV) ? '⌘ K' : 'Ctrl K', KEYS = [[CMD, 'Cerca un titolo o una funzione'], ['1 – 6', 'Apri Mercati, Dashboard, Lista, Notizie, Mappamondo, Portafoglio'], ['J / K', 'Titolo seguente o precedente della lista'], ['L', 'Mostra o nascondi la lista a destra'], ['T', 'Passa da Scuro a Chiaro'], ['?', 'Mostra le scorciatoie']];
 const help = () => dialog('Scorciatoie da tastiera', h`<table class="keys"><tbody>${KEYS.map(([k, d]) => h`<tr><td translate="no"><kbd>${k}</kbd></td><td>${d}</td></tr>`)}</tbody></table>`);
 
-function install() {
-  const ua = navigator.userAgent, chromium = /Chrome|Edg/.test(ua), safari = !chromium && /Safari/.test(ua), pad = safari && navigator.maxTouchPoints > 1, ev = window.installEvent;
-  if (ev) { window.installEvent = null; ev.prompt(); return void ev.userChoice.then(shape, () => {}); }
-  const steps = pad ? ['Tocca Condividi, in alto a destra.', 'Scegli "Aggiungi alla schermata Home".', 'Apri Blackglass dalla nuova icona.']
-    : safari ? ['Nella barra dei menu in alto apri File.', 'Scegli "Aggiungi al Dock".', 'Conferma con Aggiungi, poi apri Blackglass dal Dock.']
-      : chromium ? ['Tocca l\'icona di installazione a destra nella barra dell\'indirizzo.', 'Se non la vedi, apri il menu con i tre puntini e cerca "Installa".', 'Conferma: Blackglass compare tra le applicazioni.']
-        : ['Questo browser non installa app web.', 'Apri questo indirizzo in Safari o Chrome.', 'Poi premi di nuovo "Installa sul computer".'];
-  dialog('Installa sul computer', h`<ol class="steps">${steps.map(s => h`<li>${s}</li>`)}</ol>${safari && !pad ? h`<p>Serve macOS Sonoma 14 o più recente. Con un Mac meno recente usa Chrome.</p>` : ''}<p>Liste, portafoglio e chiavi non passano da soli. Dopo l'installazione apri Profilo nell'app nuova e collega l'iPhone, oppure ripristina una copia.</p>`);
-}
+const install = () => window.installEvent ? chiedi().then(shape) : void (location.hash = '#installa');
 
 function step(n) {
   const ids = (S.lists[S.list] || S.lists[0]).ids; if (!ids.length) return; const m = hash().match(/^#titolo\/([^/]+)(\/.+)?/), at = m ? ids.indexOf(m[1]) : -1;
@@ -68,9 +60,9 @@ function key(e) {
 export function start(a) {
   if (app) return; app = a;
   $('#side').innerHTML = h`${GROUPS.map(([g, L]) => h`<h2>${g}</h2>${L.filter(f => !MAIN.includes(f.go.slice(1))).map(f => h`<a href="${f.go}" title="${f.d}">${f.n}</a>`)}`)}`;
-  $('#foot').innerHTML = h`<button id="inst">Installa sul computer</button><button id="khelp">Scorciatoie da tastiera</button>`;
+  $('#foot').innerHTML = h`<button id="inst">Installa l'app</button><button id="khelp">Scorciatoie da tastiera</button>`;
   $('#watch').innerHTML = h`<div id="wl"></div><div id="wn" hidden><h2>Ultime notizie</h2><div id="wnl"></div></div>`;
-  $('#inst').onclick = install; $('#khelp').onclick = help; $('#wtog').onclick = toggle;
+  $('#cmdk').textContent = CMD; document.documentElement.classList.toggle('ctrl', CMD[0] === 'C'); $('#inst').onclick = install; $('#khelp').onclick = help; $('#wtog').onclick = toggle;
   $('#watch').addEventListener('change', e => { if (e.target.id !== 'wsel') return; S.list = +e.target.value; save(); app.sync(); refreshQuotes(S.lists[S.list].ids, 20000, 1); if (/^#lista/.test(location.hash)) app.reload(); });
   hooks.desk = () => queueMicrotask(list); bus.addEventListener('synced', () => { sig = ''; list(); });
   addEventListener('keydown', key); addEventListener('hashchange', mark); addEventListener('appinstalled', shape);

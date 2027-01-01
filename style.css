@@ -210,3 +210,8 @@ nav a,#foot button,#wtog{transition:none}nav>a:not([aria-current]):hover,#side a
 .brs td:first-child{width:44%}.brs td:last-child{width:58px}.sb{margin:0;padding:10px 10px 2px;font-size:13px;font-weight:400;color:var(--dim)}.cm th{white-space:nowrap}.cm td{min-width:46px;border:1px solid var(--panel)}.cm tbody th{text-align:start}
 .lim{position:relative;display:block;height:8px;margin:6px 0 3px;border-radius:3px;background:var(--line);overflow:hidden}.lim i{display:block;height:100%;background:var(--up)}.lim i.mid{background:var(--s4)}.lim i.low{background:var(--down)}.lim::after{content:'';position:absolute;left:80%;top:0;bottom:0;width:2px;background:var(--ink)}
 @media(max-width:699px){.tt .kv,#t2 .kv{grid-template-columns:1fr}}.lines td.r small{white-space:nowrap}section .tabs button{background:var(--head)}#r0 .kv b,#t2 .kv b,.tt .kv b{flex:none}.lvl .ck{display:grid}@media(min-width:700px){.after{margin-top:10px}}
+
+/* Installazione */
+#ibar{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--panel);border-top:1px solid var(--line)}#ibar img{border-radius:8px}#ibar span{flex:1;min-width:0;line-height:1.25}#ibar small{display:block;color:var(--dim);font-size:13px}#ibar .btn{min-height:40px}#ibar .no{min-width:40px;padding:0}
+.qui{display:flex;align-items:center;gap:12px;padding:12px 10px}.qui img{border-radius:12px;border:1px solid var(--line)}.qui p{margin:0}.qui small{color:var(--dim);font-size:13px}.qr{display:block;width:172px;height:172px;margin:10px;border-radius:10px;background:#fff}
+@media(min-width:1000px) and (min-height:500px){#ibar{display:none}.ctrl #cmdk{width:54px;margin-left:-78px}.ctrl #qx{width:72px}.ctrl #q{padding-right:84px}}

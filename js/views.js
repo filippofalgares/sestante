@@ -475,7 +475,7 @@ export const views = {
     catch (e) { console.error(e); if (ctx.alive()) ctx.el.innerHTML = panel('Dashboard', raw('<p class="err">La dashboard non si è caricata. Controlla la connessione e riapri questa schermata.</p>')); }
   },
 
-  profilo: lazy('Profilo e lingua', () => import('./profilo.js'), 'profilo'), pac: lazy('PAC', () => import('./pac.js'), 'pac', true), tassi: lazy('Tassi', () => import('./pro.js'), 'tassi'), spread: lazy('Spread', () => import('./pro.js'), 'spread'), strategie: lazy('Strategie con opzioni', () => import('./pro.js'), 'strategie'), rischio: lazy('Risk management', () => import('./rischio.js'), 'rischio'), laboratorio: lazy('Laboratorio', () => import('./pro.js'), 'laboratorio'),
+  installa: lazy('Installa l\'app', () => import('./installa.js'), 'installa'), profilo: lazy('Profilo e lingua', () => import('./profilo.js'), 'profilo'), pac: lazy('PAC', () => import('./pac.js'), 'pac', true), tassi: lazy('Tassi', () => import('./pro.js'), 'tassi'), spread: lazy('Spread', () => import('./pro.js'), 'spread'), strategie: lazy('Strategie con opzioni', () => import('./pro.js'), 'strategie'), rischio: lazy('Risk management', () => import('./rischio.js'), 'rischio'), laboratorio: lazy('Laboratorio', () => import('./pro.js'), 'laboratorio'),
   assistente: lazy('Assistente', () => import('./aiuto.js'), 'assistente'), condividi: lazy('Condividi', () => import('./aiuto.js'), 'condividi'), widget: lazy('Widget', () => import('./widget.js'), 'widget'), mini: lazy('Widget', () => import('./widget.js'), 'mini'), esporta: lazy('Dati per Excel', () => import('./aiuto.js'), 'esporta'), scuola: lazy('Scuola', () => import('./aiuto.js'), 'scuola'),
 
   // Il mappamondo si carica solo quando serve.
@@ -504,7 +504,7 @@ export const views = {
   async impostazioni(ctx) {
     ctx.title('Impostazioni');
     const step = (n, host, url, id, v, d) => panel(n, h`<div class="pad"><p style="margin:0 0 10px">${d}</p><a class="btn" href="${url}" target="_blank" rel="noopener">Ottieni la chiave su ${host}</a></div><form class="f" data-key="${id}"><label class="l full">Chiave API<input class="in" id="k-${id}" type="password" value="${v}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label><button class="btn main">Salva e prova</button><button type="button" class="btn x" data-clr="${id}">Rimuovi</button></form><p class="note" id="r-${id}">${v ? 'Chiave salvata.' : 'Nessuna chiave salvata.'}</p>`);
-    ctx.el.innerHTML = h`<div class="grid">${panel('Versione', h`<div class="pad"><button class="btn" id="upd">Cerca aggiornamenti</button></div>`, h`<span id="ver">${VER}</span>`)}
+    ctx.el.innerHTML = h`<div class="grid">${panel('Versione', h`<div class="pad"><div class="acts" style="margin:0"><button class="btn" id="upd">Cerca aggiornamenti</button><a class="btn" href="#installa">Installa l'app</a></div></div>`, h`<span id="ver">${VER}</span>`)}
       ${panel('Lingua', langButtons(), h`<a href="#profilo" style="text-decoration:underline">Apri il profilo</a>`)}
       ${step('1. Azioni e notizie: Finnhub', 'finnhub.io', 'https://finnhub.io/register', 'fh', S.keys.fh, 'Quotazioni USA in tempo reale, notizie, bilanci, analisti e calendari. Registrati, copia la chiave dalla pagina iniziale e incollala qui.')}
       ${step('2. Grafici storici: Twelve Data', 'twelvedata.com', 'https://twelvedata.com/register', 'td', S.keys.td, 'Serve per i grafici di azioni e cambi. Senza, i grafici crypto funzionano comunque.')}
@@ -572,6 +572,7 @@ export const GROUPS = [
   ]],
   ['Strumenti e dati', [
     { n: 'Profilo e lingua', d: 'Dati personali, lingua, copia di sicurezza', go: '#profilo', k: 'profilo account lingua language idioma langue utente' },
+    { n: 'Installa l\'app', d: 'Android, Windows, iPhone e Mac', go: '#installa', k: 'installa installare scarica download android windows pc mac iphone app' },
     { n: 'Widget', d: 'Portafoglio e grafici sulla schermata Home e sul Mac', go: '#widget', k: 'widget widgets home finestra scrivania' },
     { n: 'Assistente', d: 'Fai una domanda in italiano', go: '#assistente', k: 'assistente chiedi domanda claude ai' },
     { n: 'Laboratorio', d: 'Prova una strategia sul passato', go: '#laboratorio', k: 'laboratorio backtest quantitativa quant' },

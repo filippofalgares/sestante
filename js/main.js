@@ -174,6 +174,9 @@ if (!MINI && localStorage.getItem('sestante.sync')) import('./sync.js').then(m =
 // A schermo pronto prepara in disparte grafici e schermate, così si aprono all'istante.
 if (!MINI) setTimeout(async () => { for (const f of [loadCharts, () => import('./dash.js'), () => import('./globe.js'), () => import('./pro.js'), () => import('./pac.js'), () => import('./rischio.js'), () => import('./aiuto.js'), () => import('./profilo.js')]) { await f().catch(() => {}); await new Promise(r => setTimeout(r, 250)); } }, 1200);
 
+// Su telefoni Android e finestre strette del computer un invito discreto a installare, finché non lo si chiude.
+if (!MINI) { const f = () => import('./installa.js').then(m => m.invita()).catch(() => {}); window.installEvent ? f() : addEventListener('installabile', f, { once: true }); }
+
 // ---- Versione nuova dell'app ----
 // Si scarica in disparte e si attiva da sola. All'avvio l'app si ricarica subito; se la stai usando compare un avviso.
 if ('serviceWorker' in navigator && isSecureContext) {
