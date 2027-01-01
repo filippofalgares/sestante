@@ -38,15 +38,21 @@ function dipingi(cv, w, tg, largo) {
 }
 const tela = (w, tg = w.s, x = '') => h`<div class="wc" style="width:${TAGLIE[tg][0]}px" translate="no"><canvas data-w="${w.k}" data-s="${tg}" role="img" ${raw(x)}></canvas></div>`;
 
+// ---- Scrivania del Mac: quali widget, di che misura e dove. Vale solo lì: iPhone e finestrelle non cambiano. ----
+const ANGOLI = { 'top left': 'In alto a sinistra', 'top right': 'In alto a destra', 'bottom left': 'In basso a sinistra', 'bottom right': 'In basso a destra' }, INGRANDISCI = { 75: 'Ridotto', 100: 'Normale', 125: 'Ingrandito', 150: 'Molto ingrandito' };
+const scriv = () => { const s = S.scrivania || {}; return { dove: ANGOLI[s.dove] ? s.dove : 'top left', z: INGRANDISCI[s.z] ? +s.z : 100, no: Array.isArray(s.no) ? s.no : [], s: s.s && typeof s.s === 'object' ? s.s : {} }; };
+const misura = (w, s) => MISURE[s.s[w.k]] ? s.s[w.k] : w.s;
+const sulMac = () => { const s = scriv(); return elenco().filter(w => !s.no.includes(w.k)).map(w => ({ ...w, s: misura(w, s) })); };
+
 // ---- Verso Scriptable ----
 const pezzi = async (...f) => (await Promise.all(f.map(n => fetch(`js/${n}.js`).then(r => { if (!r.ok) throw Error(n); return r.text(); })))).map(t => t.replace(/^import .*\n|^export /gm, ''));
 const codice = async () => { const [a, b, c] = await pezzi('disegno', 'raccolta', 'scriptable'); return `// Variables used by Scriptable.\n// These must be at the very top of the file. Do not edit.\n// icon-color: gray; icon-glyph: chart-line;\n${a}\n${b}\nconst BASE = ${JSON.stringify(traduci(TESTI_IOS))};\n${c}`; };
 // Indirizzo per Plash. I dati stanno dopo il #, parte che il browser non manda a nessun sito: restano sul Mac.
-const indirizzo = dove => new URL('scrivania.html', location.href).href + '#' + dove.replace(' ', '-') + '.' + btoa(invio()).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const invio = () => { const D = dati(), W = elenco().map(({ k, l, ...w }) => pieno({ ...w, l })).map(({ l, ...w }) => w), usati = new Set(W.flatMap(w => servono(w, D))); return JSON.stringify({ v: CODICE, th: S.theme, ...D, nomi: Object.fromEntries(Object.entries(D.nomi).filter(([i, n]) => usati.has(i) && n !== sigla(i))), k: { fh: S.keys.fh, td: S.keys.td }, w: W }).replace(/[^\x20-\x7e]|[&%+#?]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')); };
+const indirizzo = () => { const s = scriv(); return new URL('scrivania.html', location.href).href + '#' + s.dove.replace(' ', '-') + '-' + s.z + '.' + btoa(invio(sulMac())).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const invio = (L = elenco()) => { const D = dati(), W = L.map(({ k, l, ...w }) => pieno({ ...w, l })).map(({ l, ...w }) => w), usati = new Set(W.flatMap(w => servono(w, D))); return JSON.stringify({ v: CODICE, th: S.theme, ...D, nomi: Object.fromEntries(Object.entries(D.nomi).filter(([i, n]) => usati.has(i) && n !== sigla(i))), k: { fh: S.keys.fh, td: S.keys.td }, w: W }).replace(/[^\x20-\x7e]|[&%+#?]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')); };
 
 const NEGOZIO = 'https://apps.apple.com/app/scriptable/id1405459188', iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-const MAC = /Macintosh/.test(navigator.userAgent) && !iOS, PLASH = 'https://sindresorhus.com/plash', PLASH_V = 'https://sindresorhus.com/apps/older-versions', ANGOLI = { 'top right': 'In alto a destra', 'top left': 'In alto a sinistra', 'bottom right': 'In basso a destra', 'bottom left': 'In basso a sinistra' };
+const MAC = /Macintosh/.test(navigator.userAgent) && !iOS, PLASH = 'https://sindresorhus.com/plash', PLASH_V = 'https://sindresorhus.com/apps/older-versions';
 const opz = (o, v) => Object.entries(o).map(([k, n]) => h`<option value="${k}" ${k === v ? raw('selected') : ''}>${n}</option>`);
 const scritto = i => isX(i) ? (resolveId(sigla(i)) === i ? sigla(i) : i.slice(2)) : isStock(i) ? i : i.slice(3);
 
@@ -58,8 +64,8 @@ export async function widget(ctx, [pre]) {
     ${msg('Quando cambi posizioni, widget o tema tocca di nuovo "Invia i dati". È iOS a decidere quando aggiornare i widget, di solito ogni 15 minuti o più: per i prezzi al secondo apri l\'app.')}${msg('Funziona anche sulla schermata di blocco. Toccando il widget si apre la versione grande in Scriptable, perché iOS non sa aprire una web app da lì.')}`);
   const mac = panel(iOS ? 'Sul Mac' : 'Sul computer', h`${iOS ? msg('Finestrella: apri Blackglass sul Mac e premi "Apri in una finestra" sotto un widget. Si aggiorna dal vivo e la puoi tenere accanto alle altre finestre.') : raw('<ol class="steps"><li>Compila "Crea un widget" e premi "Crea il widget": compare in alto in questa pagina.</li><li>Sotto il widget premi "Apri in una finestra". Si aggiorna dal vivo e la puoi tenere accanto alle altre finestre.</li><li>Se è vuoto, in questa app mancano le posizioni o le chiavi: quelle dell\'iPhone non passano da sole.<br><a class="btn" href="#profilo">Collega l\'iPhone nel Profilo</a></li></ol>')}${iOS ? msg('Fisso sulla scrivania: apri questa pagina dal Mac e segui i passi per Plash.') : ''}`);
   const fisso = !MAC ? '' : panel('Fisso sulla scrivania del Mac', h`${msg('Plash è un\'app gratuita che mostra una pagina sulla scrivania, dietro le finestre. I widget girano sul Mac, senza iPhone.')}
-    <ol class="steps"><li>Installa Plash e aprilo.<br><a class="btn" href="${PLASH}" target="_blank" rel="noopener">Vai al sito di Plash</a><br>Se il Mac dice che serve un macOS più recente, scarica la versione adatta al tuo.<br><a class="btn" href="${PLASH_V}" target="_blank" rel="noopener">Versioni per Mac meno recenti</a></li><li>Scegli dove vuoi i widget e aggiungili.<br><select class="in" id="w-dove" aria-label="Angolo dello schermo" style="margin-top:6px">${opz(ANGOLI, 'top left')}</select><button class="btn main" id="w-mac">Aggiungi a Plash</button></li><li>Se non succede niente, premi il pulsante qui sotto. Poi fai clic sull'icona di Plash nella barra dei menu in alto, scegli <b translate="no">Add Website…</b> e incolla il link.<br><button class="btn" id="w-link">Copia il link</button></li></ol>
-    ${msg('Quando cambi posizioni, widget o tema, aggiungili di nuovo e togli da Plash il sito vecchio.')}${msg('Il link contiene le tue chiavi e posizioni: non mandarlo a nessuno.')}`);
+    <ol class="steps"><li>Installa Plash e aprilo.<br><a class="btn" href="${PLASH}" target="_blank" rel="noopener">Vai al sito di Plash</a><br>Se il Mac dice che serve un macOS più recente, scarica la versione adatta al tuo.<br><a class="btn" href="${PLASH_V}" target="_blank" rel="noopener">Versioni per Mac meno recenti</a></li><li>Scegli quali widget mostrare e di che misura.<div id="w-sel" class="w-scelte"></div></li><li>Scegli la posizione e quanto ingrandirli, poi aggiungili.<br><select class="in" id="w-dove" aria-label="Angolo dello schermo" style="margin-top:6px">${opz(ANGOLI, scriv().dove)}</select><select class="in" id="w-zoom" aria-label="Ingrandimento" style="margin-top:6px">${opz(INGRANDISCI, String(scriv().z))}</select><button class="btn main" id="w-mac">Aggiungi a Plash</button></li><li>Se non succede niente, premi il pulsante qui sotto. Poi fai clic sull'icona di Plash nella barra dei menu in alto, scegli <b translate="no">Add Website…</b> e incolla il link.<br><button class="btn" id="w-link">Copia il link</button></li></ol>
+    ${msg('Quando cambi qualcosa premi di nuovo "Aggiungi a Plash" e togli da Plash il sito vecchio.')}${msg('Il link contiene le tue chiavi e posizioni: non mandarlo a nessuno.')}`);
   ctx.el.innerHTML = h`<div id="w-el"></div><div class="grid">${panel('Crea un widget', raw('<div id="w-f"></div>'))}${iOS ? [iphone, mac] : [fisso, mac, iphone]}</div>`;
   const tutti = () => [...elenco(), { ...B, k: 'bozza' }];
   const disegnaTutti = () => { if (!ctx.alive()) return; const m = new Map(tutti().map(w => [w.k, w])); $$('canvas[data-w]', ctx.el).forEach(c => { const w = m.get(c.dataset.w); if (w) dipingi(c, w, c.dataset.s); }); };
@@ -67,6 +73,7 @@ export async function widget(ctx, [pre]) {
   const mostra = () => {
     const L = elenco(), finestra = !iOS && innerWidth > 700, sopra = finestra && 'documentPictureInPicture' in window;
     $('#w-el').innerHTML = L.length ? h`<div class="wg">${L.map(w => h`<section><h2><span translate="no">${w.n}</span><small>${w.n === tr(TIPI[w.t]) ? '' : TIPI[w.t]}</small></h2>${tela(w, w.s, 'data-apri style="cursor:pointer"')}<div class="acts">${finestra ? h`<button class="btn main" data-fin="${w.k}">Apri in una finestra</button>` : ''}${sopra ? h`<button class="btn" data-pip="${w.k}">Sempre in primo piano</button>` : ''}<button class="btn" data-mod="${w.k}">Modifica</button><button class="btn x" data-via="${w.k}">Togli</button></div></section>`)}</div>` : String(h`<section>${msg('Nessun widget. Creane uno qui sotto.')}</section>`);
+    if (MAC) { const s = scriv(); $('#w-sel').innerHTML = L.length ? L.map(w => h`<div><label><input type="checkbox" data-si="${w.k}" ${s.no.includes(w.k) ? '' : raw('checked')}><span translate="no">${w.n}</span></label><select class="in" data-mis="${w.k}" aria-label="${tr('Misura')}: ${w.n}">${opz(MISURE, misura(w, s))}</select></div>`).join('') : String(msg('Nessun widget. Creane uno qui sotto.')); }
     if (iOS) $('#w-nomi').textContent = L.map(w => w.n).join(', ') || '–';
   };
   const modulo = () => {
@@ -85,14 +92,18 @@ export async function widget(ctx, [pre]) {
     const L = elenco(), base = (B.n || (B.t === 'titolo' ? scritto(B.id) : B.t === 'lista' ? lista(B)?.name : tr(TIPI[B.t]))).slice(0, 20); let n = base, i = 2; while (L.some(w => w.k !== B.k && w.n.toLowerCase() === n.toLowerCase())) n = `${base} ${i++}`;
     const w = pulisci({ ...B, n, k: B.k || 'w' + Date.now().toString(36) }), p = L.findIndex(x => x.k === B.k); p >= 0 ? L[p] = w : L.push(w); S.widgets = L; save(); ctx.toast(p >= 0 ? 'Widget modificato.' : 'Widget creato.'); B = nuova('dashboard'); mostra(); modulo(); carica(); ctx.el.scrollTop = 0;
   };
+  if (MAC) $('#w-sel').closest('section').addEventListener('change', () => {
+    const L = elenco(), s = {}; $$('[data-mis]', $('#w-sel')).forEach(x => { if (L.find(w => w.k === x.dataset.mis)?.s !== x.value) s[x.dataset.mis] = x.value; });
+    S.scrivania = { dove: $('#w-dove').value, z: +$('#w-zoom').value, no: $$('[data-si]', $('#w-sel')).filter(x => !x.checked).map(x => x.dataset.si), s }; save();
+  });
   $('#w-inv')?.addEventListener('click', e => { e.currentTarget.href = 'scriptable:///run/Blackglass?dati=' + encodeURIComponent(invio()); });
   ctx.click(async t => {
     const b = t.closest('button,canvas'); if (!b) return; const di = k => elenco().find(w => w.k === k);
     if (b.id === 'w-cod') { try { testo ??= await codice(); await navigator.clipboard.writeText(testo); ctx.toast('Codice copiato. Ora incollalo in Scriptable.'); } catch { ctx.toast('Non riesco a copiare. Riprova.'); } return; }
     if (b.id === 'w-dat') { try { await navigator.clipboard.writeText(invio()); ctx.toast('Dati copiati. Ora apri Scriptable e avvia lo script.'); } catch { ctx.toast('Non riesco a copiare. Riprova.'); } return; }
     if (b.id === 'w-mac' || b.id === 'w-link') {
-      if (!elenco().length) return ctx.toast('Nessun widget. Creane uno qui sotto.');
-      const u = indirizzo($('#w-dove').value); if (b.id === 'w-mac') return void (location.href = `plash:add?url=${encodeURIComponent(u)}&title=Blackglass`);
+      if (!sulMac().length) return ctx.toast(elenco().length ? 'Scegli almeno un widget.' : 'Nessun widget. Creane uno qui sotto.');
+      const u = indirizzo(); if (b.id === 'w-mac') return void (location.href = `plash:add?url=${encodeURIComponent(u)}&title=Blackglass`);
       try { await navigator.clipboard.writeText(u); ctx.toast('Link copiato. Ora incollalo in Plash.'); } catch { ctx.toast('Non riesco a copiare il link. Riprova.'); } return;
     }
     if (b.id === 'w-ann') { B = nuova('dashboard'); modulo(); return carica(); }

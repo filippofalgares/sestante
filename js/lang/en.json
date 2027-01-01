@@ -1949,5 +1949,14 @@
 "Link copied. Now paste it into Plash.",
 "I can't copy the link. Try again.",
 "If the Mac says a newer macOS is required, download the version that suits yours.",
-"Versions for older Macs"
+"Versions for older Macs",
+"Choose which widgets to show and their size.",
+"Choose the position and the zoom, then add them.",
+"Zoom",
+"Reduced",
+"Normal",
+"Enlarged",
+"Extra large",
+"Choose at least one widget.",
+"When you change something press \"Add to Plash\" again and remove the old site from Plash."
 ]
