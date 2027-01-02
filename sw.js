@@ -1,7 +1,7 @@
 // I file dell'app si leggono dalla copia sul dispositivo: l'apertura non aspetta la rete.
 // Una versione nuova si scarica in disparte e si attiva da sola appena è completa: l'app la mostra alla riapertura o con "Aggiorna".
 // Le risposte delle fonti dati non passano mai da qui.
-const V = 'sestante-48';
+const V = 'sestante-49';
 // File grandi che non cambiano quasi mai, con l'impronta del contenuto: se la versione precedente ha già quella giusta si copiano da lì.
 // Dopo averne cambiato uno va aggiornata la sua impronta (le prime 10 cifre di sha256).
 const FIX = { 'vendor/lightweight-charts.js': 'bcdca2a528', 'vendor/geo.js': '0c07085eb2', 'vendor/mondo-110.json': '2516c91586', 'vendor/mondo-50.json': '04342cdc1e', 'vendor/aeroporti.txt': 'fe26ab9f49', 'fonts/plex-400.woff2': '01ea99ae98', 'fonts/plex-600.woff2': '4cee48b9fb', 'icons/180.png': '375b0c6558', 'icons/192.png': 'e332d90ab0', 'icons/512.png': '3624bc5e44', 'icons/qr.svg': 'de0795f5ce', 'icons/s-mercati.png': '7d39bf37a7', 'icons/s-portafoglio.png': '204adc6aea', 'icons/s-dashboard.png': '6e22f4b2fd', 'icons/s-notizie.png': '09c386db78' };
