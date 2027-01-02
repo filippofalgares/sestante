@@ -17,9 +17,10 @@ function decode(s, prec, out) {
 }
 const len = (p, i) => { const c = Math.cos(p[i + 1] * Math.PI / 180); return Math.hypot((p[i + 2] - p[i]) * c, p[i + 3] - p[i + 1]); };
 
-async function transit({ url, page, prec }) {
-  const d = await get(url, page), by = new Map();
-  for (const x of d) { const kind = RAIL[x.mode], t = x.trips?.[0]; if (!kind || !t || !x.polyline) continue; const a = by.get(t.tripId); a ? a.push(x) : by.set(t.tripId, [x]); }
+// Più indirizzi: il mondo è chiesto a pezzi, perché il servizio rifiuta le risposte troppo grandi. I viaggi a cavallo di due pezzi arrivano due volte.
+async function transit({ urls, page, prec }) {
+  const d = (await Promise.all(urls.map(u => get(u, page)))).flat(), by = new Map(), dup = new Set();
+  for (const x of d) { const kind = RAIL[x.mode], t = x.trips?.[0]; if (!kind || !t || !x.polyline) continue; if (urls.length > 1) { const k = t.tripId + x.departure + x.from?.stopId; if (dup.has(k)) continue; dup.add(k); } const a = by.get(t.tripId); a ? a.push(x) : by.set(t.tripId, [x]); }
   const n = [...by.values()].reduce((s, a) => s + a.length, 0), kind = new Uint8Array(n), live = new Uint8Array(n), late = new Int16Array(n), dep = new Float64Array(n), arr = new Float64Array(n), end = new Float64Array(n), off = new Uint32Array(n + 1), pts = [], cum = [], id = [], name = [], from = [], to = [];
   let i = 0;
   for (const [trip, a] of by) {

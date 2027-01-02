@@ -230,7 +230,8 @@ export async function start(ctx, place) {
   async function load(k, job, keep) {
     const s = src[k]; s.busy = true; s.last = Date.now(); say();
     try { const v = await ask(job); s.err = null; s.tries = 0; keep(v); if (ctx.alive()) { vehicles(); if (k === 'transit') paint(); } }
-    catch (e) { if (e === 'troppi' && (s.win > 5 && s.lv > 4 || s.lv > 5)) { if (s.win > 5) s.most = Math.max(5, s.win >> 1); else s.cap = s.lv - 1; s.free = Date.now() + 2 * MIN; s.busy = false; return ctx.alive() && due(); } s.err = e; s.tries = (s.tries || 0) + 1; s.stop = Date.now() + (e === 'limite' ? 10 * MIN : Math.min(5 * MIN, 4000 * 2 ** (s.tries - 1))); }
+    catch (e) { if (e === 'troppi' && s.lv === 4 && s.win > 1) { s.most = s.win >> 1; s.free = Date.now() + 2 * MIN; s.busy = false; return ctx.alive() && due(); }
+      if (e === 'troppi' && (s.win > 5 && s.lv > 4 || s.lv > 5)) { if (s.win > 5) s.most = Math.max(5, s.win >> 1); else s.cap = s.lv - 1; s.free = Date.now() + 2 * MIN; s.busy = false; return ctx.alive() && due(); } s.err = e; s.tries = (s.tries || 0) + 1; s.stop = Date.now() + (e === 'limite' ? 10 * MIN : Math.min(5 * MIN, 4000 * 2 ** (s.tries - 1))); }
     s.busy = false; if (ctx.alive()) { say(); due(); }
   }
   // ---- Aerei: una richiesta alla volta, entro 30 al minuto ----
@@ -260,6 +261,7 @@ export async function start(ctx, place) {
       <form class="f" id="gkf" style="grid-template-columns:1fr auto"><label class="l">Chiave<input class="in" id="gkv" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label><button class="btn main" style="align-self:end">Attiva</button></form></section>`;
     $('#gkf').onsubmit = e => { e.preventDefault(); const v = $('#gkv').value.replace(/\s/g, ''); if (!v) return; $('#gkv').blur(); S.keys.fa = v; save(); Object.assign(src.sky, { err: null, stop: 0, tries: 0 }); seenAt.clear(); keyBox(); due(); say(); };
   }
+  const WORLD2 = [{ s: -60, n: 80, w: -179.9, e: 35 }, { s: -60, n: 80, w: 35, e: 179.9 }]; // un solo riquadro supera il massimo di viaggi del servizio
   // Decide che cosa serve per la vista attuale, senza superare le quote gratuite.
   function due() {
     if (!ctx.alive() || document.hidden || moving) return; const t = Date.now(), free = k => !src[k].busy && t > (src[k].stop || 0) && src[k].on.some(l => G.on[l]);
@@ -267,10 +269,10 @@ export async function start(ctx, place) {
     if (free('transit')) {
       const v = view(1.4), area = (v.n - v.s) * (v.e - v.w), s = src.transit; if (t > (s.free || 0)) { s.cap = 8; s.most = 99; }
       const lv = !now.world || !flat(v) || area > 1500 ? 4 : Math.min(s.cap, area > 250 ? 6 : area > 40 ? 7 : 8), T = lv === 4 ? now.world : now.near, need = lv > 4 && G.fast ? pace()[1] : 5, ok = T && T.lv >= lv && inside(T.box) && (lv === 4 || T.need >= need);
-      if ((!ok || t - T.got > (lv === 4 ? 4 : Math.min(6, Math.max(3, T.win * .3))) * MIN) && t - (s.last || 0) > 3000) {
-        const b = lv === 4 ? { s: -60, n: 80, w: -179.9, e: 179.9 } : v, prec = { 4: 2, 6: 3, 7: 3, 8: 4 }[lv]; s.lv = lv; s.win = lv === 4 ? 6 : Math.min(need, s.most); const win = s.win, iso = x => new Date(x).toISOString().slice(0, 19) + 'Z';
-        const q = new URLSearchParams({ zoom: lv, min: `${b.s.toFixed(3)},${b.w.toFixed(3)}`, max: `${b.n.toFixed(3)},${b.e.toFixed(3)}`, startTime: iso(t - MIN), endTime: iso(t + win * MIN), precision: prec });
-        load('transit', { job: 'transit', url: 'https://api.transitous.org/api/v5/map/trips?' + q, page: location.origin + location.pathname, prec }, r => { r.got = Date.now(); r.lv = lv; r.win = win; r.need = need; if (lv === 4) now.world = r; else { r.box = b; now.near = r; } });
+      if ((!ok || t - T.got > (lv === 4 ? Math.min(4, T.win) : Math.min(6, Math.max(3, T.win * .3))) * MIN) && t - (s.last || 0) > 3000) {
+        const b = v, prec = { 4: 2, 6: 3, 7: 3, 8: 4 }[lv]; s.lv = lv; s.win = Math.min(lv === 4 ? 6 : need, s.most); const win = s.win, iso = x => new Date(x).toISOString().slice(0, 19) + 'Z';
+        const ask1 = b => 'https://api.transitous.org/api/v5/map/trips?' + new URLSearchParams({ zoom: lv, min: `${b.s.toFixed(3)},${b.w.toFixed(3)}`, max: `${b.n.toFixed(3)},${b.e.toFixed(3)}`, startTime: iso(t - MIN), endTime: iso(t + win * MIN), precision: prec });
+        load('transit', { job: 'transit', urls: (lv === 4 ? WORLD2 : [b]).map(ask1), page: location.origin + location.pathname, prec }, r => { r.got = Date.now(); r.lv = lv; r.win = win; r.need = need; if (lv === 4) now.world = r; else { r.box = b; now.near = r; } });
       }
     }
     if (free('ships') && t - (now.ships?.got || 0) > MIN && t - (src.ships.last || 0) > 5000) load('ships', { job: 'ships', url: 'https://meri.digitraffic.fi/api/ais/v1/locations' }, r => { r.got = Date.now(); now.ships = r; });
