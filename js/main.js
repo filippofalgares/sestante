@@ -119,6 +119,7 @@ function interpret(text) {
   if (/\?\s*$/.test(text) || (w.length > 2 && !f && text !== text.toUpperCase())) return '#assistente/' + encodeURIComponent(text.trim());
   if (f) return ['#avvisi', '#portafoglio', '#opzioni', '#strategie', '#laboratorio', '#condividi', '#pac', '#widget', '#valutazione', '#stagionalita', '#diario', '#prezzi'].includes(f.go) && w[1] ? f.go + '/' + encodeURIComponent(resolveId(w[1])) : ['#confronto', '#coppia'].includes(f.go) && w[1] ? f.go + '/' + w.slice(1, 5).map(x => encodeURIComponent(resolveId(x))).join('/') : f.go;
   if (TAB_WORDS[w[1]]) return href(resolveId(w[0]), TAB_WORDS[w[1]]);
+  const g = w.length === 2 && FUNCS.find(f => ['#prezzi', '#valutazione', '#stagionalita'].includes(f.go) && f.k.split(' ').includes(w[1])); if (g) return g.go + '/' + encodeURIComponent(resolveId(w[0]));
   if (w.length === 1 && TAB_WORDS[w[0]] && S.recent.some(isStock)) return href(w[0] === 'book' ? S.recent.find(isX) || 'X:BTCUSDT' : S.recent.find(isStock), TAB_WORDS[w[0]]);
   if (w.length > 1 && w.length < 5 && w.every(x => x.length < 13) && text === text.toUpperCase()) return '#confronto/' + w.map(x => encodeURIComponent(resolveId(x))).join('/');
   return w.length === 1 && resolveId(w[0]) ? href(resolveId(w[0])) : null;
