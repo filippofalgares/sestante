@@ -1,4 +1,5 @@
 {
+ "invito": "Want to try it? Follow the page and comment LINK: I'll send it to your DMs.",
  "schermate": {
   "grafico": "titolo/AAPL",
   "rischio": "rischio",
@@ -12,23 +13,26 @@
   "volatilita": "dashboard/volatilita",
   "mercati": "mercati",
   "portafoglio": "portafoglio",
-  "crypto": "crypto"
+  "crypto": "crypto",
+  "chiavi": "chiavi"
  },
  "fine": {
   "d": 3.2,
-  "t": "Mercati, rischio e mappamondo.<br>Gratis, dal browser.",
-  "s": "Con due chiavi gratuite i prezzi sono in tempo reale.<br>Dati di esempio. Non è un consiglio finanziario."
+  "t": "Markets, risk and a live globe.<br>Free, in your browser.",
+  "s": "Two free keys unlock real-time prices.<br>Sample data. Not financial advice.",
+  "b": "Comment LINK",
+  "i": "Follow the page and I'll DM it to you"
  },
  "reel": {
   "treni": {
-   "testo": "Ogni punto giallo è un treno, calcolato dagli orari ufficiali e in parte dai dati dal vivo. Nella stessa app trovi anche azioni, crypto e rischio del portafoglio.\nLink in bio.\n#mappa #treni #finanza #app",
+   "testo": "Every yellow dot is a train, placed from official timetables and partly from live data. The same app also has stocks, crypto and portfolio risk.\n#trains #map #finance #app",
    "musica": 0,
    "scene": [
     {
      "d": 3.2,
      "l": [
-      "Ogni punto giallo",
-      "è un treno."
+      "Every yellow dot",
+      "is a train."
      ],
      "src": "g",
      "g0": 0,
@@ -37,33 +41,33 @@
     {
      "d": 3.3,
      "l": [
-      "Migliaia di treni,",
-      "in tutto il mondo."
+      "Thousands of trains,",
+      "all over the world."
      ],
-     "s": "Posizioni calcolate dagli orari, in parte dal vivo",
      "src": "g",
      "g0": 64,
      "gv": 20,
      "z0": 1,
      "z1": 1.35,
-     "o": "50% 47%"
+     "o": "50% 47%",
+     "s": "Placed from timetables, partly live"
     },
     {
      "d": 2.8,
      "l": [
-      "Stessa app:",
-      "i mercati."
+      "Same app:",
+      "the markets."
      ],
-     "s": "Azioni, fondi, crypto e cambi",
      "src": "grafico",
      "y0": 0,
-     "y1": 0
+     "y1": 0,
+     "s": "Stocks, funds, crypto and currencies"
     },
     {
      "d": 2.8,
      "l": [
-      "E il rischio",
-      "del portafoglio."
+      "And your",
+      "portfolio risk."
      ],
      "src": "rischio",
      "y0": 0,
@@ -72,15 +76,15 @@
    ]
   },
   "rischio": {
-   "testo": "Quanto può perdere un portafoglio in un giorno? Blackglass lo stima su un anno di prezzi e lo prova contro crisi come il 2008. Nel video: portafoglio di esempio.\nLink in bio. Non è un consiglio finanziario.\n#investimenti #rischio #portafoglio #finanzapersonale",
+   "testo": "How much could a portfolio lose in one day? Blackglass estimates it from a year of prices and tests it against crises like 2008. The video shows a sample portfolio.\nNot financial advice.\n#investing #risk #portfolio #personalfinance",
    "musica": 1,
    "scene": [
     {
      "d": 3,
      "l": [
-      "Quanto può perdere",
-      "un portafoglio",
-      "in un giorno?"
+      "How much could",
+      "a portfolio lose",
+      "in one day?"
      ],
      "src": "rischio",
      "y0": 0
@@ -88,52 +92,51 @@
     {
      "d": 3,
      "l": [
-      "Un livello",
-      "da 1 a 7."
+      "A level",
+      "from 1 to 7."
      ],
-     "s": "Calcolato su un anno di prezzi",
      "src": "rischio",
      "y0": 0,
      "y1": 330,
      "z0": 1,
-     "z1": 1.12
+     "z1": 1.12,
+     "s": "Based on one year of prices"
     },
     {
      "d": 3,
      "l": [
-      "La perdita",
-      "possibile, in euro."
+      "The possible loss,",
+      "in euros."
      ],
-     "s": "In un giorno e in dieci",
      "src": "rischio",
      "y0": 330,
      "y1": 1290,
-     "w": 0.1
+     "w": 0.1,
+     "s": "Over one day and ten days"
     },
     {
      "d": 3.2,
      "l": [
-      "E se tornasse",
-      "il 2008?"
+      "What if 2008",
+      "happened again?"
      ],
-     "s": "Prove di stress ispirate alle crisi passate",
      "src": "rischio",
      "y0": 1290,
      "y1": 1800,
-     "w": 0.1
+     "w": 0.1,
+     "s": "Stress tests inspired by past crises"
     }
    ]
   },
   "cara": {
-   "testo": "Un prezzo alto non vuol dire per forza caro. Confronta il P/E di oggi con il suo passato, poi fai la tua stima. Dati al 31 dicembre 2026.\nLink in bio. Non è un consiglio finanziario.\n#azioni #apple #borsa #valutazione",
+   "testo": "A high price doesn't always mean expensive. Compare today's P/E with its own past, then make your own estimate. Data as of 31 December 2026.\nNot financial advice.\n#stocks #apple #valuation #investing",
    "musica": 2,
    "scene": [
     {
      "d": 2.9,
      "l": [
-      "Apple è cara",
-      "o è il suo prezzo",
-      "normale?"
+      "Is Apple expensive,",
+      "or is this normal?"
      ],
      "src": "grafico",
      "y0": 0,
@@ -142,37 +145,37 @@
     {
      "d": 3.3,
      "l": [
-      "Confrontala",
-      "con il suo passato."
+      "Compare it",
+      "with its own past."
      ],
-     "s": "P/E nel tempo",
      "src": "pe",
      "y0": 0,
-     "y1": 760
+     "y1": 760,
+     "s": "P/E over time"
     },
     {
      "d": 3.4,
      "l": [
-      "Poi fai",
-      "la tua stima."
+      "Then make",
+      "your own estimate."
      ],
-     "s": "Cambi le ipotesi, cambia il risultato",
      "src": "valutazione",
      "y0": 0,
-     "y1": 1180
+     "y1": 1180,
+     "s": "Change the assumptions, change the result"
     }
    ]
   },
   "pac": {
-   "testo": "1.000 € all'inizio e 200 € al mese per 20 anni: una simulazione con costi, tasse e inflazione, anche se va male. I rendimenti sono ipotesi, non promesse.\nLink in bio.\n#pac #etf #risparmio #finanzapersonale",
+   "testo": "€1,000 to start and €200 a month for 20 years: a simulation with costs, taxes and inflation, including if things go badly. Returns are assumptions, not promises. Tax rates are Italian and you can change them.\n#investing #etf #savings #personalfinance",
    "musica": 0,
    "scene": [
     {
      "d": 3,
      "l": [
-      "200 € al mese",
-      "per 20 anni.",
-      "Quanto fanno?"
+      "€200 a month",
+      "for 20 years.",
+      "What do you get?"
      ],
      "src": "pac",
      "y0": 0
@@ -180,37 +183,38 @@
     {
      "d": 3.4,
      "l": [
-      "Contano anche",
-      "costi e tasse."
+      "Costs and taxes",
+      "matter too."
      ],
-     "s": "E l’inflazione. Tutte le ipotesi le scegli tu",
      "src": "pac",
      "y0": 0,
-     "y1": 1130
+     "y1": 1130,
+     "s": "And inflation. You choose every assumption"
     },
     {
      "d": 3.4,
      "l": [
-      "E se va male?"
+      "What if it",
+      "goes badly?"
      ],
-     "s": "Tre scenari simulati, non una promessa",
      "src": "pac",
      "y0": 1130,
      "y1": 1800,
-     "w": 0.2
+     "w": 0.2,
+     "s": "Three simulated scenarios, not a promise"
     }
    ]
   },
   "bitcoin": {
-   "testo": "200 $ al mese in Bitcoin per 5 anni: 12.000 $ versati, 12.640 $ dopo le tasse. In mezzo, un momento a -48,5%. Prezzi al 2 gennaio 2027.\nIl passato non garantisce il futuro. Link in bio.\n#bitcoin #pac #crypto #investimenti",
+   "testo": "$200 a month in Bitcoin for 5 years: $12,000 paid in, about $12,650 after Italian tax. Along the way, a moment at -48.5%. Prices as of 2 January 2027.\nThe past doesn't guarantee the future.\n#bitcoin #dca #crypto #investing",
    "musica": 1,
    "scene": [
     {
      "d": 3,
      "l": [
-      "200 $ al mese",
+      "$200 a month",
       "in Bitcoin,",
-      "per 5 anni."
+      "for 5 years."
      ],
      "src": "passato",
      "y0": 0
@@ -218,61 +222,61 @@
     {
      "d": 3.6,
      "l": [
-      "Versati 12.000 $,",
-      "oggi 12.640 $."
+      "Paid in $12,000,",
+      "now about $12,650."
      ],
-     "s": "Dopo le tasse. Nel momento peggiore: −48,5%",
      "src": "passato",
      "y0": 0,
      "y1": 780,
-     "w": 0.2
+     "w": 0.2,
+     "s": "After Italian tax. Worst moment: −48.5%"
     },
     {
      "d": 3.4,
      "l": [
-      "Meglio a rate",
-      "o tutto subito?"
+      "Monthly",
+      "or all at once?"
      ],
-     "s": "Prezzi al 2 gennaio 2027. Il passato non garantisce il futuro",
      "src": "passato",
      "y0": 780,
      "y1": 1700,
-     "w": 0.3
+     "w": 0.3,
+     "s": "Prices as of 2 January 2027. The past doesn’t guarantee the future"
     }
    ]
   },
   "parole": {
-   "testo": "Beta, cedola, duration. Quale parola della finanza non hai mai capito? Scrivila nei commenti.\nIl glossario è dentro l'app, link in bio.\n#educazionefinanziaria #finanza #borsa #glossario",
+   "testo": "Beta, coupon, duration. Which finance word have you never understood? Tell me in the comments.\nThe glossary is inside the app.\n#financialliteracy #finance #stocks #investing101",
    "musica": 2,
    "scene": [
     {
      "d": 3,
      "l": [
-      "Beta. Cedola.",
+      "Beta. Coupon.",
       "Duration.",
-      "Cosa vuol dire?"
+      "What do they mean?"
      ],
-     "src": "tassi",
+     "src": "rischio",
      "y0": 0,
-     "y1": 900
+     "y1": 330
     },
     {
      "d": 4.2,
      "l": [
-      "Ogni parola,",
-      "spiegata semplice."
+      "Every word,",
+      "made simple."
      ],
-     "s": "Il glossario è dentro l’app",
      "src": "glossario",
      "y0": 0,
      "y1": 1750,
-     "w": 0.5
+     "w": 0.5,
+     "s": "The glossary is inside the app"
     },
     {
      "d": 2.9,
      "l": [
-      "Poi provi",
-      "le funzioni vere."
+      "Then try",
+      "the real tools."
      ],
      "src": "funzioni",
      "y0": 0,
@@ -281,14 +285,14 @@
    ]
   },
   "volatilita": {
-   "testo": "Quanti scossoni si aspetta il mercato su Bitcoin? Qui lo vedi in 3D, dalle opzioni. Dati al 2 gennaio 2027.\nLink in bio. Non è un consiglio finanziario.\n#volatilita #opzioni #bitcoin #trading",
+   "testo": "How much does the market expect Bitcoin to swing? See it in 3D, straight from option prices. Data as of 2 January 2027.\nNot financial advice.\n#volatility #options #bitcoin #trading",
    "musica": 0,
    "scene": [
     {
      "d": 3.2,
      "l": [
-      "La paura",
-      "del mercato, in 3D."
+      "Market fear,",
+      "in 3D."
      ],
      "src": "volatilita",
      "y0": 0,
@@ -297,27 +301,118 @@
     {
      "d": 3.3,
      "l": [
-      "Più è alta,",
-      "più scossoni",
-      "si aspettano."
+      "The higher it is,",
+      "the bigger the swings",
+      "people expect."
      ],
-     "s": "Volatilità implicita delle opzioni su Bitcoin",
      "src": "volatilita",
      "y0": 120,
      "y1": 1080,
-     "w": 0.3
+     "w": 0.3,
+     "s": "Implied volatility of Bitcoin options"
     },
     {
      "d": 3.2,
      "l": [
-      "Attesa contro",
-      "realtà."
+      "Expected",
+      "versus real."
      ],
-     "s": "Implicita e storica a confronto",
      "src": "volatilita",
-     "y0": 1080,
-     "y1": 1830,
-     "w": 0.1
+     "y0": 1900,
+     "y1": 2440,
+     "w": 0.1,
+     "s": "Implied and historical, side by side"
+    }
+   ]
+  },
+  "confronto": {
+   "testo": "A Bloomberg Terminal costs over $30,000 a year, according to press reports. Blackglass is free.\nIt's not the same thing: no professional chat, no order execution, no exclusive data. But charts, portfolio risk, rates and 3D volatility are here to try without paying.\nBlackglass is an independent project, not affiliated with Bloomberg.\n#finance #investing #stocks #app",
+   "musica": 1,
+   "scene": [
+    {
+     "d": 3,
+     "l": [
+      "Bloomberg Terminal:",
+      "over $30,000",
+      "a year."
+     ],
+     "src": "mercati",
+     "y0": 0,
+     "y1": 0,
+     "s": "Press estimate, one licence"
+    },
+    {
+     "d": 3,
+     "l": [
+      "Blackglass:",
+      "free."
+     ],
+     "src": "funzioni",
+     "y0": 0,
+     "y1": 900,
+     "w": 0.2,
+     "s": "Less data, but plenty of tools to try"
+    },
+    {
+     "d": 2.7,
+     "l": [
+      "Portfolio",
+      "risk."
+     ],
+     "src": "rischio",
+     "y0": 0,
+     "y1": 500
+    },
+    {
+     "d": 2.7,
+     "l": [
+      "Volatility",
+      "in 3D."
+     ],
+     "src": "volatilita",
+     "y0": 0,
+     "y1": 120
+    }
+   ]
+  },
+  "chiavi": {
+   "testo": "Two free keys, and the app goes from sample data to real prices. Finnhub for prices and news, Twelve Data for charts. The buttons and steps are inside the app.\nKeys are personal: never send them to anyone, not even to us.\n#app #finance #tutorial #stocks",
+   "musica": 2,
+   "scene": [
+    {
+     "d": 3,
+     "l": [
+      "How to unlock",
+      "the whole app."
+     ],
+     "src": "chiavi",
+     "y0": 0,
+     "y1": 0,
+     "s": "Two free keys, a few minutes"
+    },
+    {
+     "d": 4,
+     "l": [
+      "1. Finnhub:",
+      "prices and news."
+     ],
+     "src": "chiavi",
+     "y0": 0,
+     "y1": 200,
+     "w": 0.3,
+     "s": "Create the account, copy the key, paste it here"
+    },
+    {
+     "d": 4,
+     "l": [
+      "2. Twelve Data:",
+      "charts and risk."
+     ],
+     "src": "chiavi",
+     "y0": 200,
+     "y1": 700,
+     "w": 0.2,
+     "s": "Same steps, second key"
     }
    ]
   }
