@@ -1,13 +1,13 @@
 // Risk management: rischio del portafoglio, esposizione per titolo, diversificazione e limiti.
 import { S, save, isX, isFx, isStock, label, ccyOf, h, raw, num, day, LOC } from './store.js';
 import { api, candles, quotes, ecb, OLD } from './api.js';
+import { demo as senza, inDemo, DAY, ESEMPIO, portfolio as sample } from './demo.js';
 import { $, sgn, panel, wait, errBox, put, pool, href, nameOf, heat, kv, loadFx, parse, resolveId, IDX, SECT, WORLD, COMM, BONDS, NAMES } from './views.js';
 import { xy, msg, css, last } from './dash.js';
 import { inp, short, need, tabs, D } from './pro.js';
 import { ottimizza, indice } from './pesi.js';
 
 const mean = a => a.reduce((s, v) => s + v, 0) / a.length, cov = (a, b) => { const x = mean(a), y = mean(b); let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - x) * (b[i] - y); return s / (a.length - 1); }, sdev = a => Math.sqrt(cov(a, a));
-const DEMO = [['SPY', 10], ['AAPL', 12], ['TLT', 30], ['GLD', 8], ['X:BTCUSDT', .04]].map(([id, qty]) => ({ id, qty, cost: 0 }));
 export const PORT = [['portafoglio', 'Posizioni'], ['rischio', 'Risk management'], ['diario', 'Diario'], ['pac', 'PAC']];
 const TAB = [['', 'Portafoglio'], ['titoli', 'Per titolo'], ['diversificazione', 'Diversificazione'], ['limiti', 'Limiti'], ['ottimizza', 'Ottimizza'], ['indice', 'Contro un indice']];
 
@@ -38,12 +38,14 @@ const CRISIS = { e: -34, c: -50, b: 5, m: -5 };
 
 // ---- Dati: un anno di prezzi per titolo, riusati passando da una pagina all'altra ----
 let KEEP = null;
-async function gather(ctx, ids, tick) {
-  const key = JSON.stringify([ids, S.ccy, !!S.keys.td]); if (KEEP?.key === key && Date.now() - KEEP.at < 6e5) return KEEP;
-  const bars = {}, bad = {}, prof = {}, cc = [...new Set([...ids.map(ccyOf), S.ccy])].filter(c => c !== 'EUR'), from = new Date(Date.now() - 372 * D).toISOString().slice(0, 10); let fx = null, hist = null, done = 0;
+async function gather(ctx, ids, tick, es) {
+  // Senza chiavi il portafoglio di esempio usa solo dati salvati, tutti alla stessa data.
+  if (es) { const x = await sample().catch(() => null); if (x && ids.every(i => x.bars[i])) return { ...x, bad: {}, ids, es: true }; }
+  const mix = ids.some(inDemo), SPY = S.keys.td || mix, key = JSON.stringify([ids, S.ccy, !!S.keys.td, senza()]); if (KEEP?.key === key && Date.now() - KEEP.at < 6e5) return KEEP;
+  const bars = {}, bad = {}, prof = {}, cc = [...new Set([...ids.map(ccyOf), S.ccy])].filter(c => c !== 'EUR'), from = new Date((mix ? Date.parse(DAY) : Date.now()) - 372 * D).toISOString().slice(0, 10); let fx = null, hist = null, done = 0;
   await Promise.all([loadFx(OLD).then(r => { fx = r; }, () => {}), cc.length && ids.some(i => ccyOf(i) !== S.ccy) ? ecb(from, 'EUR', cc.sort().join(','), OLD).then(r => { hist = Object.entries(r.rates).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([d, v]) => [Date.parse(d) / 1000, v]); }, () => {}) : null,
-    pool([...new Set([...ids, ...(S.keys.td ? ['SPY'] : [])])], ctx.alive, async i => { try { bars[i] = (await candles(i, '1A', ctx.alive, OLD)).bars; } catch (e) { bad[i] = e; } if (ids.includes(i)) tick(++done, ids.length); }, 4),
-    S.keys.fh ? pool(ids.filter(i => isStock(i) && !fund(i) && cls(i) === 'e'), ctx.alive, async i => { try { const p = prof[i] = await api.profile(i); p && !p.name && !p.finnhubIndustry ? OTHER.add(i) : OTHER.delete(i); } catch {} }, 4) : null]);
+    pool([...new Set([...ids, ...(SPY ? ['SPY'] : [])])], ctx.alive, async i => { try { bars[i] = (await candles(i, mix && !isStock(i) ? '4A' : '1A', ctx.alive, OLD)).bars; } catch (e) { bad[i] = e; } if (ids.includes(i)) tick(++done, ids.length); }, 4),
+    S.keys.fh || mix ? pool(ids.filter(i => isStock(i) && !fund(i) && cls(i) === 'e'), ctx.alive, async i => { try { const p = prof[i] = await api.profile(i); p && !p.name && !p.finnhubIndustry ? OTHER.add(i) : OTHER.delete(i); } catch {} }, 4) : null]);
   const o = { key, at: Date.now(), bars, bad, prof, fx, hist, ids }; if (ctx.alive() && !Object.keys(bad).length) KEEP = o; return o;
 }
 // Cambio di ogni giorno verso la valuta dei totali: l'ultimo noto a quella data.
@@ -56,7 +58,7 @@ function prepare(G) {
 }
 // Tutti i numeri della pagina, con i prezzi di questo momento.
 function model(G, A, pos, cost) {
-  const conv = i => { const c = ccyOf(i); return c === S.ccy ? 1 : G.fx ? G.fx.now[S.ccy] / G.fx.now[c] : NaN; }, px = i => (quotes.get(i)?.p ?? last(G.bars[i]).close) * conv(i), V = A.ok.map(i => pos[i] * px(i)); if (V.some(v => !isFinite(v))) return null;
+  const conv = i => { const c = ccyOf(i); return c === S.ccy ? 1 : G.fx ? G.fx.now[S.ccy] / G.fx.now[c] : NaN; }, px = i => ((G.es ? null : quotes.get(i)?.p) ?? last(G.bars[i]).close) * conv(i), V = A.ok.map(i => pos[i] * px(i)); if (V.some(v => !isFinite(v))) return null;
   const tot = V.reduce((a, b) => a + b, 0), W = V.map(v => v / tot), k = riskOf(W, A.R), ids = A.ok, n = ids.length, vol = k.vol * A.Y;
   const sum = f => { const g = new Map(); ids.forEach((i, j) => { const q = f(i); g.set(q, (g.get(q) || 0) + W[j]); }); return [...g].sort((a, b) => b[1] - a[1]); };
   // Effetto di uno scenario: le azioni seguono il loro legame con la borsa USA.
@@ -177,13 +179,13 @@ const PAGES = {
 };
 
 export async function rischio(ctx, args) {
-  ctx.title('Risk management'); const demo = args.includes('esempio'), key = args.find(a => a !== 'esempio' && PAGES[a]) || '', src = demo ? DEMO : S.positions, pos = {}, cost = {}; for (const p of src) { const q = pos[p.id] || 0; cost[p.id] = ((cost[p.id] || 0) * q + p.cost * p.qty) / (q + p.qty); pos[p.id] = q + p.qty; } const ids = Object.keys(pos);
+  ctx.title('Risk management'); const es = senza() && !S.positions.length, demo = es || args.includes('esempio'), key = args.find(a => a !== 'esempio' && PAGES[a]) || '', src = demo ? ESEMPIO : S.positions, pos = {}, cost = {}; for (const p of src) { const q = pos[p.id] || 0; cost[p.id] = ((cost[p.id] || 0) * q + p.cost * p.qty) / (q + p.qty); pos[p.id] = q + p.qty; } const ids = Object.keys(pos);
   if (!ids.length) return void (ctx.el.innerHTML = h`${tabs(PORT, 'rischio')}${panel('Risk management', h`<p class="err">Aggiungi almeno una posizione per vedere il rischio del portafoglio, l'esposizione per titolo e la diversificazione.</p><div class="acts pad"><a class="btn main" href="#portafoglio">Aggiungi una posizione</a><a class="btn" href="#rischio/esempio">Prova con un esempio</a></div>`)}`);
   const sfx = demo ? '/esempio' : '', page = Object.create(PAGES[key]);
-  ctx.el.innerHTML = h`${tabs(PORT, 'rischio')}<div class="tabs seg">${TAB.map(([k, n]) => h`<a href="#rischio${k ? '/' + k : ''}${sfx}" ${k === key ? raw('aria-current="page"') : ''}>${n}</a>`)}</div>${demo ? h`<section><p class="note">Portafoglio di esempio, non il tuo. <a href="#portafoglio" style="text-decoration:underline">Inserisci le tue posizioni</a></p></section>` : ''}<div id="rw"></div>${page.html()}<section class="after"><p class="note">${page.note}</p></section>`;
+  ctx.el.innerHTML = h`${tabs(PORT, 'rischio')}<div class="tabs seg">${TAB.map(([k, n]) => h`<a href="#rischio${k ? '/' + k : ''}${sfx}" ${k === key ? raw('aria-current="page"') : ''}>${n}</a>`)}</div>${demo ? h`<section><p class="note">Portafoglio di esempio, non il tuo. ${es ? h`<span>Prezzi del ${day(DAY)}.</span> ` : ''}<a href="#portafoglio" style="text-decoration:underline">Inserisci le tue posizioni</a></p></section>` : ''}<div id="rw"></div>${page.html()}<section class="after"><p class="note">${page.note}</p></section>`;
   $('.seg [aria-current]', ctx.el)?.scrollIntoView({ block: 'nearest', inline: 'center' }); ctx.want([...ids, 'SPY']); const el = s => $(s, ctx.el);
   const ns = ids.filter(isStock).length, slow = ns > 7 && setTimeout(() => { if (ctx.alive()) put(el('#rw'), h`<section>${msg(`Sto scaricando un anno di prezzi per ${ns} titoli. La fonte gratuita ne dà 8 al minuto: la prima volta servono circa ${Math.ceil(ns / 8)} minuti, poi restano in memoria.`)}</section>`); }, 2500);
-  const G = await gather(ctx, ids, (a, b) => { if (ctx.alive() && el('#rn')) el('#rn').textContent = `${a} di ${b} titoli pronti`; }); clearTimeout(slow); if (!ctx.alive()) return;
+  const G = await gather(ctx, ids, (a, b) => { if (ctx.alive() && el('#rn')) el('#rn').textContent = `${a} di ${b} titoli pronti`; }, es); clearTimeout(slow); if (!ctx.alive()) return;
   const A = prepare(G), fail = e => { el('#rn').textContent = ''; ctx.el.querySelectorAll('.grid').forEach(g => { g.innerHTML = panel('Dati non disponibili', errBox(e)); }); }; if (A.err) return el('#rn') && fail(A.err);
   const get = () => { const m = model(G, A, pos, cost); if (m) { m.demo = demo; m.rate = i => { const c = ccyOf(i); return c === S.ccy ? 1 : G.fx ? G.fx.now[S.ccy] / G.fx.now[c] : null; }; } return m; }; let m = get(); if (!m) return fail(need('I cambi non sono disponibili in questo momento. Riprova tra poco.')); const now = () => m;
   put(el('#rw'), A.lost.length || A.mixed && !A.fxIn ? h`<section>${A.lost.length ? msg(`Non inclusi per mancanza di storico: ${A.lost.map(short).join(', ')}.${G.bad[A.lost[0]]?.kind === 'manca-td' ? ' Serve la chiave gratuita Twelve Data.' : ''}`) : ''}${A.mixed && !A.fxIn ? msg('Storico dei cambi non disponibile: il rischio di cambio non è compreso.') : ''}</section>` : '');

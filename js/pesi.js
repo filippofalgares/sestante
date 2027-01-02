@@ -1,6 +1,7 @@
 // Due pagine del Risk management: pesi che riducono il rischio e confronto con un indice.
 import { S, save, isX, ccyOf, h, raw, num, day, LOC } from './store.js';
 import { candles, OLD } from './api.js';
+import { demo } from './demo.js';
 import { $, sgn, panel, wait, errBox, put, kv, parse, href } from './views.js';
 import { xy, msg, css, last } from './dash.js';
 import { inp, short, need } from './pro.js';
@@ -41,7 +42,7 @@ export const indice = {
   html: () => h`<div class="grid">${panel('Con cosa ti confronti?', h`<form class="f" id="bf"><label class="l full">Indice<select class="in" id="b-i">${BEN.map(([k, n]) => h`<option value="${k}">${n}</option>`)}</select></label></form><div class="tabs pad" style="margin:0">${LEN.map(([k, n]) => h`<button type="button" data-l="${k}">${n}</button>`)}</div><div id="b1">${wait}</div>`, raw('<span id="rn"></span>'))}${panel('Andamento', raw('<div id="b2"></div>'))}${panel('Grazie a quali titoli', raw('<div id="b3"></div>'), 'differenza in punti')}${panel('In dettaglio', raw('<div id="b4"></div>'))}</div>`,
   note: 'Conta le quantità che hai oggi come se le avessi tenute per tutto il periodo: non tiene conto di quando hai comprato. Gli indici sono rappresentati da fondi quotati negli USA, nella valuta scelta per i totali. Dividendi esclusi, sia per te sia per l\'indice.',
   once(ctx, get, el) {
-    const me = this, m = get(); me.ctx = ctx; me.B = {}; me.b = BEN.some(x => x[0] === S.ind?.b) ? S.ind.b : S.keys.td ? 'SPY' : 'X:BTCUSDT'; me.l = LEN.some(x => x[0] === S.ind?.l) ? S.ind.l : 366; $('#b-i', ctx.el).value = me.b;
+    const me = this, m = get(); me.ctx = ctx; me.B = {}; me.b = BEN.some(x => x[0] === S.ind?.b) ? S.ind.b : S.keys.td || demo() ? 'SPY' : 'X:BTCUSDT'; me.l = LEN.some(x => x[0] === S.ind?.l) ? S.ind.l : 366; $('#b-i', ctx.el).value = me.b;
     me.load = async () => {
       const id = me.b; if (me.B[id]) return me.draw(get(), el); el('#b1')._h = null; el('#b1').innerHTML = String(wait);
       try { const bars = (await candles(id, '1A', ctx.alive, OLD)).bars, f = rateOn(m.hist, ccyOf(id)) || (() => 1), P = new Map(bars.map(b => [b.time, b.close])), T = m.T0.filter(t => P.has(t)), s = new Set(T); if (T.length < 15) throw need('L\'indice non ha abbastanza giorni in comune con i tuoi titoli.');

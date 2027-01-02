@@ -1,6 +1,7 @@
-import { S, MINI, dead, save, isX, isStock, cleanId, label, h, price } from './store.js';
+import { S, MINI, dead, save, isX, isStock, cleanId, label, h, price, day } from './store.js';
 import { loadLang, t, t as tr, TABW } from './i18n.js';
-import { api, bus, quotes, conn, stream, reconnect, refreshQuotes, persistQuotes, ready as official, warm } from './api.js';
+import { api, bus, quotes, conn, stream, reconnect, refreshQuotes, persistQuotes, loadDemo, dropDemo, ready as official, warm } from './api.js';
+import { demo, DAY, DEMO } from './demo.js';
 import { loadCharts } from './charts.js';
 import { views, FUNCS, TAB_WORDS, TAPE, paint, cell, href, openNews, setTheme, resolveId, known, nameOf, learn } from './views.js';
 
@@ -73,7 +74,7 @@ function ring(m, tag, title = 'Avviso') {
   toast(m); beep(); if ('Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification(t(title), { body: t(m), icon: 'icons/192.png', tag }));
 }
 function checkAlerts(id) {
-  if (MINI) return; const q = quotes.get(id); if (!q || q.stale) return;
+  if (MINI) return; const q = quotes.get(id); if (!q || q.stale || q.demo) return;
   for (const a of S.alerts) if (!a.hit && a.id === id && (a.op === '>' ? q.p >= a.price : q.p <= a.price)) {
     a.hit = Date.now(); save(); const m = `${label(id)} ${a.op === '>' ? 'sopra' : 'sotto'} ${price(a.price)}: ora ${price(q.p)}`; ring(m, a.k, 'Avviso di prezzo');
     bus.dispatchEvent(new CustomEvent('alert'));
@@ -87,8 +88,8 @@ function beep() { if (audio?.state !== 'running') return; [0, .18].forEach(t => 
 function keepView() {
   if (MINI || dead || !/^(#mercati)?$/.test(location.hash) || view.scrollTop > 4 || !view.querySelector('#nw')) return;
   const copy = (e, cut) => { const c = e.cloneNode(true); if (cut) { const L = [...e.querySelectorAll('.grid section')], C = [...c.querySelectorAll('.grid section')]; L.forEach((x, i) => { if (x.offsetTop > innerHeight) C[i].remove(); }); } c.querySelectorAll('.f1,.f2').forEach(x => x.classList.remove('f1', 'f2')); return c.innerHTML; };
-  const r = document.documentElement, h = { view: copy(view, true), tape: copy($('#tape')) }; for (const i of ['side', 'foot', 'watch']) if ($('#' + i)?.children.length) h[i] = copy($('#' + i));
-  try { localStorage.setItem('sestante.prima', JSON.stringify({ k: [S.theme, S.lang || 'it', innerWidth, innerHeight].join(), r: [...r.classList].filter(c => c === 'app' || c === 'sotto'), vh: r.style.getPropertyValue('--vh'), b: document.body.className, h })); } catch {}
+  const r = document.documentElement, h = { view: copy(view, true), tape: copy($('#tape')) }; for (const i of ['side', 'foot', 'watch', 'demo']) if ($('#' + i)?.children.length) h[i] = copy($('#' + i));
+  try { localStorage.setItem('sestante.prima', JSON.stringify({ k: [S.theme, S.lang, innerWidth, innerHeight, +demo()].join(), r: [...r.classList].filter(c => c === 'app' || c === 'sotto'), vh: r.style.getPropertyValue('--vh'), b: document.body.className, h })); } catch {}
 }
 addEventListener('pagehide', keepView); document.addEventListener('visibilitychange', () => { if (document.hidden) keepView(); }); setTimeout(keepView, 6000);
 
@@ -155,8 +156,16 @@ $('#cmd').onsubmit = e => {
 $('#qx').onclick = () => { q.value = ''; q.focus(); suggest(); };
 addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); } });
 
-$('#tape').innerHTML = h`${TAPE.map(id => h`<a href="${href(id)}" tabindex="-1"><b>${nameOf(id)}</b>${cell(id, 'p')}${cell(id, 'pct')}</a>`)}`;
-document.body.classList.toggle('dense', !!S.dense); setTheme();
+// Senza chiavi la barra "Dati di esempio" resta in alto in ogni schermata, con la data e il tasto per inserirle.
+function showDemo() {
+  const on = demo(), L = on ? [...DEMO, 'X:BTCUSDT', 'X:ETHUSDT'] : TAPE; document.body.classList.toggle('demo', on);
+  $('#demo').innerHTML = on ? h`<p><b>Dati di esempio</b> <span class="d">${day(DAY)}</span> <span class="w">Crypto e cambi sono aggiornati</span></p><a href="#chiavi">Inserisci le chiavi</a>` : '';
+  $('#link').hash = S.keys.fh && S.keys.td ? '#impostazioni' : '#chiavi'; if (on) loadDemo(); else dropDemo();
+  drawTape(L); paint(new Set(L));
+}
+bus.addEventListener('chiavi', () => { showDemo(); showConn(); sync(true); });
+const drawTape = L => { $('#tape').innerHTML = h`${L.map(id => h`<a href="${href(id)}" tabindex="-1"><b>${nameOf(id)}</b>${cell(id, 'p')}${cell(id, 'pct')}</a>`)}`; };
+showDemo(); document.body.classList.toggle('dense', !!S.dense); setTheme();
 // Nelle installazioni vecchie l'app disegna anche dietro l'orologio e iOS può dichiarare un'altezza più corta:
 // lì il margine di sicurezza in alto è maggiore di zero. In quelle nuove l'app comincia sotto l'orologio e l'altezza dichiarata è giusta.
 function fitScreen() {

@@ -17,6 +17,10 @@ Fino alla versione 20 si chiamava Sestante: indirizzo, copie di sicurezza e dati
 Le chiavi restano sul dispositivo. Inseriscile dall'app installata: Safari e l'app sulla Home hanno memorie separate.
 Crypto e cambi funzionano senza chiavi.
 
+Senza nessuna delle due chiavi (Finnhub e Twelve Data) l'app mostra i **dati di esempio**: AAPL, MSFT, SPY, TLT e GLD, con prezzi di un anno e bilanci fermi alla data indicata in alto. La pagina **Attiva tutta l'app** (`#chiavi`) spiega dove prendere le chiavi e dove incollarle. I dati sono in `demo.json` (fonte Yahoo Finance; i multipli sono calcolati da bilanci e prezzi), la logica in `js/demo.js`. Non si mescolano mai con i dati veri, non fanno scattare avvisi e non vengono salvati nel profilo.
+
+La prima volta l'app si apre in italiano se il browser è in italiano, altrimenti in inglese. Una lingua scelta a mano resta quella.
+
 ## Installazione su iPad e tablet Android
 
 - **iPad**: apri l'indirizzo in **Safari**, tocca Condividi in alto a destra, poi **Aggiungi alla schermata Home**.

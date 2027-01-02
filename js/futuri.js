@@ -1,5 +1,6 @@
 // Posizioni dei grandi operatori sui futures, prossime mosse di Fed e BCE, multipli di un'azienda nel tempo.
 import { S, save, isStock, h, raw, num, day, dateFmt } from './store.js';
+import { demo } from './demo.js';
 import { api, cot, cotOne, fedCurve, ecbData, OLD } from './api.js';
 import { $, sgn, panel, wait, errBox, put, href, nameOf, kv, resolveId, IDX, SECT, WORLD, COMM, BONDS } from './views.js';
 import { xy, show, msg, css, last } from './dash.js';
@@ -89,12 +90,12 @@ export async function multipli(ctx, [pre, m0]) {
     if (!$('#m-c')._xy) $('#m-c').textContent = '';
     xy(ctx, $('#m-c'), { h: 240, name: nome, series: [{ name: nome, color: css('--s1'), pts, raw: x => R.get(x) }, { name: 'Valore tipico', color: css('--s2'), pts: [[pts[0][0], med], [last(pts)[0], med]] }], xf: mY, xl: v => v === T ? 'Oggi' : dY(v), yf: v => num(v, v < 10 ? 1 : 0), now: [last(pts)[0]] });
     put($('#m-k'), h`${kv([['Oggi', now == null ? '–' : num(now, 1)], ['Valore tipico', num(med, 1)], ['Più basso', num(s[0], 1)], ['Più alto', num(s.at(-1), 1)], ['Trimestri', num(q, 0)], ['In perdita', num(lost, 0)]])}`);
-    put($('#m-n'), cut ? msg(`Nel grafico i valori oltre ${num(top, 0)} sono tagliati, per non schiacciare gli altri.`) : '');
+    put($('#m-n'), demo() ? msg('Dati di esempio: un valore per la fine di ogni anno di bilancio dal 2023, e poi uno a trimestre.') : cut ? msg(`Nel grafico i valori oltre ${num(top, 0)} sono tagliati, per non schiacciare gli altri.`) : '');
   };
   $('#m-f').onchange = e => { if (e.target.id === 'm-y') { n = +e.target.value; S.mulY = n; save(); return V && draw(); } const i = resolveId(e.target.value); if (i && i !== id) ctx.go(`#multipli/${encodeURIComponent(i)}/${k}`); };
   if (!isStock(id) || ETF.includes(id)) return put($('#m-v'), msg('Il P/E esiste solo per le azioni di singole aziende: fondi, crypto e cambi non hanno utili propri.'));
   try { V = await api.multiples(id); } catch (e) { if (!e.kind) console.error(e); if (ctx.alive()) put($('#m-v'), errBox(e)); return; }
   if (!ctx.alive()) return; draw();
   const Y = {}; for (const x in MUL) for (const [d, v] of V.s[x] || []) (Y[d.slice(0, 4)] ??= {})[x] = v; const yy = Object.keys(Y).sort().reverse();
-  put($('#m-t'), yy.length ? h`<table><thead><tr><th>Anno${['P/E', 'Vendite', 'Patrimonio', 'Cassa'].map(v => h`<th class="r">${v}`)}</tr></thead><tbody>${yy.map(y => h`<tr><td><b>${y}</b></td>${Object.keys(MUL).map(x => h`<td class="r">${Y[y][x] == null ? '–' : Y[y][x] <= 0 ? 'perdita' : num(Y[y][x], 1)}</td>`)}</tr>`)}</tbody></table>` : msg('Dati non disponibili in questo momento.'));
+  put($('#m-t'), yy.length ? h`<table><thead><tr><th>Anno${['P/E', 'Ricavi', 'Patrimonio', 'Cassa'].map(v => h`<th class="r">${v}`)}</tr></thead><tbody>${yy.map(y => h`<tr><td><b>${y}</b></td>${Object.keys(MUL).map(x => h`<td class="r">${Y[y][x] == null ? '–' : Y[y][x] <= 0 ? 'perdita' : num(Y[y][x], 1)}</td>`)}</tr>`)}</tbody></table>` : msg('Dati non disponibili in questo momento.'));
 }

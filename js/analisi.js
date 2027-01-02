@@ -17,7 +17,7 @@ async function base(id) {
   if (!p.name && !Object.keys(m).length) throw need('Nessun dato disponibile per questo titolo.');
   const sh = p.shareOutstanding, usd = !p.currency || p.currency === 'USD', A = usd && sh > 0 ? [...st].reverse().map(r => { const c = pick(r, 'cf', GA.cas), i = pick(r, 'cf', GA.inv); return { y: r.year, v: c == null ? null : (c - Math.abs(i || 0)) / 1e6 / sh }; }).filter(x => x.v != null) : [];
   const pf = m.pfcfShareTTM ?? m.pfcfShareAnnual ?? m['currentEv/freeCashFlowTTM'], q = quotes.get(id)?.p, ttm = pf ? (usd && sh > 0 && m.marketCapitalization ? m.marketCapitalization / pf / sh : q ? q / pf : null) : null, f = ttm ?? last(A)?.v ?? null;
-  const G = [['ricavi in 5 anni', m.revenueGrowth5Y], ['utili in 5 anni', m.epsGrowth5Y], ['cassa in 5 anni', m.focfCagr5Y], ['ricavi nell\'ultimo anno', m.revenueGrowthTTMYoy]].filter(x => Number.isFinite(x[1])), g = clamp(median(G.map(x => x[1])) ?? 5, -5, 15), b = clamp(m.beta ?? 1, .6, 2), rf = tr ?? 4.3;
+  const G = [['ricavi in 5 anni', m.revenueGrowth5Y], ['utili in 5 anni', m.epsGrowth5Y], ['cassa in 5 anni', m.focfCagr5Y], ...(m.revenueGrowth5Y == null ? [['ricavi in 3 anni', m.revenueGrowth3Y], ['utili in 3 anni', m.epsGrowth3Y]] : []), ['ricavi nell\'ultimo anno', m.revenueGrowthTTMYoy]].filter(x => Number.isFinite(x[1])), g = clamp(median(G.map(x => x[1])) ?? 5, -5, 15), b = clamp(m.beta ?? 1, .6, 2), rf = tr ?? 4.3;
   return { f, g, r: clamp(rf + b * PREMIO, 6, 15), t: LUNGO, A, G, rf, b: m.beta, src: ttm != null ? 'ultimi 12 mesi' : 'ultimo bilancio annuale', fin: /bank|insur|financ|real estate/i.test(p.finnhubIndustry || '') };
 }
 export async function valutazione(ctx, [pre]) {

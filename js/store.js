@@ -15,12 +15,15 @@ export const MINI = /^#mini\//.test(location.hash);
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 // Versione in uso: va cambiata insieme a `V` in sw.js.
-export const VER = 49;
+export const VER = 50;
 export const S = { ...structuredClone(defaults), ...saved };
 // Due soli aspetti, scuro e chiaro. `look` serve alla versione 21, che senza ripartirebbe dal suo aspetto iniziale.
 S.theme = S.theme === 'chiaro' ? 'chiaro' : 'scuro'; S.look = 21;
-// Lingua dell'app e formato di numeri e date.
-export const LANGS = { it: 'Italiano', en: 'English', es: 'Español', fr: 'Français' }, LANG = Object.hasOwn(LANGS, S.lang) ? S.lang : 'it', LOC = { it: 'it-IT', en: 'en-GB', es: 'es-ES', fr: 'fr-FR' }[LANG];
+// Lingua dell'app e formato di numeri e date. Chi non l'ha mai scelta parte in italiano se il browser è in italiano, altrimenti in inglese.
+// Chi usava già l'app con le sue chiavi, le sue posizioni o il suo profilo la ritrova in italiano, come prima.
+export const LANGS = { it: 'Italiano', en: 'English', es: 'Español', fr: 'Français' };
+if (!Object.hasOwn(LANGS, S.lang)) { const mio = Object.values(S.keys).some(Boolean) || S.positions.length || S.ops.length || S.me; S.lang = mio || /^it\b/i.test(navigator.language || '') ? 'it' : 'en'; if (S.lang === 'en') { [S.pac, S.pacp, S.lab].forEach(o => o && flip(o)); if (!saved.lists) S.lists.forEach((l, i) => { l.name = ['Main', 'Italy (USA)'][i]; }); } }
+export const LANG = S.lang, LOC = { it: 'it-IT', en: 'en-GB', es: 'es-ES', fr: 'fr-FR' }[LANG];
 export let dead = false; // dopo "Elimina tutti i dati" non si salva più nulla
 export const hooks = { save: null, desk: null }; // sync.js e desktop.js si fanno avvisare quando qualcosa cambia
 export const save = () => { if (dead || MINI) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} hooks.save?.(); hooks.desk?.(); };
@@ -43,7 +46,7 @@ export function importData(text) {
 }
 
 // Numeri già scritti nei calcolatori: in inglese la virgola separa le migliaia, nelle altre lingue i decimali.
-const flip = o => { for (const k in o) if (typeof o[k] === 'string' && /^-?\d[\d.,]*$/.test(o[k])) o[k] = o[k].replace(/[.,]/g, c => c === '.' ? ',' : '.'); };
+function flip(o) { for (const k in o) if (typeof o[k] === 'string' && /^-?\d[\d.,]*$/.test(o[k])) o[k] = o[k].replace(/[.,]/g, c => c === '.' ? ',' : '.'); }
 export function setLang(l) { if (!Object.hasOwn(LANGS, l)) return; if ((l === 'en') !== (LANG === 'en')) [S.pac, S.pacp, S.lab, S.me && { get rate() { return S.me.rate; }, set rate(v) { S.me.rate = v; } }].forEach(o => o && flip(o)); S.lang = l; save(); }
 
 // Copia completa, chiavi comprese: esce dall'app solo cifrata (vedi profilo.js).

@@ -16,7 +16,7 @@ const D = 864e5, utc = t => new Date(t).toISOString().slice(0, 10);
 
 // Chiusure giornaliere con il prezzo di adesso al posto dell'ultima, o in più se la giornata è nuova.
 async function closes(id) { const b = bars.get(id), t = Date.now(); if (b && t - b.at < (b.C ? 6 * 36e5 : 6e5)) return b; const n = { at: t }; bars.set(id, n); try { const r = (await candles(id, '1A')).bars; n.C = r.map(x => x.close); n.day = utc(r.at(-1).time * 1000); } catch (e) { n.e = e; if (b?.C) { n.C = b.C; n.day = b.day; } } bus.dispatchEvent(new CustomEvent('alert')); return n; }
-const live = id => { const b = bars.get(id), q = quotes.get(id); if (!b?.C || !q?.p || q.stale) return null; return utc(q.t || Date.now()) > b.day ? [...b.C, q.p] : [...b.C.slice(0, -1), q.p]; };
+const live = id => { const b = bars.get(id), q = quotes.get(id); if (!b?.C || !q?.p || q.stale || q.demo) return null; return utc(q.t || Date.now()) > b.day ? [...b.C, q.p] : [...b.C.slice(0, -1), q.p]; };
 function level(a) {
   const C = live(a.id), p = quotes.get(a.id)?.p; if (!C) return;
   if (a.t === 'rsi') { const v = rsi(C); if (v == null) return; now.set(a.k, `ora ${num(v, 0)}`); if (!a.hit && (a.op === '>' ? v >= a.v : v <= a.v)) fire(a, `${label(a.id)}: RSI ${a.op === '>' ? 'sopra' : 'sotto'} ${num(a.v, 0)}, ora ${num(v, 0)}`); return; }
@@ -24,7 +24,7 @@ function level(a) {
 }
 // A ogni prezzo nuovo.
 export function quote(id) {
-  const q = quotes.get(id); if (!ring || !q || q.stale) return;
+  const q = quotes.get(id); if (!ring || !q || q.stale || q.demo) return;
   for (const a of L()) { if (a.id !== id) continue; if (a.t === 'rsi' || a.t === 'media') { if (!a.hit && Date.now() - (last.get(a.k) || 0) > 5000) { last.set(a.k, Date.now()); level(a); } }
     else if (a.t === 'var' && q.pct != null && (a.op === '>' ? q.pct >= a.v : q.pct <= -a.v)) { const d = utc(q.t || Date.now()); if (a.day !== d) { a.day = d; fire(a, `${label(id)} ${a.op === '>' ? 'sale' : 'scende'} del ${num(Math.abs(q.pct), 1)}% ${isX(id) ? 'in 24 ore' : 'oggi'}: ora ${price(q.p)}`); } } }
 }

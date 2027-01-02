@@ -1,6 +1,7 @@
 // Due titoli a confronto, rotazione, movimenti su tutti i mercati, scheda di un Paese e profilo di mercato.
 import { S, save, isX, isFx, isStock, label, h, raw, num, price, pct, day, dateFmt, LOC, MINI } from './store.js';
 import { api, candles, quotes, ecb, ecbData, treasury, nyfed, macro, tdEta, OLD } from './api.js';
+import { demo } from './demo.js';
 import { $, sgn, panel, wait, errBox, put, pool, cell, href, nameOf, heat, kv, resolveId, loadFx, IDX, WORLD, COMM, BONDS, SECT, CRY, UNI, FXP, NAMES } from './views.js';
 import { xy, show, msg, css, last, clamp, spark } from './dash.js';
 import { txt, short, need } from './pro.js';
@@ -19,7 +20,7 @@ const p1 = (v, s) => num(v, 1, s) + '%';
 const MIS = { rapporto: 'Rapporto', differenza: 'Differenza', distanza: 'Distanza dalla media' }, PTF = ['6M', '1A', '5A'];
 export async function coppia(ctx, args) {
   ctx.title('Due titoli'); const ids = args.slice(0, 2).map(resolveId).filter(Boolean), P = S.pair ??= {}; if (ids.length === 2 && ids[0] !== ids[1]) { P.a = ids[0]; P.b = ids[1]; save(); }
-  const ok = i => typeof i === 'string' && (isX(i) || isFx(i) || isStock(i)), A = ok(P.a) ? P.a : S.keys.td ? 'KO' : 'X:ETHUSDT', B = ok(P.b) ? P.b : S.keys.td ? 'PEP' : 'X:BTCUSDT', tf = PTF.includes(P.tf) ? P.tf : '1A'; let m = MIS[P.m] ? P.m : 'rapporto', V = null;
+  const ok = i => typeof i === 'string' && (isX(i) || isFx(i) || isStock(i)), A = ok(P.a) ? P.a : S.keys.td ? 'KO' : demo() ? 'AAPL' : 'X:ETHUSDT', B = ok(P.b) ? P.b : S.keys.td ? 'PEP' : demo() ? 'MSFT' : 'X:BTCUSDT', tf = PTF.includes(P.tf) ? P.tf : '1A'; let m = MIS[P.m] ? P.m : 'rapporto', V = null;
   const a = short(A), b = short(B);
   ctx.el.innerHTML = h`<form class="f" id="cf" style="grid-template-columns:1fr 1fr auto;padding:0 0 8px">${txt('c-a', 'Primo titolo', a)}${txt('c-b', 'Secondo titolo', b)}<button class="btn" type="button" data-sw style="align-self:end">Scambia</button></form><div class="tabs">${PTF.map(t => h`<button data-tf="${t}" aria-pressed="${t === tf}">${t}</button>`)}</div><div class="grid">
     ${panel('Andamento della coppia', h`<div class="tabs pad" style="margin:0">${Object.entries(MIS).map(([k, n]) => h`<button data-m="${k}" aria-pressed="${k === m}">${n}</button>`)}</div><div id="c-c">${wait}</div><div id="c-t"></div>`, `${a} / ${b}`)}

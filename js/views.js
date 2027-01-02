@@ -1,5 +1,6 @@
 import { VER, S, save, uid, cleanId, isX, isFx, isStock, label, ccyOf, cryptoParts, h, raw, safeUrl, num, price, pct, big, hm, hms, day, when, daysAgo, ymd, ago, exportData, importData, LOC, LANG, LANGS, setLang } from './store.js';
 import { api, candles, ecb, watch, spare, OLD, quotes, failed, bus, waiting, tdUsed, tdEta, testKeys, clearCache } from './api.js';
+import { demo, inDemo, DAY, DEMO, ESEMPIO, portfolio as sample } from './demo.js';
 import { newTheme, frame, priceChart, compareChart, ratioChart, correlation, miniChart, IND, TF, TYPES, SCALES, SHAPES } from './charts.js';
 import { option, impliedVol, bond, bondYield } from './calc.js';
 
@@ -10,7 +11,7 @@ export const href = (id, tab) => '#titolo/' + encodeURIComponent(id) + (tab ? '/
 // ---- Celle vive: si aggiornano da sole a ogni prezzo ----
 const FIELD = {
   p: (q, id) => price(q.p, id), pct: q => pct(q.pct), chg: (q, id) => num(q.chg, isFx(id) ? 4 : Math.max(2, Math.min(4, q.p < 1 ? 4 : 2)), true),
-  o: (q, id) => price(q.o, id), h: (q, id) => price(q.h, id), l: (q, id) => price(q.l, id), pc: (q, id) => price(q.pc, id), v: q => big(q.v), t: q => q.t ? hms(q.t) : '–',
+  o: (q, id) => price(q.o, id), h: (q, id) => price(q.h, id), l: (q, id) => price(q.l, id), pc: (q, id) => price(q.pc, id), v: q => big(q.v), t: q => q.demo ? day(DAY) : q.t ? hms(q.t) : '–',
 };
 export const cell = (id, f, cls = '') => {
   const q = quotes.get(id), ok = q?.p != null, tone = f === 'pct' || f === 'chg';
@@ -41,9 +42,11 @@ export function paint(ids, root = document) {
   if (lit.size && !dark) dark = setTimeout(unlit, 450);
 }
 
+// Il portafoglio di esempio, tutto alla stessa data, Bitcoin compreso.
+export const loadSample = async () => { const x = await sample(); return { ...x, q(id) { const b = x.bars[id], p = b.at(-1).close, pc = b.at(-2).close; return { p, pc, chg: p - pc, pct: (p / pc - 1) * 100 }; } }; };
 const panel = (title, body, note = '', cls = '') => h`<section class="${cls}"><h2>${title}<small>${note}</small></h2>${body}</section>`;
 const wait = raw('<p class="note">Carico…</p>');
-const errBox = e => h`<p class="err">${e.message || 'Errore imprevisto.'} ${/^manca|chiave/.test(e.kind || '') ? raw('<a class="btn" style="margin-top:8px" href="#impostazioni">Inserisci la chiave</a>') : ''}</p>`;
+const errBox = e => h`<p class="err">${e.message || 'Errore imprevisto.'} ${/^manca|chiave/.test(e.kind || '') ? raw('<a class="btn" style="margin-top:8px" href="#chiavi">Inserisci le chiavi</a>') : ''}</p>`;
 // Riscrive un riquadro solo se il contenuto è cambiato.
 const put = (el, out) => { const s = String(out); if (el._h !== s) { el.innerHTML = s; el._h = s; } };
 // Riempie un riquadro: subito con gli ultimi dati visti, se ci sono, poi con quelli nuovi.
@@ -68,7 +71,8 @@ const fill = async (ctx, sel, fn, state) => {
 };
 // Lavora su più elementi insieme, pochi per volta, e si ferma se si cambia schermata.
 const pool = (ids, alive, fn, n = 6) => { const q = [...ids]; return Promise.all(Array.from({ length: n }, async () => { while (q.length && alive()) if (await fn(q.shift()) === false) q.length = 0; })); };
-const keyBanner = () => S.keys.fh ? '' : h`<section class="banner wide"><h2>Attiva azioni e notizie in tempo reale</h2><div class="pad"><p>Crypto e cambi funzionano già. Per azioni, notizie, bilanci e calendari serve una chiave gratuita: bastano due minuti.</p><a class="btn main" href="#impostazioni">Inserisci la chiave</a></div></section>`;
+const keyBanner = () => S.keys.fh && S.keys.td ? '' : h`<section class="banner wide"><h2>${demo() ? 'Stai vedendo dati di esempio' : 'Manca una chiave'}<small>${demo() ? day(DAY) : '1 su 2'}</small></h2><div class="pad">${demo() ? h`<p>Azioni e fondi qui sotto hanno prezzi veri, ma fermi a quel giorno. Crypto e cambi sono già aggiornati. Per attivare tutta l'app servono due chiavi gratuite:</p>` : h`<p>Per attivare tutta l'app manca ancora questo passo:</p>`}
+  <ol class="steps">${S.keys.fh ? '' : h`<li><b>Finnhub</b> <span>per prezzi dal vivo, notizie e bilanci</span></li>`}${S.keys.td ? '' : h`<li><b>Twelve Data</b> <span>per grafici e Risk management</span></li>`}</ol><a class="btn main" href="#chiavi">Inserisci le chiavi</a></div></section>`;
 
 const NAMES = { SPY: 'S&P 500', QQQ: 'Nasdaq 100', DIA: 'Dow Jones', IWM: 'Russell 2000', EWI: 'Italia', EWG: 'Germania', EWQ: 'Francia', EWU: 'Regno Unito', FEZ: 'Euro Stoxx 50', EWJ: 'Giappone', MCHI: 'Cina', INDA: 'India', EEM: 'Emergenti',
   GLD: 'Oro', SLV: 'Argento', USO: 'Petrolio WTI', BNO: 'Petrolio Brent', UNG: 'Gas naturale', CPER: 'Rame', TLT: 'Treasury 20+ anni', IEF: 'Treasury 7-10 anni', SHY: 'Treasury 1-3 anni', HYG: 'High yield USA', LQD: 'Corporate IG USA',
@@ -82,6 +86,7 @@ export const known = () => [...Object.entries(NAMES), ...Object.entries(COINS).m
 
 const IDX = ['SPY', 'QQQ', 'DIA', 'IWM'], WORLD = ['FEZ', 'EWI', 'EWG', 'EWQ', 'EWU', 'EWJ', 'MCHI', 'INDA', 'EEM'], COMM = ['GLD', 'SLV', 'USO', 'BNO', 'UNG', 'CPER'], BONDS = ['SHY', 'IEF', 'TLT', 'LQD', 'HYG'];
 const SECT = ['XLK', 'XLC', 'XLY', 'XLF', 'XLV', 'XLI', 'XLP', 'XLE', 'XLB', 'XLU', 'XLRE'], CRY = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE', 'AVAX', 'LINK'].map(c => `X:${c}USDT`);
+const SHORT = ['2H', '1G'];
 export const TAPE = ['SPY', 'QQQ', 'EWI', 'GLD', 'X:BTCUSDT', 'X:ETHUSDT'];
 const UNI = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA', 'AVGO', 'BRK.B', 'JPM', 'LLY', 'V', 'UNH', 'XOM', 'MA', 'COST', 'HD', 'PG', 'WMT', 'NFLX', 'JNJ', 'ORCL', 'BAC', 'KO', 'CRM', 'AMD', 'PEP', 'MCD', 'DIS', 'BA', 'INTC', 'PLTR'];
 const FXP = ['EURUSD', 'EURGBP', 'EURCHF', 'EURJPY', 'GBPUSD', 'USDJPY', 'USDCHF', 'USDCNY'];
@@ -161,19 +166,19 @@ export function fixCols(ctx) {
 
 export const views = {
   async mercati(ctx) {
-    ctx.title('Mercati');
+    ctx.title('Mercati'); const ex0 = demo();
     const was = i => { const e = 'prima' in ctx.el.dataset && $(i, ctx.el); return raw(e ? e.innerHTML : '<p class="note">Carico…</p>'); }, fx0 = was('#fx'), nw0 = was('#nw'); delete ctx.el.dataset.prima;
     ctx.el.innerHTML = h`<div class="grid">${keyBanner()}
-      ${panel('Borsa USA', qTable(IDX), 'tramite ETF')}
+      ${ex0 ? panel('Azioni e fondi', h`${qTable(DEMO)}<p class="note">Con le chiavi compaiono anche gli altri indici, i settori, le borse del mondo, le materie prime e le obbligazioni.</p>`, h`dati di esempio, ${day(DAY)}`) : panel('Borsa USA', qTable(IDX), 'tramite ETF')}
       ${panel('Crypto', qTable(CRY), 'ultime 24 ore')}
-      ${panel('Settori USA oggi', raw('<div id="sec" style="padding-block:5px"></div>'), 'tramite ETF')}
+      ${ex0 ? '' : h`${panel('Settori USA oggi', raw('<div id="sec" style="padding-block:5px"></div>'), 'tramite ETF')}
       ${panel('Mondo', qTable(WORLD), 'ETF quotati a New York')}
       ${panel('Materie prime', qTable(COMM), 'tramite ETF')}
-      ${panel('Obbligazioni', qTable(BONDS), 'tramite ETF')}
+      ${panel('Obbligazioni', qTable(BONDS), 'tramite ETF')}`}
       ${panel('Cambi', h`<div id="fx">${fx0}</div>`, raw('<span id="fxd">BCE</span>'))}
       ${panel('Borse', raw('<div id="ex"></div>'), 'ora locale')}
       ${panel('Ultime notizie', h`<div id="nw">${nw0}</div>`, raw('<a href="#notizie">Tutte</a>'), 'wide')}</div>`;
-    ctx.want([...IDX, ...SECT, ...WORLD, ...COMM, ...BONDS, ...CRY]);
+    ctx.want(ex0 ? [...DEMO, ...CRY] : [...IDX, ...SECT, ...WORLD, ...COMM, ...BONDS, ...CRY]);
     const sec = () => {
       const r = SECT.map(id => ({ id, v: quotes.get(id)?.pct })), mx = Math.max(1, ...r.map(x => Math.abs(x.v || 0)));
       const el = $('#sec', ctx.el); if (!el) return;
@@ -203,7 +208,7 @@ export const views = {
           ? h`<table><tbody>${ids.map((id, i) => h`<tr><td class="nm"><b>${label(id)}</b><small>${nameOf(id)}</small></td><td class="r"><button class="btn" data-up="${i}" aria-label="Sposta su ${label(id)}">Su</button> <button class="btn x" data-rm="${i}">Togli</button></td></tr>`)}</tbody></table>
             <form class="f" id="ren"><label class="l full">Nome della lista<input class="in" id="ren-n" maxlength="30" value="${L.name}"></label><button class="btn main">Salva nome</button>${S.lists.length > 1 ? raw('<button type="button" class="btn x" data-del>Elimina lista</button>') : ''}</form>`
           : h`<table><thead><tr>${[['n', 'Titolo'], ['', 'Min–max'], ['', 'Ultimo'], ['su', 'Variaz.']].map(([k, n], i) => h`<th class="${i > 1 ? 'r' : ''}" ${by && (k === by || (k === 'su' && by === 'giu')) ? raw('aria-sort="other"') : ''}>${k ? h`<button data-s="${k}">${n}${k === 'su' && by === 'giu' ? ' ↑' : k === 'su' && by === 'su' ? ' ↓' : ''}</button>` : n}</th>`)}</tr></thead>
-            <tbody>${ids.map(id => h`<tr data-go="${href(id)}"><td class="nm" style="width:36%"><a href="${href(id)}">${label(id)}</a><small>${nameOf(id)}</small></td><td>${range(id)}</td><td class="r">${cell(id, 'p')}</td><td class="r">${cell(id, 'pct', 'pill')}</td></tr>`)}</tbody></table>`}</section>`;
+            <tbody>${ids.map(id => h`<tr data-go="${href(id)}"><td class="nm" style="width:36%"><a href="${href(id)}">${label(id)}</a><small>${nameOf(id)}</small></td><td>${range(id)}</td><td class="r">${cell(id, 'p')}</td><td class="r">${cell(id, 'pct', 'pill')}</td></tr>`)}</tbody></table>${demo() && ids.some(i => isStock(i) && !inDemo(i)) ? h`<p class="note">I titoli con il trattino non sono tra i dati di esempio. <a href="#chiavi" style="text-decoration:underline">Inserisci le chiavi</a></p>` : ''}`}</section>`;
       $('#add', ctx.el).onsubmit = e => { e.preventDefault(); const id = resolveId($('#add-id').value); if (!id) return ctx.toast('Scrivi un simbolo valido.'); if (!L.ids.includes(id)) { L.ids.push(id); save(); } ctx.want(L.ids); draw(); };
       const rn = $('#ren', ctx.el); if (rn) rn.onsubmit = e => { e.preventDefault(); L.name = $('#ren-n').value.trim() || L.name; save(); ctx.reload(); };
     };
@@ -289,7 +294,7 @@ export const views = {
 
   async portafoglio(ctx, [pre]) {
     ctx.title('Portafoglio');
-    pre = pre ? cleanId(pre) : ''; let fx;
+    pre = pre ? cleanId(pre) : ''; let fx; const es = () => demo() && !S.positions.length; if (es()) loadSample().then(x => { ES = x; draw(); }, () => {}); let ES = null;
     ctx.el.innerHTML = h`<div class="tabs"><a href="#portafoglio" aria-current="page">Posizioni</a><a href="#rischio">Risk management</a><a href="#diario">Diario</a><a href="#pac">PAC</a><a href="#esporta/portafoglio">Porta in Excel</a></div><div id="tot"></div>${panel('Posizioni', raw('<div id="pos"></div>'), raw('<button class="btn" id="cc" style="min-height:32px"></button>'))}
       ${panel('Aggiungi una posizione', h`<form class="f" id="pf"><label class="l full">Titolo<input class="in" id="p-id" value="${pre ? (isStock(pre) ? pre : label(pre)) : ''}" placeholder="es. AAPL o BTC" autocapitalize="characters" autocorrect="off" required></label>
       <label class="l">Quantità<input class="in" id="p-q" inputmode="decimal" required></label><label class="l">Prezzo medio pagato<input class="in" id="p-c" inputmode="decimal" required></label><button class="btn main full">Aggiungi</button></form><p class="note">Resta solo su questo dispositivo. Il prezzo va nella valuta del titolo: dollari per le azioni USA.</p>`)}`;
@@ -297,12 +302,12 @@ export const views = {
     const draw = () => {
       if (!ctx.alive()) return;
       $('#cc', ctx.el).textContent = 'Totali in ' + S.ccy;
-      const sy = S.ccy === 'EUR' ? ' €' : ' $', R = S.positions.map(p => { const q = quotes.get(p.id), c = ccyOf(p.id), val = q?.p * p.qty; return { ...p, q, val, pl: (q?.p - p.cost) * p.qty, plp: (q?.p / p.cost - 1) * 100, V: conv(val, c), PL: conv((q?.p - p.cost) * p.qty, c), D: conv(q?.chg * p.qty, c), C: conv(p.cost * p.qty, c) }; });
+      const sy = S.ccy === 'EUR' ? ' €' : ' $', ex = es(); if (ex && !ES) return; if (ex) fx = ES.fx; const R = (ex ? ESEMPIO : S.positions).map(p => { const q = ex ? ES.q(p.id) : quotes.get(p.id), c = ccyOf(p.id), val = q?.p * p.qty; return { ...p, q, val, pl: (q?.p - p.cost) * p.qty, plp: (q?.p / p.cost - 1) * 100, V: conv(val, c), PL: conv((q?.p - p.cost) * p.qty, c), D: conv(q?.chg * p.qty, c), C: conv(p.cost * p.qty, c) }; });
       const ok = R.filter(r => isFinite(r.V)), sum = k => ok.reduce((a, r) => a + r[k], 0), V = sum('V'), P = sum('PL'), D = sum('D');
-      put($('#tot', ctx.el), R.length ? h`<section><div class="quote"><h1>Valore totale</h1><span class="dim r">oggi</span><span class="px">${ok.length ? num(V) + sy : '–'}</span><span class="ch ${sgn(D)}">${num(D, 2, true)}<br>${pct(V - D ? D / (V - D) * 100 : null)}</span></div>
+      put($('#tot', ctx.el), R.length ? h`${ex ? h`<section><p class="note"><b>Portafoglio di esempio, non il tuo.</b> <span>Comprato il ${day('2026-01-02')}, con i prezzi del ${day(DAY)}. Aggiungi la tua prima posizione qui sotto e vedrai solo le tue.</span></p></section>` : ''}<section><div class="quote"><h1>Valore totale</h1><span class="dim r">${ex ? 'ultimo giorno' : 'oggi'}</span><span class="px">${ok.length ? num(V) + sy : '–'}</span><span class="ch ${sgn(D)}">${num(D, 2, true)}<br>${pct(V - D ? D / (V - D) * 100 : null)}</span></div>
         <div class="ohlc" style="grid-template-columns:1fr 1fr"><div><small>Guadagno totale</small><b class="${sgn(P)}">${num(P, 2, true)}${sy}</b></div><div><small>Rendimento</small><b class="${sgn(P)}">${pct(sum('C') ? P / sum('C') * 100 : null)}</b></div></div>
         ${ok.length < R.length ? h`<p class="note">${R.length - ok.length} posizioni senza prezzo non sono nel totale.</p>` : ''}</section>` : '');
-      put($('#pos', ctx.el), R.length ? h`<div class="scroll"><table><thead><tr><th>Titolo<th class="r">Valore<th class="r">Guadagno<th><span class="vh">Azioni</span></tr></thead><tbody>${R.map(r => h`<tr><td><a href="${href(r.id)}"><b>${label(r.id)}</b><small>${num(r.qty, r.qty % 1 ? 4 : 0)} a ${price(r.cost)}</small></a></td><td class="r">${num(r.val)}<small>${ccyOf(r.id)}${isFinite(r.V) && V ? `, ${num(r.V / V * 100, 1)}%` : ''}</small></td><td class="r ${sgn(r.pl)}">${num(r.pl, 2, true)}<small class="${sgn(r.pl)}">${pct(r.plp)}</small></td><td class="r"><button class="btn x" data-rm="${r.k}" aria-label="Elimina ${label(r.id)}">Togli</button></td></tr>`)}</tbody></table></div>` : h`<p class="err">Nessuna posizione. Aggiungi la prima qui sotto per vedere guadagni e perdite dal vivo.</p>`);
+      put($('#pos', ctx.el), R.length ? h`<div class="scroll"><table><thead><tr><th>Titolo<th class="r">Valore<th class="r">Guadagno<th><span class="vh">Azioni</span></tr></thead><tbody>${R.map(r => h`<tr><td><a href="${href(r.id)}"><b>${label(r.id)}</b><small>${num(r.qty, r.qty % 1 ? 4 : 0)} a ${price(r.cost)}</small></a></td><td class="r">${num(r.val)}<small>${ccyOf(r.id)}${isFinite(r.V) && V ? `, ${num(r.V / V * 100, 1)}%` : ''}</small></td><td class="r ${sgn(r.pl)}">${num(r.pl, 2, true)}<small class="${sgn(r.pl)}">${pct(r.plp)}</small></td><td class="r">${ex ? '' : h`<button class="btn x" data-rm="${r.k}" aria-label="Elimina ${label(r.id)}">Togli</button>`}</td></tr>`)}</tbody></table></div>` : h`<p class="err">Nessuna posizione. Aggiungi la prima qui sotto per vedere guadagni e perdite dal vivo.</p>`);
     };
     draw(); ctx.want(S.positions.map(p => p.id)); loadFx().then(r => { fx = r; draw(); }, () => {});
     ctx.live(() => { if (!$('.sure', ctx.el)) draw(); }, 500);
@@ -463,7 +468,7 @@ export const views = {
     catch (e) { console.error(e); if (ctx.alive()) ctx.el.innerHTML = panel('Dashboard', raw('<p class="err">La dashboard non si è caricata. Controlla la connessione e riapri questa schermata.</p>')); }
   },
 
-  avvisi: lazy('Avvisi', () => import('./segnali.js'), 'avvisi'), diario: lazy('Diario', () => import('./diario.js'), 'diario'), valutazione: lazy('Valutazione', () => import('./analisi.js'), 'valutazione'), stagionalita: lazy('Stagionalità', () => import('./analisi.js'), 'stagionalita'), forza: lazy('Forza delle valute', () => import('./analisi.js'), 'forza'), economia: lazy('Economia dei Paesi', () => import('./analisi.js'), 'economia'),
+  chiavi: lazy('Attiva tutta l\'app', () => import('./chiavi.js'), 'chiavi'), avvisi: lazy('Avvisi', () => import('./segnali.js'), 'avvisi'), diario: lazy('Diario', () => import('./diario.js'), 'diario'), valutazione: lazy('Valutazione', () => import('./analisi.js'), 'valutazione'), stagionalita: lazy('Stagionalità', () => import('./analisi.js'), 'stagionalita'), forza: lazy('Forza delle valute', () => import('./analisi.js'), 'forza'), economia: lazy('Economia dei Paesi', () => import('./analisi.js'), 'economia'),
   grandi: lazy('Grandi operatori', () => import('./futuri.js'), 'grandi'), mosse: lazy('Prossime mosse sui tassi', () => import('./futuri.js'), 'mosse'), multipli: lazy('P/E nel tempo', () => import('./futuri.js'), 'multipli'),
   coppia: lazy('Due titoli', () => import('./mercato.js'), 'coppia'), rotazione: lazy('Rotazione', () => import('./mercato.js'), 'rotazione'), movimenti: lazy('Movimenti di oggi', () => import('./mercato.js'), 'movimenti'), paese: lazy('Scheda di un Paese', () => import('./mercato.js'), 'paese'), prezzi: lazy('Profilo di mercato', () => import('./mercato.js'), 'prezzi'), mie: lazy('Le mie dashboard', () => import('./mie.js'), 'mie'),
   installa: lazy('Installa l\'app', () => import('./installa.js'), 'installa'), profilo: lazy('Profilo e lingua', () => import('./profilo.js'), 'profilo'), pac: lazy('PAC', () => import('./pac.js'), 'pac', true), tassi: lazy('Tassi', () => import('./pro.js'), 'tassi'), spread: lazy('Spread', () => import('./pro.js'), 'spread'), strategie: lazy('Strategie con opzioni', () => import('./pro.js'), 'strategie'), rischio: lazy('Risk management', () => import('./rischio.js'), 'rischio'), laboratorio: lazy('Laboratorio', () => import('./pro.js'), 'laboratorio'),
@@ -491,24 +496,24 @@ export const views = {
   async impostazioni(ctx) {
     ctx.title('Impostazioni');
     const step = (n, host, url, id, v, d) => panel(n, h`<div class="pad"><p style="margin:0 0 10px">${d}</p><a class="btn" href="${url}" target="_blank" rel="noopener">Ottieni la chiave su ${host}</a></div><form class="f" data-key="${id}"><label class="l full">Chiave API<input class="in" id="k-${id}" type="password" value="${v}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label><button class="btn main">Salva e prova</button><button type="button" class="btn x" data-clr="${id}">Rimuovi</button></form><p class="note" id="r-${id}">${v ? 'Chiave salvata.' : 'Nessuna chiave salvata.'}</p>`);
-    ctx.el.innerHTML = h`<div class="grid">${panel('Versione', h`<div class="pad"><div class="acts" style="margin:0"><button class="btn" id="upd">Cerca aggiornamenti</button><a class="btn" href="#installa">Installa l'app</a></div></div>`, h`<span id="ver">${VER}</span>`)}
+    ctx.el.innerHTML = h`${S.keys.fh && S.keys.td ? '' : h`<section class="banner"><h2>Attiva tutta l'app</h2><div class="pad"><p>Bastano due chiavi gratuite. Una pagina guidata spiega dove prenderle e dove incollarle.</p><a class="btn main" href="#chiavi">Inserisci le chiavi</a></div></section>`}<div class="grid">${panel('Versione', h`<div class="pad"><div class="acts" style="margin:0"><button class="btn" id="upd">Cerca aggiornamenti</button><a class="btn" href="#installa">Installa l'app</a></div></div>`, h`<span id="ver">${VER}</span>`)}
       ${panel('Lingua', langButtons(), h`<a href="#profilo" style="text-decoration:underline">Apri il profilo</a>`)}
       ${step('1. Azioni e notizie: Finnhub', 'finnhub.io', 'https://finnhub.io/register', 'fh', S.keys.fh, 'Quotazioni USA in tempo reale, notizie, bilanci, analisti e calendari. Registrati, copia la chiave dalla pagina iniziale e incollala qui.')}
       ${step('2. Grafici storici: Twelve Data', 'twelvedata.com', 'https://twelvedata.com/register', 'td', S.keys.td, 'Serve per i grafici di azioni e cambi. Senza, i grafici crypto funzionano comunque.')}
       ${step('3. Aerei sul mappamondo: FlyItalyADSB', 'flyitalyadsb.com', 'https://flyitalyadsb.com/it/dati/api/#api-key', 'fa', S.keys.fa || '', 'Aerei e rotte in volo. Entra con Google o con la tua email: la chiave compare una volta sola, copiala e incollala qui.')}
       ${step('4. Assistente: Claude (facoltativo, a pagamento)', 'platform.claude.com', 'https://platform.claude.com/settings/keys', 'ai', S.keys.ai || '', 'Serve per parlare liberamente con l\'assistente. È a consumo: si carica un credito sul sito e ogni risposta costa in genere pochi centesimi. È separato dall\'abbonamento a Claude. Imposta un limite di spesa sul sito e non dare la chiave a nessuno.')}
-      ${panel('Fonti e aggiornamento', h`<table><tbody>${[['Azioni USA', 'Finnhub, flusso in tempo reale fino a 50 titoli'], ['Mappamondo', 'FlyItalyADSB (aerei), Transitous (treni e traghetti), Digitraffic (navi del Baltico)'], ['Crypto', 'Binance, flusso in tempo reale'], ['Opzioni crypto', 'Deribit, ogni 10-60 secondi'], ['Tassi', 'Fed di New York, BCE e Fed tramite DBnomics (Treasury, con qualche settimana di ritardo)'], ['Notizie', 'Finnhub, ogni 60 secondi, e Financial Juice dal vivo, in inglese'], ['Cambi', 'BCE via Frankfurter, una volta al giorno'], ['Storico', `Twelve Data, ${tdUsed()} richieste su 800 usate oggi`]].map(([a, b]) => h`<tr><td><b>${a}</b></td><td class="dim">${b}</td></tr>`)}</tbody></table>`)}
+      ${panel('Fonti e aggiornamento', h`<table><tbody>${[['Azioni USA', 'Finnhub, flusso in tempo reale fino a 50 titoli'], ['Mappamondo', 'FlyItalyADSB (aerei), Transitous (treni e traghetti), Digitraffic (navi del Baltico)'], ['Crypto', 'Binance, flusso in tempo reale'], ['Opzioni crypto', 'Deribit, ogni 10-60 secondi'], ['Tassi', 'Fed di New York, BCE e Fed tramite DBnomics (Treasury, con qualche settimana di ritardo)'], ['Notizie', 'Finnhub, ogni 60 secondi, e Financial Juice dal vivo, in inglese'], ['Cambi', 'BCE via Frankfurter, una volta al giorno'], ['Storico', `Twelve Data, ${tdUsed()} richieste su 800 usate oggi`], ['Dati di esempio', `Yahoo Finance, prezzi e bilanci fermi al ${day(DAY)}`]].map(([a, b]) => h`<tr><td><b>${a}</b></td><td class="dim">${b}</td></tr>`)}</tbody></table>`)}
       ${panel('Aspetto', h`<div class="pad"><div class="tabs" role="group" aria-label="Tema">${[['scuro', 'Scuro'], ['chiaro', 'Chiaro']].map(([k, n]) => h`<button data-th="${k}" aria-pressed="${k === S.theme}">${n}</button>`)}</div><button class="btn" id="dn" aria-pressed="${!!S.dense}">${S.dense ? 'Usa righe comode' : 'Usa la vista compatta'}</button><p class="note" style="padding:8px 0 0">La vista compatta mostra molte più righe per schermata.</p></div>`)}
       ${panel('Copia dei tuoi dati', h`<div class="pad"><label class="l">Liste, posizioni e avvisi, senza chiavi<textarea id="bk" spellcheck="false">${exportData()}</textarea></label><div class="acts"><button class="btn" id="cp">Copia</button><button class="btn" id="im">Ripristina da questo testo</button></div></div>`)}</div>
       <section><p class="note">Le chiavi restano su questo dispositivo e vengono inviate solo alla fonte a cui appartengono. Dati a scopo informativo, non consulenza finanziaria. Grafici: Lightweight Charts™, © TradingView, Inc. <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="text-decoration:underline">tradingview.com</a></p></section>`;
     $$('form[data-key]', ctx.el).forEach(f => f.onsubmit = async e => {
       e.preventDefault(); const k = f.dataset.key; S.keys[k] = $('#k-' + k).value.trim().replace(/\s/g, ''); save(); clearCache(); ctx.sync(true);
       const out = $('#r-' + k); if (!S.keys[k]) return void (out.textContent = 'Nessuna chiave salvata.');
-      out.textContent = 'Provo la chiave…'; const r = await testKeys(); if (ctx.alive()) out.textContent = r[k];
+      out.textContent = 'Provo la chiave…'; const r = await testKeys(); if (ctx.alive()) out.textContent = r[k]; bus.dispatchEvent(new CustomEvent('chiavi'));
     });
     $('#upd', ctx.el).onclick = () => bus.dispatchEvent(new CustomEvent('aggiorna'));
     ctx.click(async t => {
-      if (t.dataset.clr) { S.keys[t.dataset.clr] = ''; save(); clearCache(); ctx.sync(true); ctx.reload(); }
+      if (t.dataset.clr) { S.keys[t.dataset.clr] = ''; save(); clearCache(); bus.dispatchEvent(new CustomEvent('chiavi')); ctx.sync(true); ctx.reload(); }
       if (t.dataset.lang && t.dataset.lang !== LANG) { setLang(t.dataset.lang); location.reload(); }
       if (t.dataset.th) { S.theme = t.dataset.th; save(); setTheme(); $$('[data-th]', ctx.el).forEach(x => x.setAttribute('aria-pressed', x === t)); }
       if (t.id === 'dn') { S.dense = !S.dense; save(); document.body.classList.toggle('dense', S.dense); ctx.reload(); }
@@ -585,7 +590,8 @@ export const GROUPS = [
     { n: 'Dati per Excel', d: 'Prezzi, storico, bilanci in un file', go: '#esporta', k: 'esporta excel fogli scarica' },
     { n: 'Scuola', d: 'Percorsi guidati e domande', go: '#scuola', k: 'scuola impara corso guida aiuto' },
     { n: 'Glossario', d: 'I termini spiegati in breve', go: '#scuola/glossario', k: 'glossario termini significato' },
-    { n: 'Impostazioni', d: 'Chiavi, fonti, copia dati', go: '#impostazioni', k: 'impostazioni chiave fonti' },
+    { n: 'Attiva tutta l\'app', d: 'Le due chiavi gratuite, passo per passo', go: '#chiavi', k: 'chiavi chiave attiva api finnhub' },
+    { n: 'Impostazioni', d: 'Lingua, aspetto, fonti, copia dati', go: '#impostazioni', k: 'impostazioni fonti' },
   ]],
 ];
 export const FUNCS = GROUPS.flatMap(g => g[1]);
@@ -647,8 +653,10 @@ export function openNews(id) {
 
 // ---- Sezioni del titolo ----
 async function chartTab(ctx, box, id) {
+  // I dati di esempio hanno un prezzo al giorno: si parte da un anno e i periodi brevi non ci sono.
+  const ex = inDemo(id); if (ex && SHORT.includes(S.chart.tf)) S.chart.tf = '1A';
   const C = S.chart; let cur, run = 0, retry;
-  box.innerHTML = h`<div class="ctl"><div class="tabs">${Object.keys(TF).map(t => h`<button data-tf="${t}" aria-pressed="${t === C.tf}">${t}</button>`)}</div><div class="tabs"><label class="vh" for="ty">Tipo di grafico</label><select class="sel" id="ty">${Object.entries(TYPES).map(([k, n]) => h`<option value="${k}" ${k === C.type ? raw('selected') : ''}>${n}</option>`)}</select><label class="vh" for="sc">Scala</label><select class="sel" id="sc">${Object.entries(SCALES).map(([k, n]) => h`<option value="${k}" ${k === (C.scale || 'norm') ? raw('selected') : ''}>${n}</option>`)}</select><label class="vh" for="bx">Misura dei movimenti</label><select class="sel" id="bx">${[[.5, 'Movimenti piccoli'], [1, 'Movimenti medi'], [2, 'Movimenti grandi']].map(([k, n]) => h`<option value="${k}" ${k === (C.box || 1) ? raw('selected') : ''}>${n}</option>`)}</select></div></div>
+  box.innerHTML = h`<div class="ctl"><div class="tabs">${Object.keys(TF).filter(t => !ex || !SHORT.includes(t)).map(t => h`<button data-tf="${t}" aria-pressed="${t === C.tf}">${t}</button>`)}</div><div class="tabs"><label class="vh" for="ty">Tipo di grafico</label><select class="sel" id="ty">${Object.entries(TYPES).map(([k, n]) => h`<option value="${k}" ${k === C.type ? raw('selected') : ''}>${n}</option>`)}</select><label class="vh" for="sc">Scala</label><select class="sel" id="sc">${Object.entries(SCALES).map(([k, n]) => h`<option value="${k}" ${k === (C.scale || 'norm') ? raw('selected') : ''}>${n}</option>`)}</select><label class="vh" for="bx">Misura dei movimenti</label><select class="sel" id="bx">${[[.5, 'Movimenti piccoli'], [1, 'Movimenti medi'], [2, 'Movimenti grandi']].map(([k, n]) => h`<option value="${k}" ${k === (C.box || 1) ? raw('selected') : ''}>${n}</option>`)}</select></div></div>
     <section><div class="legend" id="lg"></div><div class="cw"><div class="chart" id="ch"></div><p id="cn" role="status"></p></div></section><div class="tabs" role="group" aria-label="Disegna sul grafico">${[['livello', 'Livello'], ['linea', 'Linea'], ['canale', 'Canale a mano'], ['fib', 'Fibonacci']].map(([k, n]) => h`<button data-dr="${k}" aria-pressed="false">✎ ${n}</button>`)}<button data-dz>Togli ultimo</button><button data-lx>Togli tutti</button></div><div class="tabs">${Object.entries(IND).map(([k, n]) => h`<button data-in="${k}" aria-pressed="${C.ind.includes(k)}">${n}</button>`)}<button data-tb>Tabella</button></div><div id="ev"></div><div id="tbl"></div>`;
   // Con Renko, Kagi e punto e figura il tempo non c'è: restano solo i livelli di prezzo.
   const fit = () => { const s = SHAPES.includes(C.type); $('#bx', box).hidden = !s; $('#sc', box).hidden = s; $$('[data-dr]:not([data-dr=livello]),[data-in]', box).forEach(b => { b.hidden = s || b.dataset.in === 'eventi' && !isStock(id); }); }; fit();
@@ -708,11 +716,11 @@ const dec2 = p => p >= 1 ? 2 : p >= .01 ? 5 : 8;
 async function statementsTab(ctx, box, id) {
   let kind = 'ic', freq = 'annual';
   const draw = () => fill(ctx, '#ct', async () => {
-    const r = ((await api.statements(id, freq)).data || []).slice(0, 4); if (ctx.alive()) $('#cs', ctx.el).textContent = r.length ? 'depositati alla SEC' : '';
+    const r = ((await api.statements(id, freq)).data || []).slice(0, 4); if (ctx.alive()) $('#cs', ctx.el).textContent = !r.length ? '' : demo() ? 'dati di esempio' : 'depositati alla SEC';
     const bar = h`<div class="tabs" style="padding:6px 6px 0">${[['ic', 'Conto economico'], ['bs', 'Stato patrimoniale'], ['cf', 'Flussi di cassa']].map(([k, n]) => h`<button data-k="${k}" aria-pressed="${k === kind}">${n}</button>`)}${[['annual', 'Annuale'], ['quarterly', 'Trimestrale']].map(([k, n]) => h`<button data-fr="${k}" aria-pressed="${k === freq}">${n}</button>`)}</div>`;
     if (!r.length) return h`${bar}<p class="err">Nessun bilancio disponibile per questo titolo.</p>`;
     const rows = r[0].report?.[kind] || [], maps = r.map(x => new Map((x.report?.[kind] || []).map(l => [l.concept, l.value])));
-    return h`${bar}<div class="scroll"><table><thead><tr><th>Voce${r.map(x => h`<th class="r">${x.quarter ? `${LANG === 'en' ? 'Q' : 'T'}${x.quarter} ` : ''}${x.year}`)}</tr></thead><tbody>${rows.map(l => h`<tr><td style="min-width:170px">${l.label}</td>${maps.map(m => h`<td class="r">${typeof m.get(l.concept) === 'number' ? big(m.get(l.concept)) : '–'}</td>`)}</tr>`)}</tbody></table></div><p class="note">Voci in inglese, come nel documento ufficiale.</p>`;
+    return h`${bar}<div class="scroll"><table><thead><tr><th>Voce${r.map(x => h`<th class="r">${x.quarter ? `${LANG === 'en' ? 'Q' : 'T'}${x.quarter} ` : ''}${x.year}`)}</tr></thead><tbody>${rows.map(l => h`<tr><td style="min-width:170px">${l.label}</td>${maps.map(m => h`<td class="r">${typeof m.get(l.concept) === 'number' ? big(m.get(l.concept)) : '–'}</td>`)}</tr>`)}</tbody></table></div><p class="note">${demo() ? 'Solo le voci principali, in inglese.' : 'Voci in inglese, come nel documento ufficiale.'}</p>`;
   });
   box.onclick = e => { const b = e.target.closest('button'); if (b?.dataset.k) kind = b.dataset.k; else if (b?.dataset.fr) freq = b.dataset.fr; else return; draw(); };
   await draw();

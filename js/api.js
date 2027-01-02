@@ -1,6 +1,8 @@
 // Fonti dati. Finnhub: azioni USA, notizie, fondamentali. Twelve Data: storico azioni e cambi.
 // Binance: crypto. Frankfurter: cambi di riferimento BCE.
 import { S, MINI, save, isX, isStock, isFx, cleanId, dead } from './store.js';
+import * as D0 from './demo.js';
+import { demo, inDemo } from './demo.js';
 
 export const bus = new EventTarget();
 const emit = (t, detail) => bus.dispatchEvent(new CustomEvent(t, { detail }));
@@ -129,6 +131,7 @@ const M = 6e4, H = 36e5, D = 864e5;
 // Per i grafici: fin dove si può mostrare quello vecchio mentre arriva il nuovo (copre un fine settimana lungo).
 export const OLD = 4 * D;
 export function fh(path, params = {}, { ttl = 0, pr = 3, skip, id, old, disk = true, pick, onFresh } = {}) {
+  if (demo()) return D0.answer(path, params).catch(() => null).then(r => { if (!r) throw new ApiError('manca-fh', !params.symbol || inDemo(params.symbol) ? 'Serve la chiave gratuita Finnhub.' : 'Questo titolo non è tra i dati di esempio. Serve la chiave gratuita Finnhub.'); return pick ? pick(r) : r; });
   if (!S.keys.fh) return Promise.reject(new ApiError('manca-fh', 'Serve la chiave gratuita Finnhub.'));
   const qs = new URLSearchParams(params);
   const go = () => fhQ(() => getJson(`https://finnhub.io/api/v1/${path}?${qs}&token=${encodeURIComponent(S.keys.fh)}`), pr, skip, path + qs);
@@ -263,8 +266,8 @@ export const api = {
 
 // ---- Quotazioni ----
 export const quotes = new Map();
-try { for (const [k, v] of JSON.parse(localStorage.getItem('sestante.quotes')) || []) quotes.set(k, { ...v, stale: !(Date.now() - v.at < 45e3 || calm(k, v)) }); } catch {}
-export function persistQuotes() { if (dead || MINI) return; try { localStorage.setItem('sestante.quotes', JSON.stringify([...quotes].slice(-150))); localStorage.setItem('sestante.fhq', JSON.stringify(recent(fhQ.times))); } catch {} }
+try { for (const [k, v] of JSON.parse(localStorage.getItem('sestante.quotes')) || []) if (!v.demo && !(demo() && isStock(k))) quotes.set(k, { ...v, stale: !(Date.now() - v.at < 45e3 || calm(k, v)) }); } catch {}
+export function persistQuotes() { if (dead || MINI) return; try { localStorage.setItem('sestante.quotes', JSON.stringify([...quotes].filter(x => !x[1].demo).slice(-150))); localStorage.setItem('sestante.fhq', JSON.stringify(recent(fhQ.times))); } catch {} }
 
 function setQuote(id, patch) {
   const old = quotes.get(id), q = { ...old, ...patch, stale: false };
@@ -304,13 +307,18 @@ async function snapCrypto(ids) {
 // Le crypto chieste nello stesso momento partono in una richiesta sola. Quelle sconosciute restano a parte, così non fanno fallire le altre.
 let batch = null;
 function snapX(ids) { if (!ids.length) return; if (!batch) { batch = new Set(); queueMicrotask(() => { const L = [...batch]; batch = null; snapCrypto(L.filter(i => !failed.has(i))); L.filter(i => failed.has(i)).forEach(i => snapCrypto([i])); }); } ids.forEach(i => batch.add(i)); }
-export const waiting = id => !quotes.get(id) && !failed.has(id) && (isX(id) || (isStock(id) && !!S.keys.fh));
+export const waiting = id => !quotes.get(id) && !failed.has(id) && (isX(id) || (isStock(id) && (!!S.keys.fh || inDemo(id))));
 export function refreshQuotes(ids, maxAge = 0, pr = 4) {
   // Binance rifiuta tutta la richiesta se un simbolo compare due volte.
   const old = [...new Set(ids)].filter(id => { const q = quotes.get(id); return !q || !calm(id, q) && (q.stale || Date.now() - (q.at || 0) >= maxAge); });
   snapX(old.filter(isX));
   if (S.keys.fh) old.filter(isStock).forEach(id => snapStock(id, pr));
+  if (demo()) loadDemo();
 }
+// Prezzi di esempio: si leggono una volta sola. Con una chiave spariscono e lasciano il posto a quelli veri.
+let put0 = null;
+export const loadDemo = () => put0 ??= Promise.all(D0.DEMO.map(async id => { const q = await D0.quote(id); if (!demo()) return; quotes.set(id, q); emit('quote', id); })).catch(() => { put0 = null; });
+export function dropDemo() { put0 = null; for (const [k, q] of quotes) if (q.demo) quotes.delete(k); }
 
 // ---- Flussi WebSocket ----
 export const conn = { fh: 'spento', bn: 'spento' };
@@ -413,6 +421,12 @@ export async function candles(id, tf, alive, old = 0, ttl) {
     const bars = Object.entries(r.rates).map(([k, v]) => ({ time: Date.parse(k) / 1000, open: v[to], high: v[to], low: v[to], close: v[to], volume: 0 }));
     return { at: i.t, fresh: i.fresh, step: 86400, show: bars.length, src: 'BCE, un valore al giorno', bars, daily: true };
   }
+  if (inDemo(id)) {
+    const bars = await D0.bars(id, tf).catch(() => { throw new ApiError('rete', 'I dati di esempio non si sono caricati. Controlla la connessione.'); });
+    if (!bars) throw new ApiError('manca-td', 'I dati di esempio hanno un prezzo al giorno: scegli un periodo più lungo. Per quelli brevi serve la chiave gratuita Twelve Data.');
+    return { at: Date.now(), step, show: Math.min(show, bars.length), src: 'Dati di esempio', bars, demo: true };
+  }
+  if (demo() && isStock(id)) throw new ApiError('manca-td', 'Questo titolo non è tra i dati di esempio. Serve la chiave gratuita Twelve Data.');
   const i = await td({ symbol: isFx(id) ? id.slice(3, 6) + '/' + id.slice(6) : id, interval: c.td, outputsize: size, timezone: 'UTC' }, ttl ?? c.ttl, alive, { old, disk: true, still: still(id) }), r = i.v;
   const bars = (r.values || []).slice(0, show + WARM).map(v => ({ time: Date.parse(v.datetime.length > 10 ? v.datetime.replace(' ', 'T') + 'Z' : v.datetime) / 1000, open: +v.open, high: +v.high, low: +v.low, close: +v.close, volume: +v.volume || 0 })).reverse();
   return { at: i.t, fresh: i.fresh, step, show, src: 'Twelve Data', bars };
