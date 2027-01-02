@@ -1,6 +1,6 @@
 import { S, MINI, dead, save, isX, isStock, cleanId, label, h, price } from './store.js';
 import { loadLang, t, t as tr, TABW } from './i18n.js';
-import { api, bus, quotes, conn, stream, reconnect, refreshQuotes, persistQuotes } from './api.js';
+import { api, bus, quotes, conn, stream, reconnect, refreshQuotes, persistQuotes, ready as official, warm } from './api.js';
 import { loadCharts } from './charts.js';
 import { views, FUNCS, TAB_WORDS, TAPE, paint, cell, href, openNews, setTheme, resolveId, known, nameOf, learn } from './views.js';
 
@@ -177,6 +177,9 @@ bus.addEventListener('synced', e => {
 if (!MINI && localStorage.getItem('sestante.sync')) import('./sync.js').then(m => m.start()).catch(e => console.warn(e));
 // A schermo pronto prepara in disparte grafici e schermate, così si aprono all'istante.
 if (!MINI) setTimeout(async () => { for (const f of [loadCharts, () => import('./dash.js'), () => import('./globe.js'), () => import('./pro.js'), () => import('./pac.js'), () => import('./rischio.js'), () => import('./aiuto.js'), () => import('./profilo.js'), () => import('./analisi.js'), () => import('./diario.js'), () => import('./tecnica.js'), () => import('./mercato.js'), () => import('./mie.js')]) { await f().catch(() => {}); await new Promise(r => setTimeout(r, 250)); } }, 1200);
+
+// Più tardi, sempre in disparte: dati ufficiali che le fonti danno lentamente e un anno di storico dei titoli dell'utente.
+if (!MINI) { setTimeout(official, 9000); setTimeout(() => warm([...new Set([...S.positions.map(p => p.id), ...(S.lists[S.list]?.ids || [])])].filter(isStock).slice(0, 20)), 20000); }
 
 // Avvisi su notizie, utili e indicatori: partono a schermo pronto.
 if (!MINI) setTimeout(() => import('./segnali.js').then(m => { sig = m; m.start(ring); }).catch(e => console.warn(e)), 2500);

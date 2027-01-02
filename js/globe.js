@@ -164,7 +164,7 @@ export async function start(ctx, place) {
   let D = new Float32Array(9000);
   function paintV() {
     const real = Date.now(), t = clock(), z = Math.min(6, 1.3 + Math.log2(cam.k) * 1.05), dot = Math.max(1.3, z * .62), far = cam.k < 2.5, T = rail(), L = []; let n = 0;
-    if (T) { if (D.length < T.n * 3) D = new Float32Array(T.n * 3); for (const kd of [3, 1, 2]) if (G.on[KIND[kd]]) for (let i = 0; i < T.n; i++) { if (T.kind[i] !== kd || !along(T, i, t, real) || !put(at[0], at[1])) continue; D[n * 3] = px; D[n * 3 + 1] = py; D[n * 3 + 2] = T.live[i] ? kd : -kd; n++; } }
+    if (T) { if (D.length < T.n * 3) D = new Float32Array(T.n * 3); for (const kd of [3, 1, 2]) if (G.on[KIND[kd]]) for (let i = 0; i < T.n; i++) { if (T.kind[i] !== kd || !seg(T, i, t, real) || !spot3(T.ball)) continue; D[n * 3] = px; D[n * 3 + 1] = py; D[n * 3 + 2] = T.live[i] ? kd : -kd; n++; } }
     for (const [k, F, s, old] of [['navi', now.ships, .75, 900], ['aerei', now.sky, 1, 300]]) if (F && G.on[k]) { course(F); L.push({ k, F, c: C[k], size: z * s, old }); }
     const at2 = sel && where(sel, t) && put(at[0], at[1]) ? [px, py] : null;
     V.draw({ W, H, R: R(), dpr, E, t, real, veil, far, back: G.fast && !moving ? Math.min(off / 1000, pace()[0] * 3.5) : 0 }, L, D, n, { dot, ring: z + 7, at: at2, c1: C.treni, c2: C.navi, c3: C.pullman, sea: C.sea, ink: C.ink });
@@ -205,10 +205,19 @@ export async function start(ctx, place) {
   const at = [0, 0], now = {};
   // Treni: punto del tracciato raggiunto a quest'ora, a velocità costante tra due fermate.
   // Andando avanti nel tempo, dopo l'ultimo tratto conosciuto il treno resta alla fermata.
-  function along(T, i, t, real = t) {
+  // `seg` trova il tratto (lo, hi) e la frazione già percorsa. Ricorda l'ultimo tratto: di solito è ancora quello.
+  let lo = 0, hi = 0, part = 0;
+  function seg(T, i, t, real) {
     if (t < T.dep[i] || t > T.end[i] && !(t > real && real <= T.end[i] && T.id[i + 1] !== T.id[i])) return false; const a = T.off[i], b = T.off[i + 1] - 1, f = T.arr[i] > T.dep[i] ? Math.min(1, (t - T.dep[i]) / (T.arr[i] - T.dep[i])) : 1, d = f * T.cum[b];
-    let lo = a, hi = b; while (hi - lo > 1) { const m = (lo + hi) >> 1; T.cum[m] <= d ? lo = m : hi = m; }
-    const g = hi > lo && T.cum[hi] > T.cum[lo] ? Math.min(1, (d - T.cum[lo]) / (T.cum[hi] - T.cum[lo])) : 0; at[0] = T.pts[lo * 2] + (T.pts[hi * 2] - T.pts[lo * 2]) * g; at[1] = T.pts[lo * 2 + 1] + (T.pts[hi * 2 + 1] - T.pts[lo * 2 + 1]) * g; return true;
+    const mark = T.mark ??= new Uint32Array(T.n); lo = mark[i]; if (lo >= a && lo < b && T.cum[lo] <= d && (lo + 1 === b || d < T.cum[lo + 1])) hi = lo + 1;
+    else { lo = a; hi = b; while (hi - lo > 1) { const m = (lo + hi) >> 1; T.cum[m] <= d ? lo = m : hi = m; } mark[i] = lo; }
+    part = hi > lo && T.cum[hi] > T.cum[lo] ? Math.min(1, (d - T.cum[lo]) / (T.cum[hi] - T.cum[lo])) : 0; return true;
+  }
+  function along(T, i, t, real = t) { if (!seg(T, i, t, real)) return false; at[0] = T.pts[lo * 2] + (T.pts[hi * 2] - T.pts[lo * 2]) * part; at[1] = T.pts[lo * 2 + 1] + (T.pts[hi * 2 + 1] - T.pts[lo * 2 + 1]) * part; return true; }
+  // Il punto del tratto portato sullo schermo senza passare da longitudine e latitudine.
+  function spot3(B) {
+    const a = lo * 3, b = hi * 3, x = B[a] + (B[b] - B[a]) * part, y = B[a + 1] + (B[b + 1] - B[a + 1]) * part, z = B[a + 2] + (B[b + 2] - B[a + 2]) * part; if (E[6] * x + E[7] * y + E[8] * z < 0) return false;
+    px = W / 2 + R() * (E[0] * x + E[1] * y); py = H / 2 - R() * (E[3] * x + E[4] * y + E[5] * z); return px > -8 && py > -8 && px < W + 8 && py < H + 8;
   }
   // Aerei e navi: ultima posizione ricevuta, spostata lungo la rotta per il tempo trascorso.
   function drift(F, i, t) { course(F); if (!reach(F, i, t, Date.now())) return false; at[0] = Math.atan2(pos[1], pos[0]) / RAD; at[1] = Math.asin(Math.max(-1, Math.min(1, pos[2]))) / RAD; return true; }

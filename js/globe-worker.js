@@ -35,8 +35,9 @@ async function transit({ urls, page, prec }) {
       id.push(trip); name.push(x.trips[0].displayName || ''); from.push(x.from.name); to.push(x.to.name); i++;
     });
   }
-  const P = new Float32Array(pts), C = new Float32Array(cum);
-  return [{ n, kind, live, late, dep, arr, end, off, pts: P, cum: C, id, name, from, to }, [kind.buffer, live.buffer, late.buffer, dep.buffer, arr.buffer, end.buffer, off.buffer, P.buffer, C.buffer]];
+  // Gli stessi punti sulla sfera: chi disegna non deve più calcolare seni e coseni per ogni treno.
+  const P = new Float32Array(pts), C = new Float32Array(cum), B = new Float32Array(pts.length / 2 * 3); for (let i = 0, o = 0; i < pts.length; i += 2) { const a = pts[i] * Math.PI / 180, b = pts[i + 1] * Math.PI / 180, c = Math.cos(b); B[o++] = c * Math.cos(a); B[o++] = c * Math.sin(a); B[o++] = Math.sin(b); }
+  return [{ n, kind, live, late, dep, arr, end, off, pts: P, ball: B, cum: C, id, name, from, to }, [kind.buffer, live.buffer, late.buffer, dep.buffer, arr.buffer, end.buffer, off.buffer, P.buffer, B.buffer, C.buffer]];
 }
 // Aerei: ogni risposta copre una zona o un modello; qui si uniscono tutte e si tolgono quelli non più ricevuti.
 const planes = new Map(), dist = (a, b, c, d) => { const r = Math.PI / 180; return 12742 * Math.asin(Math.min(1, Math.sqrt(Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2))); };

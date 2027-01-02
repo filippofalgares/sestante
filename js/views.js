@@ -369,7 +369,7 @@ export const views = {
         .sort((a, b) => { const x = val(F.s, a), y = val(F.s, b); return (Number.isFinite(x) ? 0 : 1) - (Number.isFinite(y) ? 0 : 1) || F.d * (x - y) || 0; });
       const sc = $('#sr .scroll', ctx.el)?.scrollLeft || 0;
       $('#sr', ctx.el).innerHTML = r.length ? h`<div class="scroll"><table><thead><tr><th>Titolo${Object.entries(COL).map(([k, c]) => h`<th class="r" ${k === F.s ? raw(`aria-sort="${F.d < 0 ? 'descending' : 'ascending'}"`) : ''}><button data-s="${k}">${c[0]}${k === F.s ? (F.d < 0 ? ' ↓' : ' ↑') : ''}</button></th>`)}</tr></thead><tbody>${r.map(i => h`<tr data-go="${href(i, 'dati')}"><td><a href="${href(i, 'dati')}"><b>${i}</b></a></td>${Object.keys(COL).map(k => h`<td class="r ${'pct yr g'.includes(k) ? sgn(val(k, i)) : ''}">${COL[k][1](val(k, i))}</td>`)}</tr>`)}</tbody></table></div>` : h`<p class="err">Nessun titolo rispetta tutti i filtri.</p>`;
-      $('#sr .scroll', ctx.el)?.scrollTo(sc, 0); $('#sn', ctx.el).textContent = `${r.length} di ${ids.length}, dati per ${Object.keys(M).length}`;
+      if (sc) $('#sr .scroll', ctx.el)?.scrollTo(sc, 0); $('#sn', ctx.el).textContent = `${r.length} di ${ids.length}, dati per ${Object.keys(M).length}`;
     };
     if (!S.keys.fh) return void ($('#sr', ctx.el).innerHTML = errBox({ kind: 'manca-fh', message: 'Serve la chiave gratuita Finnhub.' }));
     ctx.want(ids); draw(); const poke = ctx.live(draw, 1500); $('#sf', ctx.el).oninput = draw; $('#sf', ctx.el).onsubmit = e => e.preventDefault();
@@ -401,13 +401,15 @@ export const views = {
       ${panel('Titoli', h`<form class="f" id="cf" style="grid-template-columns:1fr auto"><label class="l">Fino a quattro, separati da spazio<input class="in" id="ci" value="${S.compare.map(i => isStock(i) ? i : label(i)).join(' ')}" autocapitalize="characters" autocorrect="off" spellcheck="false"></label><button class="btn main" style="align-self:end">Confronta</button></form>`)}`;
     $('#cf', ctx.el).onsubmit = e => { e.preventDefault(); const ids = $('#ci').value.split(/[\s,;]+/).map(resolveId).filter(Boolean).slice(0, 4); if (ids.length) { S.compare = ids; save(); ctx.go('#confronto', true); } };
     ctx.click(t => { if (t.dataset.tf) { S.cmpTf = t.dataset.tf; save(); ctx.go('#confronto', true); } });
-    let rc; ctx.leave(() => rc?.remove());
-    const c = await compareChart($('#cc', ctx.el), S.compare, tf, ctx.alive); if (!c) return; if (!ctx.alive()) return c.destroy?.();
-    ctx.leave(() => c.destroy?.()); $('#cc', ctx.el).classList.remove('busy'); if (!c.rows.length) $('#cc', ctx.el).textContent = '';
+    let rc, cc; const off = () => { rc?.remove(); cc?.destroy?.(); rc = cc = null; }; ctx.leave(off);
+    const go = async old => {
+    const c = await compareChart($('#cc', ctx.el), S.compare, tf, ctx.alive, old, off); if (!c) return; if (!ctx.alive()) return c.destroy?.();
+    cc = c; c.fresh?.then(() => ctx.alive() && go(0), () => {}); $('#cc', ctx.el).classList.toggle('stale', !!c.fresh); $('#cc', ctx.el).classList.remove('busy'); if (!c.rows.length) $('#cc', ctx.el).textContent = '';
     $('#ct', ctx.el).innerHTML = h`${c.rows.length ? h`<table><thead><tr><th>Titolo<th class="r">Rendimento<th class="r">Massimo<th class="r">Minimo</tr></thead><tbody>${c.rows.sort((a, b) => b.perf - a.perf).map(r => h`<tr><td><i class="sw" style="background:var(--s${r.k + 1})"></i><b>${label(r.id)}</b></td><td class="r ${sgn(r.perf)}">${pct(r.perf)}</td><td class="r">${pct(r.max)}</td><td class="r">${pct(r.min)}</td></tr>`)}</tbody></table>` : ''}${c.errors.map(e => h`<p class="err">${label(e.id)}: ${e.msg}</p>`)}`;
     const Z = c.series || []; if (Z.length < 2) return;
     $('#co', ctx.el).innerHTML = panel('Correlazione', h`<div class="scroll"><table><thead><tr><th>Titolo${Z.map(z => h`<th class="r">${label(z.id)}`)}</tr></thead><tbody>${Z.map(a => h`<tr><td><b>${label(a.id)}</b></td>${Z.map(b => { const v = a === b ? 1 : correlation(a, b); return h`<td class="r" style="background:${heat(v, 1)}">${num(v)}</td>`; })}</tr>`)}</tbody></table></div><p class="note">Rendimenti nel periodo scelto. 1 si muovono insieme, 0 nessun legame, −1 opposti.</p>`) + panel(`Rapporto ${label(Z[0].id)} / ${label(Z[1].id)}`, h`<div class="chart sm" id="rc"></div><div class="acts pad" style="margin:0"><a class="btn" href="#coppia/${encodeURIComponent(Z[0].id)}/${encodeURIComponent(Z[1].id)}">Differenza e legame tra i due</a></div>`, 'prezzo diviso prezzo');
     rc = ratioChart($('#rc', ctx.el), Z[0], Z[1]); if (!rc) $('#rc', ctx.el).textContent = 'Nessun istante in comune tra i due titoli.';
+    }; await go(OLD);
   },
 
   async opzioni(ctx, [pre]) {
@@ -481,11 +483,7 @@ export const views = {
     ctx.click(t => { if (t.dataset.tf) { S.multiTf = t.dataset.tf; save(); ctx.reload(); } });
     ids.forEach((id, i) => {
       const el = $('#m' + i, ctx.el); let off; ctx.leave(() => off?.());
-      const show = async old => {
-        try { const n = await miniChart(el, id, tf, ctx.alive, old, () => { off?.(); off = null; }); if (!n) return; off = n; n.fresh?.then(() => ctx.alive() && show(0), () => {}); }
-        catch (e) { if (ctx.alive() && !off) el.innerHTML = errBox(e); }
-      };
-      show(OLD);
+      miniChart(el, id, tf, ctx.alive, OLD).then(n => { off = n; if (!ctx.alive()) off?.(); }, e => { if (ctx.alive()) el.innerHTML = errBox(e); });
     });
   },
 

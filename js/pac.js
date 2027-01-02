@@ -22,10 +22,12 @@ export function plan(p, months = p.years * 12) {
   const g = ((1 + p.ret / 100) * (1 - p.cost / 100)) ** (1 / 12), V = [p.init], C = [p.init]; let v = Math.max(0, p.init - (p.init > 0 ? p.fee : 0)), c = p.init;
   for (let m = 0; m < months; m++) { const r = paidIn(p, m); c += r; v = (v + (r > 0 ? r - p.fee : 0)) * g; V.push(v); C.push(c); } return { V, C };
 }
+let simKey, simLast;
 export function simulate(p, N = 2000) {
+  const key = [p.init, p.rate, p.years, p.ret, p.vol, p.cost, p.fee, p.grow, N].join(); if (key === simKey) return simLast;
   const mu = Math.log((1 + p.ret / 100) * (1 - p.cost / 100)) / 12, sg = p.vol / 100 / Math.sqrt(12), z = normals(20260101), X = new Float64Array(N).fill(Math.max(0, p.init - (p.init > 0 ? p.fee : 0))), out = [];
   for (let m = 0; m < p.years * 12; m++) { const r = paidIn(p, m), a = r > 0 ? r - p.fee : 0; for (let i = 0; i < N; i++) X[i] = (X[i] + a) * Math.exp(mu + sg * z()); if (m % 12 === 11) { const s = Float64Array.from(X).sort(), q = f => s[Math.floor(f * (N - 1))]; out.push([q(.1), q(.5), q(.9)]); } }
-  const paid = last(plan(p).C); return { Q: out, loss: X.reduce((a, v) => a + (v < paid), 0) / N };
+  const paid = last(plan(p).C); simKey = key; return simLast = { Q: out, loss: X.reduce((a, v) => a + (v < paid), 0) / N };
 }
 // Rata mensile che serve per arrivare all'obiettivo, tasse comprese.
 export function rateFor(p, goal) {

@@ -60,6 +60,8 @@ export const TYPES = { candele: 'Candele', vuote: 'Candele vuote', heikin: 'Heik
 export const SHAPES = ['renko', 'kagi', 'punto']; // contano i movimenti, non il tempo
 // Lascia disegnare la pagina prima di un lavoro lungo.
 export const frame = () => new Promise(r => { if (document.hidden) return r(); const t = setTimeout(r, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); })); });
+// Più grafici insieme: se ne costruisce uno per fotogramma, così la pagina risponde anche mentre compaiono.
+let queue = Promise.resolve(); const turn = () => queue = queue.then(frame);
 export const SCALES = { norm: 'Scala normale', log: 'Logaritmica', perc: 'Percentuale' };
 export const IND = { vol: 'Volumi', sma20: 'Media 20', sma50: 'Media 50', ema12: 'Media esp. 12', bb: 'Bollinger', vwap: 'VWAP', sar: 'SAR', rsi: 'RSI 14', macd: 'MACD', stoch: 'Stocastico', atr: 'ATR 14', obv: 'OBV', ichi: 'Ichimoku', canale: 'Canale', eventi: 'Utili e notizie' };
 const base = el => LC.createChart(el, {
@@ -91,7 +93,7 @@ export async function priceChart(el, legend, id, alive, old, before, prev) {
   const local = d => d.bars.map(b => ({ ...b, time: intraday ? tzShift(b.time) : b.time })), dig = v => isFx(id) ? (v >= 20 ? 3 : 5) : v >= 1 ? 2 : v >= .01 ? 4 : 8, volumes = d => d.bars.some(b => b.volume);
   const keyOf = d => [id, tf, S.chart.type, S.chart.box, S.chart.scale, ind, S.theme, !!d.daily, volumes(d), dig(d.bars.at(-1).close)].join();
   if (prev?.key === keyOf(data)) { prev.set(data); return prev; }
-  if (!prev) { await frame(); if (!alive()) return null; }
+  if (!prev) { await turn(); if (!alive()) return null; }
   const tools = () => import('./tecnica.js'), X = shape || ind.includes('ichi') || ind.includes('canale') || S.draw?.[id]?.length ? await tools() : null; if (!alive()) return null;
   const bars = local(data), key = keyOf(data);
   if (shape) { el.style.minHeight = '300px'; before?.(); el.textContent = ''; el.classList.remove('busy'); return X.shapes(el, legend, id, { LC, base, css, type, data, local, dig, key, intraday }); }
@@ -203,12 +205,14 @@ export async function priceChart(el, legend, id, alive, old, before, prev) {
 }
 
 // Confronto: ogni serie parte da 0% all'inizio del periodo comune.
-export async function compareChart(el, ids, tf, alive) {
-  const [res] = await Promise.all([Promise.allSettled(ids.map(i => candles(i, tf, alive))), loadCharts()]);
-  if (!alive()) return null;
+// Con `old` mostra subito lo storico già visto; `fresh` avvisa quando c'è quello nuovo. `before` toglie il grafico precedente.
+export async function compareChart(el, ids, tf, alive, old, before) {
+  const [res] = await Promise.all([Promise.allSettled(ids.map(i => candles(i, tf, alive, old))), loadCharts()]);
+  await turn(); if (!alive()) return null; before?.();
+  const late = res.map(r => r.value?.fresh).filter(Boolean), fresh = late.length ? Promise.allSettled(late).then(L => { if (!L.some(x => x.status === 'fulfilled')) throw L[0].reason; }) : undefined; fresh?.catch(() => {});
   const ok = res.map((r, i) => r.status === 'fulfilled' && r.value.bars.length ? { id: ids[i], k: i, bars: r.value.bars.slice(-r.value.show), step: r.value.step } : null).filter(Boolean);
   const errors = res.map((r, i) => r.status === 'rejected' ? { id: ids[i], msg: r.reason.message } : null).filter(Boolean);
-  if (!ok.length) return { errors, rows: [] };
+  if (!ok.length) return { errors, rows: [], fresh };
   const start = Math.max(...ok.map(o => o.bars[0].time));
   el.textContent = '';
   const chart = base(el);
@@ -220,7 +224,7 @@ export async function compareChart(el, ids, tf, alive) {
     return { id: o.id, k: o.k, perf: pts.at(-1).value, max: Math.max(...pts.map(p => p.value)), min: Math.min(...pts.map(p => p.value)) };
   }).filter(Boolean);
   chart.timeScale().fitContent();
-  return { rows, errors, series: ok, destroy: () => chart.remove() };
+  return { rows, errors, fresh, series: ok, destroy: () => chart.remove() };
 }
 
 // Rapporto tra due titoli, sugli istanti in comune.
@@ -239,7 +243,7 @@ export function correlation(A, B) {
 }
 // Più serie, anche in riquadri sovrapposti, ognuno con la sua scala.
 export async function multi(el, series, alive, before) {
-  await loadCharts(); if (!alive()) return null; before?.(); el.textContent = ''; el.classList.remove('busy');
+  await loadCharts(); await turn(); if (!alive()) return null; before?.(); el.textContent = ''; el.classList.remove('busy');
   const chart = base(el), col = c => c?.startsWith('--') ? css(c) : c;
   for (const s of series) {
     const c = col(s.color), o = { priceLineVisible: false, lastValueVisible: s.type !== 'hist', lineWidth: 2, priceFormat: { type: 'custom', minMove: 1e-6, formatter: s.f }, ...(s.type === 'area' ? { lineColor: c, topColor: c + '55', bottomColor: c + '08' } : c ? { color: c } : {}) };
@@ -247,13 +251,15 @@ export async function multi(el, series, alive, before) {
   }
   chart.applyOptions({ layout: { attributionLogo: false } }); chart.panes().forEach((p, i) => p.setStretchFactor(i ? 1 : 2.4)); chart.timeScale().fitContent(); return chart;
 }
-export async function miniChart(el, id, tf, alive, old, before) {
-  const [d] = await Promise.all([candles(id, tf, alive, old), loadCharts()]); if (!alive()) return; before?.(); el.textContent = ''; el.classList.toggle('stale', !!d.fresh); if (!d.bars.length) return;
-  const chart = base(el), bars = d.bars.slice(-d.show).map(b => ({ ...b, time: d.step < 86400 ? tzShift(b.time) : b.time })), up = css('--up'), dn = css('--down');
+// Grafico piccolo. Quando arriva lo storico nuovo cambia solo i dati, senza ricostruirsi.
+export async function miniChart(el, id, tf, alive, old) {
+  let [d] = await Promise.all([candles(id, tf, alive, old), loadCharts()]); await turn(); if (!alive()) return; el.textContent = ''; el.classList.toggle('stale', !!d.fresh); if (!d.bars.length) return;
+  const local = d => d.bars.slice(-d.show).map(b => ({ ...b, time: d.step < 86400 ? tzShift(b.time) : b.time })), chart = base(el); let bars = local(d), gone = false; const up = css('--up'), dn = css('--down');
   chart.applyOptions({ handleScroll: false, handleScale: false, layout: { attributionLogo: false } });
   const s = chart.addSeries(LC.CandlestickSeries, { upColor: up, downColor: dn, wickUpColor: up, wickDownColor: dn, borderVisible: false, priceFormat: { type: 'custom', minMove: 1e-8, formatter: v => price(v, id) } });
   s.setData(bars); chart.timeScale().fitContent();
+  d.fresh?.then(() => candles(id, tf, alive)).then(n => { if (gone || !n.bars.length) return; d = { ...n, fresh: null }; bars = local(d); s.setData(bars); chart.timeScale().fitContent(); el.classList.remove('stale'); }).catch(() => {});
   const on = e => { if (e.detail !== id || d.daily || d.fresh) return; const q = quotes.get(id); let b = bars.at(-1); if (!q?.p || q.stale || !q.t) return; const t = slotOf(b.time, d.step, q.t, !isX(id)); if (t == null) return; if (t > b.time) bars.push(b = { time: t, open: q.p, high: q.p, low: q.p, close: q.p }); b.close = q.p; b.high = Math.max(b.high, q.p); b.low = Math.min(b.low, q.p); s.update(b); };
-  bus.addEventListener('quote', on); return Object.assign(() => { bus.removeEventListener('quote', on); chart.remove(); }, { fresh: d.fresh });
+  bus.addEventListener('quote', on); return () => { gone = true; bus.removeEventListener('quote', on); chart.remove(); };
 }
 export { TF };

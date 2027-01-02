@@ -114,6 +114,11 @@ Librerie incluse: Lightweight Charts™ di TradingView (Apache 2.0) e IBM Plex S
 
 I file dell'app e le ultime risposte delle fonti restano sul dispositivo. All'apertura compaiono subito gli ultimi dati visti, con il loro orario, e vengono sostituiti appena arrivano quelli nuovi. A ogni pubblicazione va aumentato il numero `V` in `sw.js`: senza, chi ha già l'app non riceve i file nuovi.
 
+- **Dati ufficiali pronti prima.** La BCE risponde in 3-9 secondi. Qualche secondo dopo l'apertura l'app prepara in disparte tassi, inflazione, PIL e debito, al massimo ogni tre giorni e mai con il risparmio dati attivo.
+- **Un anno di storico per i tuoi titoli.** Si scarica piano piano, solo quando la quota gratuita è libera. Il grafico a sei mesi usa la stessa richiesta di quello a un anno.
+- **Borsa chiusa, niente richieste inutili.** Di notte e nel fine settimana prezzi e storico non cambiano: valgono quelli letti dopo la chiusura.
+- **Aggiornamenti leggeri.** I file grandi che non cambiano (carte, caratteri, grafici) passano da una versione all'altra senza riscaricarli. Se ne modifichi uno, aggiorna la sua impronta in `FIX` dentro `sw.js`.
+
 ## Licenza
 
 Il codice di Blackglass ha licenza MIT (file `LICENSE`). Le librerie, i caratteri e i dati inclusi mantengono le loro licenze, in `vendor` e `fonts`.

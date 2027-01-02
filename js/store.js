@@ -15,7 +15,7 @@ export const MINI = /^#mini\//.test(location.hash);
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 // Versione in uso: va cambiata insieme a `V` in sw.js.
-export const VER = 45;
+export const VER = 46;
 export const S = { ...structuredClone(defaults), ...saved };
 // Due soli aspetti, scuro e chiaro. `look` serve alla versione 21, che senza ripartirebbe dal suo aspetto iniziale.
 S.theme = S.theme === 'chiaro' ? 'chiaro' : 'scuro'; S.look = 21;
@@ -98,6 +98,8 @@ export const big = v => {
   return num(v, a < 10 && a % 1 ? 2 : 0);
 };
 const df = o => { const f = new Intl.DateTimeFormat(LOC, o); return t => f.format(t); };
+// Come `df`, ma accetta anche date scritte come testo.
+export const dateFmt = o => { const f = new Intl.DateTimeFormat(LOC, o); return t => { const d = new Date(t); return isNaN(d) ? '–' : f.format(d); }; };
 export const hm = df({ hour: '2-digit', minute: '2-digit' });
 export const hms = df({ hour: 'numeric', minute: 'numeric', second: 'numeric' });
 const dLong = df({ day: 'numeric', month: 'short', year: 'numeric' }), dShort = df({ day: 'numeric', month: 'short' });

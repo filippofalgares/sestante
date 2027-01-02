@@ -1,5 +1,5 @@
 // Dashboard: quadro generale, volatilità, analisi e book.
-import { S, save, isX, label, h, raw, num, price, pct, big, hms, LOC } from './store.js';
+import { S, save, isX, label, h, raw, num, price, pct, big, hms, dateFmt, LOC } from './store.js';
 import { api, bn, dr, candles, quotes, OLD } from './api.js';
 import { multi, css } from './charts.js';
 import { option } from './calc.js';
@@ -8,7 +8,7 @@ import { $, $$, sgn, panel, wait, errBox, put, fill, pool, cell, href, nameOf, h
 const D = 864e5, TABS = { quadro: 'Quadro', volatilita: 'Volatilità', analisi: 'Analisi', book: 'Book', mie: 'Le mie' };
 export { css };
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), last = a => a[a.length - 1];
-const dm = t => new Date(t).toLocaleDateString(LOC, { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
+const dm = dateFmt({ day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
 // Numeri corti per assi e riquadri.
 export const ax = v => num(v, Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 10 ? 1 : 4), pa = v => num(v, Number.isInteger(+v.toFixed(6)) ? 0 : 1) + '%';
 export const msg = t => h`<p class="note">${t}</p>`;

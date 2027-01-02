@@ -1,5 +1,5 @@
 // Valutazione di un'azienda, stagionalità, forza delle valute e dati economici dei Paesi.
-import { S, save, isX, isFx, isStock, cleanId, h, raw, num, price, pct, big, day, LOC, LANG } from './store.js';
+import { S, save, isX, isFx, isStock, cleanId, h, raw, num, price, pct, big, day, dateFmt, LOC, LANG } from './store.js';
 import { api, candles, quotes, treasury, ecb, macro, OLD } from './api.js';
 import { $, sgn, panel, wait, errBox, put, href, nameOf, heat, kv, parse, resolveId, IDX, SECT, WORLD, COMM, BONDS } from './views.js';
 import { xy, show, msg, css, last, clamp } from './dash.js';
@@ -90,9 +90,10 @@ export async function forza(ctx, [p0]) {
 // ---- Economia dei Paesi ----
 const MK = { inflazione: ['Inflazione', 'prezzi al consumo rispetto a un anno prima'], pil: ['PIL', 'crescita reale rispetto a un anno prima'], lavoro: ['Disoccupazione', 'persone in cerca di lavoro su quelle attive'], debito: ['Debito pubblico', 'in rapporto al PIL'] };
 export const PA = ['IT', 'U2', 'DE', 'FR', 'ES', 'US', 'GB', 'JP', 'CN', 'CA', 'CH'];
-export const pName = c => { if (c === 'U2') return 'Area euro'; try { return new Intl.DisplayNames(LOC, { type: 'region' }).of(c); } catch { return c; } };
+let regions; export const pName = c => { if (c === 'U2') return 'Area euro'; try { return (regions ??= new Intl.DisplayNames(LOC, { type: 'region' })).of(c); } catch { return c; } };
+const mLab = dateFmt({ month: 'short', year: 'numeric', timeZone: 'UTC' });
 export const when0 = p => { const q = p.match(/^(\d{4})-Q([1-4])$/), m = p.match(/^(\d{4})-(\d\d)$/); return q ? Date.UTC(q[1], q[2] * 3 - 2, 15) : m ? Date.UTC(m[1], m[2] - 1, 15) : Date.UTC(p.slice(0, 4), 6, 1); };
-export const pLab = p => /Q/.test(p) ? `${p.slice(6)}° trim. ${p.slice(0, 4)}` : p.length === 7 ? new Date(when0(p)).toLocaleDateString(LOC, { month: 'short', year: 'numeric', timeZone: 'UTC' }) : p.slice(0, 4);
+export const pLab = p => /Q/.test(p) ? `${p.slice(6)}° trim. ${p.slice(0, 4)}` : p.length === 7 ? mLab(when0(p)) : p.slice(0, 4);
 export async function economia(ctx, [k0]) {
   ctx.title('Economia dei Paesi'); const k = MK[k0] ? k0 : 'inflazione', M = S.macro ??= { on: ['IT', 'U2', 'US'], y: 10 }, X = {}, errs = [];
   // Sei colori fissi: un Paese tiene il suo finché resta scelto.
@@ -102,7 +103,7 @@ export async function economia(ctx, [k0]) {
   const draw = () => {
     const from = Date.now() - M.y * 365.25 * 864e5, W = slot.map((c, i) => [c, i]).filter(x => x[0] && X[x[0]]); document.querySelectorAll('[data-y]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.y === M.y));
     if (!$('#e-c')._o && (W.length || !busy)) $('#e-c').textContent = '';
-    if (W.length) xy(ctx, $('#e-c'), { h: 260, name: MK[k][0], series: W.map(([c, i]) => ({ name: pName(c), color: css('--s' + (i + 1)), pts: X[c].map(p => [when0(p[0]), p[1]]).filter(p => p[0] >= from) })), xf: v => String(new Date(v).getUTCFullYear()), xl: v => new Date(v).toLocaleDateString(LOC, { month: 'short', year: 'numeric', timeZone: 'UTC' }), xt: years(from), yf: v => num(v, Math.abs(v) < 20 && v % 1 ? 1 : 0) + '%', now: [Math.max(...W.map(([c]) => when0(last(X[c])[0]))), 0] }); else if (!busy) { $('#e-c')._xy = $('#e-c')._o = null; $('#e-c').innerHTML = errs.length && !Object.keys(X).length ? errBox(errs[0]) : msg('Tocca un Paese per vederlo nel grafico.'); }
+    if (W.length) xy(ctx, $('#e-c'), { h: 260, name: MK[k][0], series: W.map(([c, i]) => ({ name: pName(c), color: css('--s' + (i + 1)), pts: X[c].map(p => [when0(p[0]), p[1]]).filter(p => p[0] >= from) })), xf: v => String(new Date(v).getUTCFullYear()), xl: mLab, xt: years(from), yf: v => num(v, Math.abs(v) < 20 && v % 1 ? 1 : 0) + '%', now: [Math.max(...W.map(([c]) => when0(last(X[c])[0]))), 0] }); else if (!busy) { $('#e-c')._xy = $('#e-c')._o = null; $('#e-c').innerHTML = errs.length && !Object.keys(X).length ? errBox(errs[0]) : msg('Tocca un Paese per vederlo nel grafico.'); }
     put($('#e-t'), h`<table class="lines"><tbody>${PA.map(c => { const p = X[c], e = p && last(p), i = slot.indexOf(c), y = e && p.find(x => x[0] === `${e[0].slice(0, 4) - 1}${e[0].slice(4)}`); return h`<tr data-p="${c}" role="button" aria-pressed="${i >= 0}" style="cursor:pointer"><td><i class="sw" style="height:12px;border-radius:3px;background:${i < 0 ? 'var(--line)' : `var(--s${i + 1})`}"></i><b>${pName(c)}</b><small>${e ? pLab(e[0]) : busy ? 'Carico…' : k === 'lavoro' && (c === 'CN' || c === 'CH') ? 'non pubblicato da queste fonti' : 'non disponibile ora'}</small></td><td class="r"><b>${e ? num(e[1], 1) + '%' : '–'}</b><small>${y ? `un anno prima ${num(y[1], 1)}%` : ''}</small></td></tr>`; })}</tbody></table>${msg('Tocca un Paese per aggiungerlo al grafico o toglierlo, fino a sei insieme.')}`);
   };
   const years = from => { const a = Math.max(from, Date.UTC(1999, 0, 1)), n = M.y > 10 ? 5 : M.y > 5 ? 2 : 1, o = []; for (let y = new Date(a).getUTCFullYear() + 1; y <= new Date().getUTCFullYear(); y++) if (!(y % n)) o.push([Date.UTC(y, 0, 1), String(y)]); return o; };
