@@ -265,7 +265,7 @@ export const views = {
       ${cell(id, 'p', 'px')}<span class="ch">${cell(id, 'chg')}<br>${cell(id, 'pct')}</span></div>
       <div class="ohlc">${[['Apert.', 'o'], ['Max', 'h'], ['Min', 'l'], isX(id) ? ['Vol. 24h', 'v'] : ['Chius. prec.', 'pc']].map(([n, f]) => h`<div><small>${n}</small>${cell(id, f)}</div>`)}</div>
       <p class="note">${isX(id) ? 'Variazione sulle ultime 24 ore. ' : isFx(id) ? 'Riferimento BCE giornaliero. ' : ''}${isFx(id) ? '' : h`Ultimo scambio ${cell(id, 't')}`}</p></section>
-      <div class="tabs">${Object.entries(T).map(([k, v]) => h`<a href="${href(id, k)}" ${k === tab ? raw('aria-current="page"') : ''}>${v}</a>`)}${isStock(id) ? h`<a href="#valutazione/${encodeURIComponent(id)}">Valutazione</a>` : ''}${isFx(id) ? '' : h`<a href="#stagionalita/${encodeURIComponent(id)}">Stagionalità</a><a href="#prezzi/${encodeURIComponent(id)}">Profilo di mercato</a>`}<button data-al>Crea avviso</button><button data-pos>Aggiungi al portafoglio</button><a href="#condividi/${encodeURIComponent(id)}">Condividi</a></div><div id="tb"></div>`;
+      <div class="tabs">${Object.entries(T).map(([k, v]) => h`<a href="${href(id, k)}" ${k === tab ? raw('aria-current="page"') : ''}>${v}</a>`)}${isStock(id) ? h`<a href="#multipli/${encodeURIComponent(id)}">P/E nel tempo</a><a href="#valutazione/${encodeURIComponent(id)}">Valutazione</a>` : ''}${isFx(id) ? '' : h`<a href="#stagionalita/${encodeURIComponent(id)}">Stagionalità</a><a href="#prezzi/${encodeURIComponent(id)}">Profilo di mercato</a>`}<button data-al>Crea avviso</button><button data-pos>Aggiungi al portafoglio</button><a href="#condividi/${encodeURIComponent(id)}">Condividi</a></div><div id="tb"></div>`;
     $('.tabs [aria-current]', ctx.el)?.scrollIntoView({ block: 'nearest', inline: 'center' });
     $('#star', ctx.el).onclick = e => { const l = S.lists[S.list].ids, i = l.indexOf(id); i < 0 ? l.push(id) : l.splice(i, 1); save(); e.target.textContent = inList() ? 'In lista' : 'Aggiungi'; ctx.toast(inList() ? `Aggiunto a ${S.lists[S.list].name}` : `Tolto da ${S.lists[S.list].name}`); };
     $('[data-al]', ctx.el).onclick = () => ctx.go('#avvisi/' + encodeURIComponent(id));
@@ -464,6 +464,7 @@ export const views = {
   },
 
   avvisi: lazy('Avvisi', () => import('./segnali.js'), 'avvisi'), diario: lazy('Diario', () => import('./diario.js'), 'diario'), valutazione: lazy('Valutazione', () => import('./analisi.js'), 'valutazione'), stagionalita: lazy('Stagionalità', () => import('./analisi.js'), 'stagionalita'), forza: lazy('Forza delle valute', () => import('./analisi.js'), 'forza'), economia: lazy('Economia dei Paesi', () => import('./analisi.js'), 'economia'),
+  grandi: lazy('Grandi operatori', () => import('./futuri.js'), 'grandi'), mosse: lazy('Prossime mosse sui tassi', () => import('./futuri.js'), 'mosse'), multipli: lazy('P/E nel tempo', () => import('./futuri.js'), 'multipli'),
   coppia: lazy('Due titoli', () => import('./mercato.js'), 'coppia'), rotazione: lazy('Rotazione', () => import('./mercato.js'), 'rotazione'), movimenti: lazy('Movimenti di oggi', () => import('./mercato.js'), 'movimenti'), paese: lazy('Scheda di un Paese', () => import('./mercato.js'), 'paese'), prezzi: lazy('Profilo di mercato', () => import('./mercato.js'), 'prezzi'), mie: lazy('Le mie dashboard', () => import('./mie.js'), 'mie'),
   installa: lazy('Installa l\'app', () => import('./installa.js'), 'installa'), profilo: lazy('Profilo e lingua', () => import('./profilo.js'), 'profilo'), pac: lazy('PAC', () => import('./pac.js'), 'pac', true), tassi: lazy('Tassi', () => import('./pro.js'), 'tassi'), spread: lazy('Spread', () => import('./pro.js'), 'spread'), strategie: lazy('Strategie con opzioni', () => import('./pro.js'), 'strategie'), rischio: lazy('Risk management', () => import('./rischio.js'), 'rischio'), laboratorio: lazy('Laboratorio', () => import('./pro.js'), 'laboratorio'),
   assistente: lazy('Assistente', () => import('./aiuto.js'), 'assistente'), condividi: lazy('Condividi', () => import('./aiuto.js'), 'condividi'), widget: lazy('Widget', () => import('./widget.js'), 'widget'), mini: lazy('Widget', () => import('./widget.js'), 'mini'), esporta: lazy('Dati per Excel', () => import('./aiuto.js'), 'esporta'), scuola: lazy('Scuola', () => import('./aiuto.js'), 'scuola'),
@@ -529,12 +530,13 @@ export const GROUPS = [
     { n: 'Movimenti di oggi', d: 'Chi si muove di più su tutti i mercati', go: '#movimenti', k: 'movimenti mossi rialzi ribassi migliori peggiori' },
     { n: 'Lista', d: 'I titoli che segui', go: '#lista', k: 'lista preferiti' },
     { n: 'Notizie', d: 'Ultime notizie per tema', go: '#notizie', k: 'notizie news' },
-    { n: 'Calendario forex', d: 'Inflazione, lavoro, banche centrali', go: '#calendario/macro', k: 'calendario forex factory economico dati economici macro tassi eventi' },
+    { n: 'Calendario forex', d: 'Inflazione, lavoro, banche centrali', go: '#calendario/macro', k: 'calendario forex factory economico dati economici macro eventi' },
     { n: 'Financial Juice', d: 'Titoli flash in tempo reale', go: '#notizie/flash', k: 'flash juice squawk' },
     { n: 'Mappa del mercato', d: 'Riquadri per peso e variazione', go: '#mappa', k: 'mappa heatmap' },
     { n: 'Tassi', d: 'Fed, BCE, curve e spread BTP-Bund', go: '#tassi', k: 'tassi tasso treasury bund btp euribor curva fed bce monetario' },
     { n: 'Economia dei Paesi', d: 'Inflazione, PIL, lavoro e debito nel tempo', go: '#economia', k: 'economia inflazione pil disoccupazione debito paesi macro storico' },
     { n: 'Scheda di un Paese', d: 'Tassi, inflazione, valuta e borsa insieme', go: '#paese', k: 'paese scheda nazione italia germania francia spagna giappone cina svizzera canada' },
+    { n: 'Grandi operatori', d: 'Dove puntano i fondi su oro, petrolio, valute e borsa', go: '#grandi', k: 'grandi operatori fondi posizioni futures speculatori' },
     { n: 'Rotazione', d: 'Settori che guadagnano e perdono forza', go: '#rotazione', k: 'rotazione settori forza relativa' },
     { n: 'Cambi', d: 'Convertitore e tabella', go: '#cambi', k: 'cambi valute convertitore' },
     { n: 'Forza delle valute', d: 'Quale valuta è forte e quale è debole', go: '#forza', k: 'forza valute valuta forte debole dollaro euro' },
@@ -544,6 +546,7 @@ export const GROUPS = [
   ['Aziende', [
     { n: 'Selezione titoli', d: 'Filtra per P/E, dividendo, crescita', go: '#selezione', k: 'selezione filtri screener classifica' },
     { n: 'Valutazione', d: 'Stima quanto vale un\'azione dalla sua cassa', go: '#valutazione', k: 'valutazione valore dcf fair stima cassa' },
+    { n: 'P/E nel tempo', d: 'Il titolo è caro rispetto al suo passato?', go: '#multipli', k: 'multipli p/e pe caro' },
     { n: 'Stagionalità', d: 'I mesi migliori e peggiori di un titolo', go: '#stagionalita', k: 'stagionalita stagionalità mesi mese' },
     { n: 'Confronto', d: 'Fino a quattro rendimenti', go: '#confronto', k: 'confronto confronta' },
     { n: 'Due titoli', d: 'Rapporto, differenza e quanto uno segue l\'altro', go: '#coppia', k: 'coppia rapporto differenza regressione beta' },
@@ -554,6 +557,7 @@ export const GROUPS = [
     { n: 'Multigrafico', d: 'Fino a sei grafici insieme', go: '#multigrafico', k: 'multigrafico multi' },
   ]],
   ['Reddito fisso, derivati e rischio', [
+    { n: 'Prossime mosse sui tassi', d: 'Stima di tagli e rialzi di Fed e BCE', go: '#mosse', k: 'mosse taglio tagli rialzo fed bce riunione riunioni' },
     { n: 'Obbligazioni', d: 'Prezzo, rendimento, duration', go: '#obbligazioni', k: 'obbligazioni bond duration rendimento' },
     { n: 'Spread obbligazionario', d: 'Rendimento in più rispetto ai titoli di Stato', go: '#spread', k: 'spread zspread' },
     { n: 'Opzioni', d: 'Valore, greche, volatilità', go: '#opzioni', k: 'opzioni greche call put' },

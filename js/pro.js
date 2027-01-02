@@ -11,7 +11,8 @@ export const short = i => label(i).replace('/USDT', ''), dec = v => num(v, 2).re
 const mean = a => a.reduce((s, v) => s + v, 0) / a.length, sdev = a => { const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)); };
 export const need = m => Object.assign(Error(m), { kind: 'fonte' });
 export const tabs = (L, on) => h`<div class="tabs">${L.map(([k, n]) => h`<a href="#${k}" ${k === on ? raw('aria-current="page"') : ''}>${n}</a>`)}</div>`;
-const DERIV = [['opzioni', 'Una opzione'], ['strategie', 'Strategie'], ['dashboard/volatilita', 'Superficie']], RED = [['tassi', 'Tassi'], ['spread', 'Spread'], ['obbligazioni', 'Calcolatore']];
+const DERIV = [['opzioni', 'Una opzione'], ['strategie', 'Strategie'], ['dashboard/volatilita', 'Superficie']];
+export const RED = [['tassi', 'Tassi'], ['mosse', 'Prossime mosse'], ['spread', 'Spread'], ['obbligazioni', 'Calcolatore']];
 
 // ---- Curve dei tassi ----
 const near = (L, days) => { const t = Date.parse(last(L)[0]) - days * D; let r = L[0]; for (const x of L) { if (Date.parse(x[0]) > t) break; r = x; } return r; };

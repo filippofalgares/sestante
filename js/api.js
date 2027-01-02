@@ -167,7 +167,7 @@ const drQ = limiter(120, 5);
 export const dr = (path, params, ttl, opt) => { const u = `https://www.deribit.com/api/v2/public/${path}?${new URLSearchParams(params)}`; const go = (n = 0) => drQ(() => getJson(u)).then(r => r.result, async e => { if (n > 1 || !/fonte|limite/.test(e.kind)) throw e; await sleep(1200 * (n + 1)); return go(n + 1); });
   return read(u, ttl, () => go(), opt); };
 // Tassi ufficiali: Fed (via DBnomics e Fed di New York) e BCE. Si tengono solo gli ultimi cinque anni.
-const slowJson = async (u, ok = r => r.json()) => { let r; try { r = await fetch(u, { signal: AbortSignal.timeout(40000) }); } catch { throw new ApiError('rete', 'Fonte non raggiungibile. Controlla la connessione.'); } if (!r.ok) throw new ApiError('fonte', `La fonte dei tassi ha risposto con un errore (${r.status}).`); return ok(r); };
+const slowJson = async (u, ok = r => r.json()) => { let r; try { r = await fetch(u, { signal: AbortSignal.timeout(40000) }); } catch { throw new ApiError('rete', 'Fonte non raggiungibile. Controlla la connessione.'); } if (!r.ok) throw new ApiError('fonte', `La fonte ha risposto con un errore (${r.status}).`); return ok(r); };
 const TCM = { M1: 1 / 12, M3: .25, M6: .5, Y1: 1, Y2: 2, Y3: 3, Y5: 5, Y7: 7, Y10: 10, Y20: 20, Y30: 30 };
 // In CSV pesa 210 kB invece di 990. Lì uno zero risulta mancante: qui va bene, negli ultimi cinque anni non ce ne sono.
 const TCQ = 'https://api.db.nomics.world/v22/series/FED/H15?limit=60&observations=1&metadata=false&format=csv&dimensions=' + encodeURIComponent('{"FREQ":["21"],"INSTRUMENT":["TCMNOM"]}');
@@ -177,11 +177,30 @@ export const treasury = (old = 0, ttl = 12 * H) => read('tcm', ttl, () => slowJs
   const v = M.map((y, i) => ({ y, p: P[i].slice(-260) })).filter(s => s.y && s.p.length).sort((a, b) => a.y - b.y); if (v.length < 5) throw new ApiError('fonte', 'I rendimenti dei Treasury non sono disponibili in questo momento.'); return v;
 }), { old, disk: true });
 export const nyfed = () => read('nyfed', H, () => slowJson('https://markets.newyorkfed.org/api/rates/all/latest.json'), { old: 4 * 24 * H, disk: true }).then(r => r.v);
-const ECB = { KEY: ['FM/D.U2.EUR.4F.KR.DFR+MRR_FR+MLFR.LEV', 6, 2], EST: ['EST/B.EU000A2X2A25.WT', 2, 5], EUB: ['FM/M.U2.EUR.RT.MM.EURIBOR3MD_+EURIBOR6MD_+EURIBOR1YD_.HSTA', 6, 13], GOV: ['IRS/M.IT+DE+FR+ES+PT+GR.L.L40.CI.0000.EUR.N.Z', 2, 61], YC: ['YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_3M+SR_1Y+SR_2Y+SR_3Y+SR_5Y+SR_7Y+SR_10Y+SR_15Y+SR_20Y+SR_30Y', 7, 262] };
+const ECB = { KEY: ['FM/D.U2.EUR.4F.KR.DFR+MRR_FR+MLFR.LEV', 6, 2], EST: ['EST/B.EU000A2X2A25.WT', 2, 5], EUB: ['FM/M.U2.EUR.RT.MM.EURIBOR3MD_+EURIBOR6MD_+EURIBOR1YD_.HSTA', 6, 13], GOV: ['IRS/M.IT+DE+FR+ES+PT+GR.L.L40.CI.0000.EUR.N.Z', 2, 61], BR: ['YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_3M+SR_6M+SR_9M+SR_1Y', 7, 5], YC: ['YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_3M+SR_1Y+SR_2Y+SR_3Y+SR_5Y+SR_7Y+SR_10Y+SR_15Y+SR_20Y+SR_30Y', 7, 262] };
 export const ecbData = (k, old = 0, ttl = (k === 'GOV' || k === 'EUB' ? 12 : 3) * H) => read('ecb-' + k, ttl, () => slowJson(`https://data-api.ecb.europa.eu/service/data/${ECB[k][0]}?lastNObservations=${ECB[k][2]}&format=csvdata&detail=dataonly`, r => r.text()).then(t => {
   const m = new Map(), L = t.trim().split(/\r?\n/).slice(1).map(l => l.split(',')); for (const c of L) { const n = c[0].split('.')[ECB[k][1]], v = parseFloat(c.at(-1)); if (n && isFinite(v)) (m.get(n) || m.set(n, []).get(n)).push([c.at(-2), v]); }
   const v = [...m].map(([n, p]) => { const y = n.match(/^SR_(\d+)([MY])$/); return { n, ...(y ? { y: y[2] === 'M' ? y[1] / 12 : +y[1] } : {}), p: p.sort((a, b) => a[0] < b[0] ? -1 : 1) }; }); if (!v.length) throw new ApiError('fonte', 'La BCE non ha restituito dati.'); return k === 'YC' ? v.sort((a, b) => a.y - b.y) : v;
 }), { old, disk: true });
+// Rendimenti giornalieri dei Treasury fino a un anno e Fed funds con l'intervallo deciso: servono a stimare le prossime mosse.
+const FDQ = 'https://api.db.nomics.world/v22/series?observations=1&metadata=false&format=csv&series_ids=' + encodeURIComponent(['M01', 'M03', 'M06', 'Y01'].map(m => `FED/H15/RIFLGFC${m}_N.B`).join(',')), ymdAgo = n => new Date(Date.now() - n * D).toISOString().slice(0, 10);
+export const fedCurve = (old = 0) => read('fedc', 6 * H, async () => {
+  const [t, e] = await Promise.all([slowJson(FDQ, r => r.text()), slowJson(`https://markets.newyorkfed.org/api/rates/unsecured/effr/search.json?startDate=${ymdAgo(270)}&endDate=${ymdAgo(0)}`)]), L = t.trim().split(/\r?\n/), M = [...L[0].matchAll(/RIFLGFC([MY])(\d\d)_N\.B/g)].map(m => TCM[m[1] + +m[2]]);
+  const R = (e.refRates || []).filter(r => r.type === 'EFFR' && isFinite(r.percentRate) && isFinite(r.targetRateTo)).map(r => [r.effectiveDate, r.percentRate, r.targetRateFrom, r.targetRateTo]).sort((a, b) => a[0] < b[0] ? -1 : 1);
+  const P = L.slice(1).slice(-190).map(l => l.split(',')).map(c => [c[0], M.map((y, i) => [y, parseFloat(c[i + 1])]).filter(p => isFinite(p[1])).sort((a, b) => a[0] - b[0])]).filter(x => x[1].length === 4 && R[0]?.[0] <= x[0]);
+  if (P.length < 20) throw new ApiError('fonte', 'I rendimenti dei Treasury non sono disponibili in questo momento.'); return { P, R };
+}, { old, disk: true });
+// Posizioni sui futures americani: fotografia settimanale della CFTC. `l`, `s`: fondi al rialzo e al ribasso; `c…`: aziende del settore; `n…`: piccoli operatori.
+const COTC = { d: 'report_date_as_yyyy_mm_dd', c: 'cftc_contract_market_code', o: 'open_interest_all', l: 'noncomm_positions_long_all', s: 'noncomm_positions_short_all', cl: 'comm_positions_long_all', cs: 'comm_positions_short_all', nl: 'nonrept_positions_long_all', ns: 'nonrept_positions_short_all' };
+const cotQ = q => slowJson('https://publicreporting.cftc.gov/resource/6dca-aqww.json?' + new URLSearchParams(Object.entries(q).map(([k, v]) => ['$' + k, v]))), cotR = r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k === 'd' ? v.slice(0, 10) : k === 'c' ? v : +v])), COTS = k => k.map(x => `${COTC[x]} as ${x}`).join(',');
+export const cot = (codes, old = 0) => read('cot', 6 * H, async () => {
+  const IN = `${COTC.c} in(${codes.map(c => `'${c}'`).join(',')})`, [A, B] = await Promise.all([cotQ({ select: `${COTC.c} as c,max(${COTC.l}-${COTC.s}) as hi,min(${COTC.l}-${COTC.s}) as lo`, where: `${COTC.d}>'${ymdAgo(1096)}' and ${IN}`, group: 'c' }), cotQ({ select: COTS(['d', 'c', 'l', 's']), where: `${COTC.d}>'${ymdAgo(45)}' and ${IN}`, order: 'd DESC', limit: 400 })]), out = {};
+  for (const r of B.map(cotR)) { const o = out[r.c] ??= {}; if (!o.now) o.now = r; else o.was ??= r; } for (const a of A) if (out[a.c]) Object.assign(out[a.c], { hi: +a.hi, lo: +a.lo });
+  if (!Object.keys(out).length) throw new ApiError('fonte', 'Le posizioni sui futures non sono disponibili in questo momento.'); return out;
+}, { old, disk: true });
+export const cotOne = (code, old = 0) => read('cot-' + code, 6 * H, async () => {
+  const L = (await cotQ({ select: COTS(['d', 'o', 'l', 's', 'cl', 'cs', 'nl', 'ns']), where: `${COTC.d}>'${ymdAgo(1096)}' and ${COTC.c}='${code}'`, order: 'd', limit: 200 })).map(cotR); if (L.length < 2) throw new ApiError('fonte', 'Le posizioni sui futures non sono disponibili in questo momento.'); return L;
+}, { old, disk: true });
 // Inflazione, crescita, lavoro e debito dei Paesi. `e`: BCE, con la posizione del Paese nel codice. `d`: istituti nazionali e OCSE, via DBnomics.
 const OC = (s, L) => Object.fromEntries(L.map(([k, c]) => [k, s.replace('*', c)])), MACRO = {
   inflazione: { e: ['HICP/M.IT+DE+FR+ES+U2.N.000000.4D0.ANR', 2], d: { US: 'BEA/NIPA-T20804/DPCERG-M', GB: 'ONS/MM23/D7G7.M', JP: 'STATJP/CPIm/001', ...OC('OECD/DSD_PRICES@DF_PRICES_ALL/*.M.N.CPI.PA._T.N.GY', [['CN', 'CHN'], ['CA', 'CAN'], ['CH', 'CHE']]) }, yoy: ['US', 'JP'] },
@@ -203,7 +222,7 @@ export const macro = (k, src, old = 0, ttl = 12 * H) => read(`macro-${k}-${src}`
 // Così tassi, economia e schede dei Paesi si aprono subito. Non si fa con il risparmio dati attivo o una rete lenta.
 export async function ready() {
   const c = navigator.connection; if (c?.saveData || /2g|3g/.test(c?.effectiveType || '')) return; const K = Object.keys(MACRO), T = 3 * D;
-  const jobs = [...['KEY', 'GOV', 'YC', 'EUB', 'EST'].map(k => () => ecbData(k, 0, T)), ...K.map(k => () => macro(k, 'e', 0, T)), ...K.map(k => () => macro(k, 'd', 0, T)), () => treasury(0, T)]; let bad = 0;
+  const jobs = [...['KEY', 'GOV', 'YC', 'EUB', 'EST', 'BR'].map(k => () => ecbData(k, 0, T)), ...K.map(k => () => macro(k, 'e', 0, T)), ...K.map(k => () => macro(k, 'd', 0, T)), () => treasury(0, T)]; let bad = 0;
   await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length && bad < 3) { while (document.hidden || !navigator.onLine) await sleep(5000); await jobs.shift()().catch(() => { bad++; }); } }));
 }
 // Un anno di storico dei titoli dell'utente, uno ogni 20 secondi e solo se la quota gratuita è libera: grafici, rischio e confronti non aspettano più.
@@ -222,6 +241,11 @@ export const api = {
   companyNews: (s, from, to, pr) => fh('company-news', { symbol: s, from, to }, { ttl: 2 * M, pr, old: 3 * D, id: `cn${s} ${span(from, to)}` }),
   profile: s => fh('stock/profile2', { symbol: s }, { ttl: 24 * H, pr: 2, old: 14 * D }),
   metric: (s, pr = 3, onFresh) => fh('stock/metric', { symbol: s, metric: 'all' }, { ttl: 12 * H, pr, old: 7 * D, onFresh, pick: r => ({ metric: r.metric || {} }) }),
+  // Multipli di fine trimestre, dal più vecchio; se mancano si usano quelli annuali.
+  multiples: s => fh('stock/metric', { symbol: s, metric: 'all' }, { ttl: 24 * H, pr: 1, old: 14 * D, id: 'mul' + s, pick: r => {
+    const q = r.series?.quarterly || {}, a = r.series?.annual || {}, m = r.metric || {}, f = L => (Array.isArray(L) ? L : []).filter(x => x?.period && Number.isFinite(x.v)).map(x => [x.period, +x.v.toFixed(2)]).sort((x, y) => x[0] < y[0] ? -1 : 1).slice(-120), two = (x, y) => { const p = f(x); return p.length >= 4 ? p : f(y); };
+    return { s: { pe: two(q.peTTM, a.pe), ps: two(q.psTTM, a.ps), pb: two(q.pb, a.pb), pc: two(q.pfcfTTM, a.pfcf) }, m: { pe: m.peTTM ?? m.peBasicExclExtraTTM, ps: m.psTTM, pb: m.pb ?? m.pbQuarterly, pc: m.pfcfShareTTM } };
+  } }),
   recs: s => fh('stock/recommendation', { symbol: s }, { ttl: 12 * H, old: 7 * D }),
   earnings: s => fh('stock/earnings', { symbol: s }, { ttl: 12 * H, old: 7 * D }),
   peers: s => fh('stock/peers', { symbol: s }, { ttl: 24 * H, old: 14 * D }),

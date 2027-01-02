@@ -110,6 +110,14 @@ Il profilo (`js/profilo.js`) resta sul dispositivo. Se l'utente lo sceglie, `js/
 
 Librerie incluse: Lightweight Charts™ di TradingView (Apache 2.0) e IBM Plex Sans Condensed (OFL); per il mappamondo d3-geo, topojson-client e world-atlas (ISC), con i confini di Natural Earth e gli aeroporti di OurAirports; per l'assistente l'SDK ufficiale di Anthropic (Apache 2.0), caricato solo quando serve. Le licenze sono in `vendor` e `fonts`.
 
+## Prossime mosse, grandi operatori e P/E nel tempo
+
+Sono in `js/futuri.js`; il calcolo dei tassi è in `mosse()` dentro `js/conti.js`.
+
+- **Prossime mosse sui tassi.** Stima ricavata dai titoli di Stato a breve: Treasury (Fed, via DBnomics, con qualche settimana di ritardo) e curva dell'area euro (BCE). Provata sul passato: Fed 54 riunioni giuste su 64, BCE 26 su 36, con dati di tre giorni prima. **Da aggiornare a mano:** le date delle riunioni in `CAL`, quando Fed e BCE pubblicano il calendario nuovo. Oggi arrivano a gennaio 2028 (Fed) e dicembre 2027 (BCE).
+- **Grandi operatori.** Posizioni settimanali pubblicate dalla CFTC, senza chiave.
+- **P/E nel tempo.** Multipli di fine trimestre da Finnhub, con la tua chiave.
+
 ## Velocità
 
 I file dell'app e le ultime risposte delle fonti restano sul dispositivo. All'apertura compaiono subito gli ultimi dati visti, con il loro orario, e vengono sostituiti appena arrivano quelli nuovi. A ogni pubblicazione va aumentato il numero `V` in `sw.js`: senza, chi ha già l'app non riceve i file nuovi.

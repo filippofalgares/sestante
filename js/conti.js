@@ -71,6 +71,27 @@ export function journal(ops, rate = () => 1) {
 export function rsi(C, n = 14) { if (C.length <= n) return null; let g = 0, l = 0; for (let i = 1; i < C.length; i++) { const d = C[i] - C[i - 1], u = Math.max(0, d), w = Math.max(0, -d); if (i <= n) { g += u / n; l += w / n; } else { g = (g * (n - 1) + u) / n; l = (l * (n - 1) + w) / n; } } return l ? 100 - 100 / (1 + g / l) : g ? 100 : 50; }
 export const sma = (C, n) => C.length < n ? null : mean(C.slice(-n));
 
+// ---- Prossime mosse delle banche centrali ----
+const msD = s => Date.parse(s) / 864e5, at = (L, d) => { let a = 0, b = L.length - 1, r = null; while (a <= b) { const m = a + b >> 1; if (L[m][0] <= d) { r = L[m]; a = m + 1; } else b = m - 1; } return r; };
+// Rendimento di un titolo USA a breve -> tasso medio a un giorno fino alla scadenza, su 360 giorni come i Fed funds.
+export const daily = (t, y) => Math.log(t <= .5 ? 1 + y / 100 * t : (1 + y / 200) ** (2 * t)) / t * 100 * 360 / 365;
+// `P`: [giorno, [[anni, rendimento], …]]; `R`: tasso a un giorno; `G`: tasso deciso; `M`: riunioni; `eff`: giorni prima che la decisione valga.
+// Il rendimento a T anni è la media dei tassi a un giorno fino a T, più uno scarto. Minimi quadrati con un freno a mosse ampie e cambi bruschi.
+export function mosse({ P, R, G, M, eff, conv, flat }) {
+  const [d, C] = P.at(-1), r0 = at(R, d)[1], when = (m, d0) => (msD(m) + eff - msD(d0)) / 365.25, todo = M.map(m => ({ m, t: when(m, d) })).filter(x => x.t > 0 && x.t < .98), G1 = G.at(-1)[0], known = [], L = [];
+  for (const x of todo) { const e = new Date((msD(x.m) + eff) * 864e5).toISOString().slice(0, 10); if (e <= G1) { const a = at(G, x.m), b = G.find(g => g[0] >= e); known.push([x.t, b.at(-1) - a.at(-1)]); } else L.push(x); }
+  const Q = C.map(([t, y]) => [t, conv(t, y) - known.reduce((s, [u, v]) => s + v * Math.max(0, t - u) / t, 0)]), n = L.length, T = L.map(x => x.t); let b = 0;
+  if (!flat) { // Lo scarto si legge sul titolo più corto quando scade prima della riunione; altrimenti vale quello delle ultime volte.
+    const free = Q.filter(p => !n || p[0] <= T[0] + .02); if (free.length) b = free.at(-1)[1] - r0;
+    else { const H = []; for (let i = P.length - 1; i >= 0 && H.length < 15 && msD(d) - msD(P[i][0]) <= 120; i--) { const [q, c] = P[i], w = M.map(m => when(m, q)).find(t => t > 0), r = at(R, q); if (w >= c[0][0] && r) H.push(conv(...c[0]) - r[1]); } if (H.length) b = H.sort((x, y) => x - y)[H.length >> 1]; }
+  }
+  const A = T.map(() => Array(n).fill(0)), B = Array(n).fill(0), x = Array(n); for (const [t, y] of Q) { const f = T.map(u => Math.max(0, t - u) / t), e = y - r0 - b; for (let i = 0; i < n; i++) { B[i] += f[i] * e; for (let j = 0; j < n; j++) A[i][j] += f[i] * f[j]; } }
+  for (let i = 0; i < n; i++) { A[i][i] += .01; if (i) { A[i][i] += .05; A[i - 1][i - 1] += .05; A[i][i - 1] -= .05; A[i - 1][i] -= .05; } }
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const k = A[j][i] / A[i][i]; for (let c = i; c < n; c++) A[j][c] -= k * A[i][c]; B[j] -= k * B[i]; }
+  for (let i = n - 1; i >= 0; i--) { let s = B[i]; for (let j = i + 1; j < n; j++) s -= A[i][j] * x[j]; x[i] = s / A[i][i]; }
+  return { d, r0, b, L: L.map((l, i) => ({ m: l.m, x: x[i] })) };
+}
+
 // ---- Forza delle valute ----
 // `a`, `b`: cambi contro euro di inizio e fine periodo. Forza: variazione media contro tutte le altre, in percentuale.
 export function strength(L, a, b) { const g = L.map(c => -Math.log(b[c] / a[c])), m = g.reduce((s, v) => s + v, 0); return L.map((c, i) => ({ c, v: (Math.exp((g[i] * L.length - m) / (L.length - 1)) - 1) * 100 })).sort((x, y) => y.v - x.v); }
