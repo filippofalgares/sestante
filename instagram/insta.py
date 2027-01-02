@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
 """Gestisce il profilo con l'API ufficiale di Instagram. Il codice di accesso non passa da qui:
-lo aggiunge la rete dell'ambiente alle richieste verso graph.instagram.com.
+lo aggiunge la rete dell'ambiente alle richieste verso graph.facebook.com (API Instagram con Unified login).
+Il numero del profilo sta in profilo.json oppure nella variabile IG_ID.
 Uso: insta.py chi | media | pubblica URL FILE_TESTO [--di-nuovo] | commenti | rispondi ID TESTO | nascondi ID | dm | dm-rispondi ID_UTENTE TESTO | numeri"""
 import json,os,sys,time,urllib.error,urllib.parse,urllib.request
 from datetime import datetime,timezone,timedelta
-B=os.environ.get('IG_BASE','https://graph.instagram.com').rstrip('/');P=float(os.environ.get('IG_PAUSA','10'))
+B=os.environ.get('IG_BASE','https://graph.facebook.com').rstrip('/');P=float(os.environ.get('IG_PAUSA','10'))
 class Errore(Exception):pass
+def profilo():
+    i=os.environ.get('IG_ID')
+    if not i:
+        try:i=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'profilo.json')))['id']
+        except (OSError,KeyError,ValueError):raise Errore('Manca il numero del profilo: scrivilo in profilo.json come {"id": "..."}')
+    if not str(i).isdigit():raise Errore('Numero del profilo non valido')
+    return str(i)
 def api(m,p,**k):
     k={a:b for a,b in k.items() if b is not None};d=None;u=f'{B}/{p}';h={'Accept':'application/json'}
     if m=='GET':u+='?'+urllib.parse.urlencode(k) if k else ''
@@ -18,8 +26,8 @@ def api(m,p,**k):
         except Exception:t=t[:300]
         raise Errore(f'{m} {p}: {e.code} {t}')
     except urllib.error.URLError as e:raise Errore(f'{m} {p}: rete, {e.reason}')
-def io():return api('GET','me',fields='user_id,username,account_type,followers_count,media_count')
-def media(n=10):return api('GET','me/media',fields='id,caption,media_type,permalink,timestamp,like_count,comments_count',limit=n).get('data',[])
+def io():return api('GET',profilo(),fields='id,username,followers_count,media_count')
+def media(n=10):return api('GET',profilo()+'/media',fields='id,caption,media_type,permalink,timestamp,like_count,comments_count',limit=n).get('data',[])
 def quando(t):return datetime.strptime(t,'%Y-%m-%dT%H:%M:%S%z')
 def taglia(t,n):
     t=t.strip()
@@ -33,14 +41,14 @@ def pubblica(url,testo,forza=False):
     for m in media():
         if (m.get('caption') or '').strip()==testo:raise Errore('Testo già pubblicato: '+m['permalink'])
         if not forza and datetime.now(timezone.utc)-quando(m['timestamp'])<timedelta(hours=20):raise Errore('Oggi è già uscito: '+m['permalink'])
-    c=api('POST','me/media',media_type='REELS',video_url=url,caption=testo,share_to_feed=True)['id']
+    c=api('POST',profilo()+'/media',media_type='REELS',video_url=url,caption=testo,share_to_feed=True)['id']
     for _ in range(30):
         s=api('GET',c,fields='status_code,status')
         if s['status_code']=='FINISHED':break
         if s['status_code'] in('ERROR','EXPIRED'):raise Errore('Video rifiutato: '+str(s.get('status')))
         time.sleep(P)
     else:raise Errore('Video ancora in lavorazione, non pubblicato. Contenitore '+c)
-    i=api('POST','me/media_publish',creation_id=c)['id'];return api('GET',i,fields='id,permalink,timestamp')
+    i=api('POST',profilo()+'/media_publish',creation_id=c)['id'];return api('GET',i,fields='id,permalink,timestamp')
 def commenti():
     mio=io()['username'];o=[]
     for m in media(12):
@@ -51,8 +59,8 @@ def commenti():
     return o
 def dm():
     """Solo chi aspetta una risposta: ultimo messaggio suo, arrivato da meno di 24 ore."""
-    mio=str(io()['user_id']);o=[]
-    for c in api('GET','me/conversations',platform='instagram',fields='id,updated_time,messages.limit(8){id,from,message,created_time}').get('data',[]):
+    mio=profilo();o=[]
+    for c in api('GET',profilo()+'/conversations',platform='instagram',fields='id,updated_time,messages.limit(8){id,from,message,created_time}').get('data',[]):
         L=sorted(c.get('messages',{}).get('data',[]),key=lambda x:x['created_time'])
         if not L or str(L[-1]['from']['id'])==mio:continue
         eta=datetime.now(timezone.utc)-quando(L[-1]['created_time'])
@@ -78,7 +86,7 @@ def main(a):
         u=next((x for x in dm() if str(x['utente'])==a[1]),None)
         if not u:raise Errore('Nessun messaggio in attesa da questo utente')
         if not u['rispondibile']:raise Errore('Sono passate più di 24 ore: Instagram non permette la risposta')
-        return api('POST','me/messages',recipient={'id':a[1]},message={'text':taglia(a[2],1000)})
+        return api('POST',profilo()+'/messages',recipient={'id':a[1]},message={'text':taglia(a[2],1000)})
     if c=='numeri':return numeri()
     raise Errore(__doc__)
 if __name__=='__main__':
