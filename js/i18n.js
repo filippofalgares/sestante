@@ -8,7 +8,8 @@ export const missing = new Set(); // testi senza traduzione, utile nelle prove
 
 export async function loadLang() {
   document.documentElement.lang = LANG; if (LANG === 'it') return;
-  const [k, v] = await Promise.all(['it', LANG].map(n => fetch(`js/lang/${n}.json`).then(r => { if (!r.ok) throw Error(n); return r.json(); })));
+  // tema.js li ha già chiesti prima ancora che il resto dell'app fosse letto.
+  const [k, v] = await Promise.all(['it', LANG].map(async n => await window.testi?.[n] || fetch(`js/lang/${n}.json`).then(r => { if (!r.ok) throw Error(n); return r.json(); }))); delete window.testi;
   D = new Map(); low = new Map(); const rx = s => s.replace(/[.+?^${}()|[\]\\/]/g, '\\$&');
   k.forEach((key, i) => {
     const free = key[0] === '~', s = free ? key.slice(1) : key; if (!s.includes('*')) { D.set(s, v[i]); low.set(s.toLowerCase(), v[i]); const e = /\s*[,:]$/, c = s.replace(e, ''); if (c !== s && !low.has(c.toLowerCase())) low.set(c.toLowerCase(), v[i].replace(e, '')); return; }

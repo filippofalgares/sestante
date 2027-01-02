@@ -108,7 +108,7 @@ In Funzioni, alla voce Widget, si creano riquadri con il portafoglio, una dashbo
 
 ## Sviluppo
 
-`python3 -m http.server` nella cartella, poi http://localhost:8000. Dopo una modifica aumenta `V` in `sw.js` e `VER` in `js/store.js`.
+`python3 -m http.server` nella cartella, poi http://localhost:8000. Prima di ogni pubblicazione, a modifiche finite, esegui `node strumenti/versione.mjs`: aumenta di uno `V` in `sw.js` e `VER` in `js/store.js` e riscrive in `sw.js` l'impronta di ogni file. Se poi cambi ancora qualcosa, `node strumenti/versione.mjs impronte` rifà solo le impronte; `node strumenti/versione.mjs controlla` dice se è tutto in ordine. Un file nuovo va aggiunto all'elenco `F` in `sw.js`.
 
 I testi sono scritti in italiano nel codice; `js/i18n.js` li traduce mentre compaiono, con i file di `js/lang` (stesso ordine in tutti). Un testo nuovo va aggiunto in fondo a ognuno dei quattro file, altrimenti resta in italiano nelle altre lingue.
 
@@ -128,12 +128,14 @@ Sono in `js/futuri.js`; il calcolo dei tassi è in `mosse()` dentro `js/conti.js
 
 ## Velocità
 
-I file dell'app e le ultime risposte delle fonti restano sul dispositivo. All'apertura compaiono subito gli ultimi dati visti, con il loro orario, e vengono sostituiti appena arrivano quelli nuovi. A ogni pubblicazione va aumentato il numero `V` in `sw.js`: senza, chi ha già l'app non riceve i file nuovi.
+I file dell'app e le ultime risposte delle fonti restano sul dispositivo. All'apertura compaiono subito gli ultimi dati visti, con il loro orario, e vengono sostituiti appena arrivano quelli nuovi. A ogni pubblicazione va aumentato il numero `V` in `sw.js` (vedi Sviluppo): senza, chi ha già l'app non riceve i file nuovi.
 
 - **Dati ufficiali pronti prima.** La BCE risponde in 3-9 secondi. Qualche secondo dopo l'apertura l'app prepara in disparte tassi, inflazione, PIL e debito, al massimo ogni tre giorni e mai con il risparmio dati attivo.
 - **Un anno di storico per i tuoi titoli.** Si scarica piano piano, solo quando la quota gratuita è libera. Il grafico a sei mesi usa la stessa richiesta di quello a un anno.
 - **Borsa chiusa, niente richieste inutili.** Di notte e nel fine settimana prezzi e storico non cambiano: valgono quelli letti dopo la chiusura.
-- **Aggiornamenti leggeri.** I file grandi che non cambiano (carte, caratteri, grafici) passano da una versione all'altra senza riscaricarli. Se ne modifichi uno, aggiorna la sua impronta in `FIX` dentro `sw.js`.
+- **Aggiornamenti leggeri.** Si scaricano solo i file cambiati: ogni file ha la sua impronta in `F`, dentro `sw.js`, e quelli uguali passano dalla versione precedente. Un'impronta non aggiornata lascerebbe in uso il file vecchio: la scrive sempre `strumenti/versione.mjs`.
+- **Prima visita.** La copia per l'uso senza rete si prepara dopo tre secondi e riusa i file già letti dalla pagina. I testi tradotti si chiedono subito, da `js/tema.js`.
+- **Prima i prezzi che guardi.** La quota gratuita di Finnhub va prima ai titoli a schermo (fino a 50 richieste al minuto), poi agli altri (fino a 42). Un titolo che riceve scambi dal flusso dal vivo non viene richiesto di nuovo per cinque minuti; se il flusso si ferma, tornano le richieste periodiche.
 
 ## Licenza
 

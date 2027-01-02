@@ -22,9 +22,9 @@ async function getJson(url) {
 }
 
 // Coda con priorità e finestra mobile: resta sotto il limite al minuto della fonte.
-// `bg` è la quota lasciata al lavoro di sfondo (priorità 4 in su): il resto è riservato a ciò che l'utente apre.
+// `bg` è la quota lasciata al lavoro di sfondo (priorità 5 in su), `fg` quella dei prezzi a schermo (priorità 4): il resto è riservato a ciò che l'utente apre.
 // `perSec` limita solo le raffiche: sotto quella soglia le richieste partono insieme.
-function limiter(perMin, perSec, bg = perMin, times = []) {
+function limiter(perMin, perSec, bg = perMin, times = [], fg = bg) {
   const q = []; let busy = false, pausedTo = 0, wake;
   // Dorme fino al momento giusto; una richiesta nuova o diventata urgente la sveglia prima.
   const nap = ms => new Promise(r => { wake = r; setTimeout(r, Math.min(ms, 5000)); });
@@ -37,8 +37,8 @@ function limiter(perMin, perSec, bg = perMin, times = []) {
       if (wait > 0) { await nap(wait); continue; }
       q.sort((a, b) => a.pr - b.pr || a.n - b.n);
       if (q[0].skip?.()) { q.shift().ok(null); continue; }
-      if (q[0].pr >= 4 && times.length >= bg) { await nap(60501 - (now - times[times.length - bg])); continue; }
-      const top = q[0].pr >= 4 ? Math.ceil(perSec * .6) : perSec, burst = 1000 - (now - (times[times.length - top] ?? 0)); if (burst > 0) { await nap(burst); continue; }
+      const pr = q[0].pr, cap = pr > 4 ? bg : fg; if (pr >= 4 && times.length >= cap) { await nap(60501 - (now - times[times.length - cap])); continue; }
+      const top = pr >= 4 ? Math.ceil(perSec * (pr > 4 ? .6 : .8)) : perSec, burst = 1000 - (now - (times[times.length - top] ?? 0)); if (burst > 0) { await nap(burst); continue; }
       const j = q.shift(); times.push(now);
       j.fn().then(j.ok, e => { if (e.kind === 'limite') pausedTo = Date.now() + 15000; j.no(e); });
     }
@@ -55,7 +55,7 @@ function limiter(perMin, perSec, bg = perMin, times = []) {
 }
 const recent = a => (Array.isArray(a) ? a : []).filter(t => t <= Date.now() && Date.now() - t < 60500);
 let fhPast; try { fhPast = JSON.parse(localStorage.getItem('sestante.fhq')); } catch {}
-const fhQ = limiter(55, 25, 42, recent(fhPast)), tdQ = limiter(8, 8, 8, recent(S.td.times)), bnQ = limiter(300, 40);
+const fhQ = limiter(55, 25, 42, recent(fhPast), 50), tdQ = limiter(8, 8, 8, recent(S.td.times)), bnQ = limiter(300, 40);
 // Richieste di sfondo ancora disponibili in questo minuto.
 export const spare = () => 42 - recent(fhQ.times).length;
 
@@ -308,9 +308,11 @@ async function snapCrypto(ids) {
 let batch = null;
 function snapX(ids) { if (!ids.length) return; if (!batch) { batch = new Set(); queueMicrotask(() => { const L = [...batch]; batch = null; snapCrypto(L.filter(i => !failed.has(i))); L.filter(i => failed.has(i)).forEach(i => snapCrypto([i])); }); } ids.forEach(i => batch.add(i)); }
 export const waiting = id => !quotes.get(id) && !failed.has(id) && (isX(id) || (isStock(id) && (!!S.keys.fh || inDemo(id))));
+// Un titolo che riceve scambi dal flusso ha già il prezzo giusto: la fotografia serve solo ogni cinque minuti, per apertura, massimo e minimo.
+const flowing = (id, q) => isStock(id) && q.live && conn.fh === 'attivo' && Date.now() - (q.got || 0) < 6e4 && Date.now() - (q.at || 0) < 5 * M;
 export function refreshQuotes(ids, maxAge = 0, pr = 4) {
   // Binance rifiuta tutta la richiesta se un simbolo compare due volte.
-  const old = [...new Set(ids)].filter(id => { const q = quotes.get(id); return !q || !calm(id, q) && (q.stale || Date.now() - (q.at || 0) >= maxAge); });
+  const old = [...new Set(ids)].filter(id => { const q = quotes.get(id); return !q || !calm(id, q) && !(maxAge && flowing(id, q)) && (q.stale || Date.now() - (q.at || 0) >= maxAge); });
   snapX(old.filter(isX));
   if (S.keys.fh) old.filter(isStock).forEach(id => snapStock(id, pr));
   if (demo()) loadDemo();
@@ -365,7 +367,7 @@ const fhS = socket('fh', () => `wss://ws.finnhub.io?token=${encodeURIComponent(S
     for (const t of m.data) { if (!last[t.s] || t.t >= last[t.s].t) last[t.s] = t; if (t.s === near) emit('trade', { id: t.s, p: t.p, q: t.v, t: t.t }); }
     for (const s in last) {
       const q = quotes.get(s), t = last[s]; if (!q?.pc || t.t < (q.t || 0)) continue;
-      setQuote(s, { p: t.p, t: t.t, live: true, h: Math.max(q.h || t.p, t.p), l: Math.min(q.l || t.p, t.p) });
+      setQuote(s, { p: t.p, t: t.t, live: true, got: Date.now(), h: Math.max(q.h || t.p, t.p), l: Math.min(q.l || t.p, t.p) });
     }
   },
 });

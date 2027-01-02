@@ -17,8 +17,11 @@ let token = 0, leave = [], want = [], deep = null, touch = false;
 const lives = new Set();
 addEventListener('pointerdown', () => { touch = true; }, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => { touch = false; }, 60), true);
 const background = () => [...S.positions.map(p => p.id), ...S.alerts.filter(a => !a.hit).map(a => a.id), ...(S.signals || []).filter(a => a.t === 'var' || !a.hit && (a.t === 'rsi' || a.t === 'media')).map(a => a.id), ...(S.lists[S.list]?.ids || [])];
-// Prima i titoli della schermata aperta (se sono pochi), poi quelli dell'utente, infine i pannelli lunghi.
-const split = () => { const few = want.filter(isStock).length <= 25; const first = few ? want : want.slice(0, 4); return [[...new Set([...first, ...TAPE])], background(), few ? [] : want.slice(4)]; };
+// Prima i titoli della schermata aperta, con gli avvisi di prezzo e la lista a destra del computer, poi gli altri dell'utente.
+const split = () => {
+  const few = want.filter(isStock).length <= 25, n = few ? want.length : 4, side = innerWidth >= 1000 && !document.body.classList.contains('nolist') ? S.lists[S.list]?.ids || [] : [];
+  return [[...new Set([...want.slice(0, n), ...TAPE])], [...S.alerts.filter(a => !a.hit).slice(0, 6).map(a => a.id), ...want.slice(n), ...side], background()];
+};
 function sync(force) {
   if (MINI) { stream(want, null); return refreshQuotes(want, force === true ? 0 : 20000, 2); }
   const all = [...new Set([...want, ...background(), ...TAPE])];
@@ -205,7 +208,8 @@ if ('serviceWorker' in navigator && isSecureContext) {
     if (!had) { had = true; return; } if (asked || (!touched && Date.now() - start < 20000)) return location.reload(); if (ready) return; ready = true;
     const d = document.createElement('div'), b = document.createElement('button'); d.append('Nuova versione pronta', b); b.className = 'btn'; b.textContent = 'Aggiorna'; b.onclick = () => location.reload(); $('#toast').append(d); setTimeout(() => d.remove(), 90000);
   });
-  sw.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+  // Alla prima visita la copia per l'uso senza rete aspetta: prima viene ciò che si sta guardando.
+  (sw.controller ? Promise.resolve() : new Promise(r => setTimeout(r, 3000))).then(() => sw.register('sw.js', { updateViaCache: 'none' })).then(reg => {
     if (!reg) return; const look = () => { seen = Date.now(); return reg.update(); }; reg.waiting?.postMessage('aggiorna');
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { away = Date.now(); return; } if (ready && Date.now() - away > 30000) return location.reload();
