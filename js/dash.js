@@ -5,7 +5,7 @@ import { multi, css } from './charts.js';
 import { option } from './calc.js';
 import { $, $$, sgn, panel, wait, errBox, put, fill, pool, cell, href, nameOf, heat, kv, newsRows, cleanNews, loadFx, IDX, WORLD, COMM, BONDS, SECT, CRY, UNI, FXP, NAMES, resolveId } from './views.js';
 
-const D = 864e5, TABS = { quadro: 'Quadro', volatilita: 'Volatilità', analisi: 'Analisi', book: 'Book' };
+const D = 864e5, TABS = { quadro: 'Quadro', volatilita: 'Volatilità', analisi: 'Analisi', book: 'Book', mie: 'Le mie' };
 export { css };
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), last = a => a[a.length - 1];
 const dm = t => new Date(t).toLocaleDateString(LOC, { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
@@ -21,7 +21,7 @@ export function xy(ctx, el, o) {
   if (!o.series.length) { if (!el._xy) el.innerHTML = msg('Dati non disponibili in questo momento.'); return; } el._o = o; if (el._xy) return el._xy();
   let sel = null; el.classList.add('xy'); el.innerHTML = '<div class="legend"></div><svg role="img"></svg>'; const lg = el.firstChild, svg = el.lastChild; let X, W;
   const draw = () => {
-    const o = el._o; W = el.clientWidth; if (!W) return; const H = o.h || 210, L = 8, R = 52, T = 8, B = 24, xs = o.series.flatMap(s => s.pts.map(p => p[0])), all = o.series.flatMap(s => s.pts.map(p => p[1])).concat(o.series.some(s => s.type === 'bar' || s.type === 'stack' || s.zero) ? [0] : []);
+    const o = el._o; W = el.clientWidth; if (!W) return; const H = o.h || 210, L = 8, R = 52, T = 8, B = 24, xs = o.series.flatMap(s => s.pts.map(p => p[0])), all = o.series.flatMap(s => s.pts.map(p => p[1])).concat(o.series.some(s => s.type === 'bar' || s.type === 'stack' || s.zero) ? [0] : []).concat(o.inc || []);
     if (!xs.length) return; const [x0, x1] = o.xd || [Math.min(...xs), Math.max(...xs)]; let y0 = Math.min(...all), y1 = Math.max(...all); const pad = (y1 - y0 || Math.abs(y1) || 1) * .06; if (y0 !== 0) y0 -= pad; if (y1 !== 0) y1 += pad; if (y0 === y1) y1 = y0 + 1;
     X = v => L + (v - x0) / (x1 - x0 || 1) * (W - L - R); const Y = v => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B), f = n => n.toFixed(1), line = p => p.map((q, i) => (i ? 'L' : 'M') + f(X(q[0])) + ' ' + f(Y(q[1]))).join('');
     let g = nice(y0, y1).map(v => `<line x1="${L}" x2="${W - R}" y1="${f(Y(v))}" y2="${f(Y(v))}" class="gr"/><text x="${W - R + 6}" y="${f(Y(v) + 4)}">${o.yf(v)}</text>`).join('');
@@ -252,8 +252,11 @@ async function book(ctx, box, [s0]) {
   draw(); ctx.every(400, draw); depth(); ctx.every(5000, depth);
 }
 
+// Le schede in alto, comuni anche alle dashboard composte dall'utente.
+export const heads = on => h`<div class="tabs four five">${Object.entries(TABS).map(([k, n]) => h`<a href="#${k === 'mie' ? 'mie' : 'dashboard/' + k}" ${k === on ? raw('aria-current="page"') : ''}>${n}</a>`)}</div>`;
 export async function start(ctx, [tab, ...args]) {
+  if (tab === 'mie' || !tab && S.dtab === 'mie') return ctx.go('#mie');
   const t = TABS[tab] ? tab : TABS[S.dtab] ? S.dtab : 'quadro'; if (S.dtab !== t) { S.dtab = t; save(); } ctx.title(TABS[t]);
-  ctx.el.innerHTML = h`<div class="tabs four">${Object.entries(TABS).map(([k, n]) => h`<a href="#dashboard/${k}" ${k === t ? raw('aria-current="page"') : ''}>${n}</a>`)}</div><div id="db"></div>`;
+  ctx.el.innerHTML = h`${heads(t)}<div id="db"></div>`;
   await { quadro, volatilita, analisi, book }[t](ctx, $('#db', ctx.el), args);
 }

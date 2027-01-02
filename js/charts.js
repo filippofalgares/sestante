@@ -56,11 +56,12 @@ export function sar(b, st = .02, mx = .2) {
     return s;
   });
 }
-export const TYPES = { candele: 'Candele', vuote: 'Candele vuote', heikin: 'Heikin Ashi', barre: 'Barre', linea: 'Linea', gradini: 'Gradini', area: 'Area', base: 'Sopra/sotto' };
+export const TYPES = { candele: 'Candele', vuote: 'Candele vuote', heikin: 'Heikin Ashi', barre: 'Barre', linea: 'Linea', gradini: 'Gradini', area: 'Area', base: 'Sopra/sotto', renko: 'Renko', kagi: 'Kagi', punto: 'Punto e figura' };
+export const SHAPES = ['renko', 'kagi', 'punto']; // contano i movimenti, non il tempo
 // Lascia disegnare la pagina prima di un lavoro lungo.
 export const frame = () => new Promise(r => { if (document.hidden) return r(); const t = setTimeout(r, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); })); });
 export const SCALES = { norm: 'Scala normale', log: 'Logaritmica', perc: 'Percentuale' };
-export const IND = { vol: 'Volumi', sma20: 'Media 20', sma50: 'Media 50', ema12: 'Media esp. 12', bb: 'Bollinger', vwap: 'VWAP', sar: 'SAR', rsi: 'RSI 14', macd: 'MACD', stoch: 'Stocastico', atr: 'ATR 14', obv: 'OBV' };
+export const IND = { vol: 'Volumi', sma20: 'Media 20', sma50: 'Media 50', ema12: 'Media esp. 12', bb: 'Bollinger', vwap: 'VWAP', sar: 'SAR', rsi: 'RSI 14', macd: 'MACD', stoch: 'Stocastico', atr: 'ATR 14', obv: 'OBV', ichi: 'Ichimoku', canale: 'Canale', eventi: 'Utili e notizie' };
 const base = el => LC.createChart(el, {
   autoSize: true,
   layout: { background: { color: 'transparent' }, textColor: css('--dim'), fontFamily: css('--font'), fontSize: 12, attributionLogo: true, panes: { separatorColor: css('--line'), enableResize: true } },
@@ -84,14 +85,16 @@ export function slotOf(last, step, ms, stock) {
 // Se `prev` mostra già lo stesso tipo di grafico riceve solo i dati nuovi, senza essere ricostruito.
 export async function priceChart(el, legend, id, alive, old, before, prev) {
   const { tf, ind } = S.chart, [data] = await Promise.all([candles(id, tf, alive, old), loadCharts()]);
-  const type = data.daily ? 'area' : TYPES[S.chart.type] ? S.chart.type : 'candele'; // la BCE dà un solo valore al giorno: niente candele
+  const shape = SHAPES.includes(S.chart.type), type = data.daily && !shape ? 'area' : TYPES[S.chart.type] ? S.chart.type : 'candele'; // la BCE dà un solo valore al giorno: niente candele
   if (!alive() || !data.bars.length) return data.bars.length ? null : { empty: true };
   const intraday = data.step < 86400;
   const local = d => d.bars.map(b => ({ ...b, time: intraday ? tzShift(b.time) : b.time })), dig = v => isFx(id) ? (v >= 20 ? 3 : 5) : v >= 1 ? 2 : v >= .01 ? 4 : 8, volumes = d => d.bars.some(b => b.volume);
-  const keyOf = d => [id, tf, S.chart.type, S.chart.scale, ind, S.theme, !!d.daily, volumes(d), dig(d.bars.at(-1).close)].join();
+  const keyOf = d => [id, tf, S.chart.type, S.chart.box, S.chart.scale, ind, S.theme, !!d.daily, volumes(d), dig(d.bars.at(-1).close)].join();
   if (prev?.key === keyOf(data)) { prev.set(data); return prev; }
   if (!prev) { await frame(); if (!alive()) return null; }
+  const tools = () => import('./tecnica.js'), X = shape || ind.includes('ichi') || ind.includes('canale') || S.draw?.[id]?.length ? await tools() : null; if (!alive()) return null;
   const bars = local(data), key = keyOf(data);
+  if (shape) { el.style.minHeight = '300px'; before?.(); el.textContent = ''; el.classList.remove('busy'); return X.shapes(el, legend, id, { LC, base, css, type, data, local, dig, key, intraday }); }
   // L'altezza giusta da subito: il grafico non si ridimensiona appena nato.
   const nPanes = 1 + ['vol', 'rsi', 'macd', 'stoch', 'atr', 'obv'].filter(k => ind.includes(k) && (!/vol|obv/.test(k) || volumes(data))).length; el.style.minHeight = 300 + (nPanes - 1) * 85 + 'px';
   before?.(); el.textContent = ''; el.classList.remove('busy');
@@ -120,6 +123,15 @@ export async function priceChart(el, legend, id, alive, old, before, prev) {
   if (has('bb')) { add('B+', line(css('--s5'), 0, 1), c => boll(c)[0], '--s5', digits); add('B−', line(css('--s5'), 0, 1), c => boll(c)[1], '--s5', digits); }
   if (has('vwap') && intraday && bars.some(b => b.volume)) add('VWAP', line(css('--s2')), () => vwap(bars), '--s2', digits);
   if (has('sar')) add('SAR', line(css('--s6'), 0, 1, { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5 }), () => sar(bars), '--s6', digits);
+  let cloud = null, show = data.show;
+  if (has('ichi')) {
+    let I = X.cloudOf(bars); const again = f => () => f(I); cloud = () => I.pts;
+    extra.push(() => { I = X.cloudOf(bars); });
+    add('Conversione', line(css('--s2'), 0, 1), again(i => i.conv), '--s2', digits); add('Base', line(css('--s1'), 0, 1), again(i => i.base), '--s1', digits); add('Ritardata', line(css('--s5'), 0, 1), c => c.map((_, i) => c[i + I.shift] ?? null), '--s5', digits);
+  }
+  const unshift = t => intraday ? t + new Date(t * 1000).getTimezoneOffset() * 60 : t, shift = t => intraday ? tzShift(t) : Math.floor(t / 86400) * 86400;
+  const gear = { el, LC, chart, main, bars, css, digits, id, show: () => show, step: data.step, shift, unshift, cloud, channel: has('canale') };
+  let over = X && (cloud || has('canale') || X.saved(id).length) ? X.overlay(gear) : null;
   let vol;
   if (has('vol') && bars.some(b => b.volume)) { vol = chart.addSeries(LC.HistogramSeries, { priceLineVisible: false, lastValueVisible: false, priceFormat: { type: 'custom', minMove: 1, formatter: big } }, pane++); }
   if (has('rsi')) {
@@ -141,7 +153,7 @@ export async function priceChart(el, legend, id, alive, old, before, prev) {
   // `tail`: è cambiata solo l'ultima candela, basta aggiornare l'ultimo punto di ogni linea.
   const compute = tail => {
     const c = bars.map(b => b.close), z = bars.length - 1;
-    vals = out.map(o => o.fn(c)); if (tail && !extra.length) return out.forEach((o, k) => vals[k][z] != null && o.series.update({ time: bars[z].time, value: vals[k][z] }));
+    if (cloud) extra[0](); vals = out.map(o => o.fn(c)); if (tail && !extra.length) return out.forEach((o, k) => vals[k][z] != null && o.series.update({ time: bars[z].time, value: vals[k][z] }));
     out.forEach((o, k) => o.series.setData(vals[k].map((v, i) => v == null ? { time: bars[i].time } : { time: bars[i].time, value: v })));
     extra.forEach(f => f(c));
   };
@@ -152,13 +164,13 @@ export async function priceChart(el, legend, id, alive, old, before, prev) {
     legend.innerHTML = h`<span>${stamp.format(b.time * 1000)}</span>
       <span>A <b>${num(b.open, digits)}</b></span><span>Max <b>${num(b.high, digits)}</b></span><span>Min <b>${num(b.low, digits)}</b></span><span>C <b>${num(b.close, digits)}</b></span>
       ${b.volume ? h`<span>Vol <b>${big(b.volume)}</b></span>` : ''}
-      ${out.map((x, j) => h`<span><i style="background:var(${x.color})"></i>${x.name} <b>${num(vals[j][k], x.d)}</b></span>`)}`;
+      ${out.map((x, j) => h`<span><i style="background:var(${x.color})"></i>${x.name} <b>${num(vals[j][k], x.d)}</b></span>`)}${cloud && cloud()[k - 26]?.b != null ? h`<span><i style="background:var(--up)"></i><i style="background:var(--down)"></i>Nuvola <b>${num(cloud()[k - 26].a, digits)} / ${num(cloud()[k - 26].b, digits)}</b></span>` : ''}`;
   };
   const index = new Map(); const reindex = () => { index.clear(); bars.forEach((b, i) => index.set(b.time, i)); }; reindex();
   let cross = -1;
   chart.subscribeCrosshairMove(p => { cross = p.time != null ? index.get(p.time) ?? -1 : -1; showLegend(cross); });
   showLegend(-1);
-  chart.timeScale().setVisibleLogicalRange({ from: bars.length - Math.min(data.show, bars.length) - .5, to: bars.length + 1.5 });
+  chart.timeScale().setVisibleLogicalRange({ from: bars.length - Math.min(data.show, bars.length) - .5, to: bars.length + (cloud ? 26 : 1.5) });
 
   // Prezzi dal vivo: la candela si ridisegna al massimo cinque volte al secondo, anche se gli scambi sono molti di più.
   let lastCalc = 0, wait = 0, grown = false;
@@ -178,14 +190,15 @@ export async function priceChart(el, legend, id, alive, old, before, prev) {
   };
   bus.addEventListener('quote', onQuote);
   let gone = false;
-  const me = { key, at: data.at, fresh: data.fresh, src: data.src, bars, intraday, digits, place(done) { placing = done; },
+  const me = { key, at: data.at, fresh: data.fresh, src: data.src, bars, intraday, digits, gear, place(done) { placing = done; },
+    async tool(t, say, done) { if (!over) { const m = await tools(); if (gone) return; over = m.overlay(gear); } over.start(t, say, done); }, stop() { placing = null; over?.stop(); }, ask() { over?.ask(); },
     set(d) {
-      clearTimeout(wait); wait = 0; grown = false; const r = chart.timeScale().getVisibleLogicalRange(), n = bars.length, next = local(d); bars.length = 0; bars.push(...next); reindex(); cross = -1;
+      clearTimeout(wait); wait = 0; grown = false; show = d.show; const r = chart.timeScale().getVisibleLogicalRange(), n = bars.length, next = local(d); bars.length = 0; bars.push(...next); reindex(); cross = -1;
       if (type === 'base') main.applyOptions({ baseValue: { type: 'price', price: bars[Math.max(0, bars.length - d.show)].close } });
       main.setData(points()); vol?.setData(bars.map(volBar)); compute(); showLegend(-1); if (r) chart.timeScale().setVisibleLogicalRange({ from: r.from + bars.length - n, to: r.to + bars.length - n });
       Object.assign(me, { at: d.at, fresh: d.fresh, src: d.src });
     },
-    destroy() { if (gone) return; gone = true; clearTimeout(wait); bus.removeEventListener('quote', onQuote); chart.remove(); } };
+    destroy() { if (gone) return; gone = true; over?.stop(); clearTimeout(wait); bus.removeEventListener('quote', onQuote); chart.remove(); } };
   return me;
 }
 

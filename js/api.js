@@ -158,6 +158,8 @@ const OC = (s, L) => Object.fromEntries(L.map(([k, c]) => [k, s.replace('*', c)]
   inflazione: { e: ['HICP/M.IT+DE+FR+ES+U2.N.000000.4D0.ANR', 2], d: { US: 'BEA/NIPA-T20804/DPCERG-M', GB: 'ONS/MM23/D7G7.M', JP: 'STATJP/CPIm/001', ...OC('OECD/DSD_PRICES@DF_PRICES_ALL/*.M.N.CPI.PA._T.N.GY', [['CN', 'CHN'], ['CA', 'CAN'], ['CH', 'CHE']]) }, yoy: ['US', 'JP'] },
   pil: { e: ['MNA/Q.Y.IT+DE+FR+ES+I10.W2.S1.S1.B.B1GQ._Z._Z._Z.XDC+EUR.LR.GY', 3], d: { US: 'BEA/NIPA-T10111/A191RO-Q', GB: 'ONS/PN2/IHYR.Q', ...OC('OECD/DSD_NAMAIN1@DF_QNA_EXPENDITURE_GROWTH_OECD/Q.Y.*.S1.S1.B1GQ._Z._Z._Z.PC.L.GY.T0102', [['JP', 'JPN'], ['CN', 'CHN'], ['CA', 'CAN'], ['CH', 'CHE']]) } },
   lavoro: { e: ['LFSI/M.IT+DE+FR+ES+U2+US+JP.S.UNEHRT.TOTAL0.15_74.T', 2], d: { GB: 'ONS/LMS/MGSX.M', CA: 'OECD/DSD_LFS@DF_IALFS_UNE_M/CAN.UNE_LF_M.PT_LF_SUB._Z.Y._T.Y_GE15._Z.M' } },
+  dieci: { e: ['IRS/M.IT+DE+FR+ES.L.L40.CI.0000.EUR.N.Z', 2], d: OC('OECD/DSD_STES@DF_FINMARK/*.M.IRLT.PA._Z._Z._Z._Z.N', [['US', 'USA'], ['GB', 'GBR'], ['JP', 'JPN'], ['CN', 'CHN'], ['CA', 'CAN'], ['CH', 'CHE'], ['U2', 'EA20']]) },
+  tre: { e: ['FM/M.U2.EUR.RT.MM.EURIBOR3MD_.HSTA', 2], d: OC('OECD/DSD_STES@DF_FINMARK/*.M.IR3TIB.PA._Z._Z._Z._Z.N', [['US', 'USA'], ['GB', 'GBR'], ['JP', 'JPN'], ['CN', 'CHN'], ['CA', 'CAN'], ['CH', 'CHE']]) },
   debito: { e: ['GFS/Q.N.IT+DE+FR+ES+I10.W0.S13.S1.C.L.LE.GD.T._Z.XDC_R_B1GQ_CY._T.F.V.N._T', 3], d: OC('IMF/WEO:2025-04/*.GGXWDG_NGDP.pcent_gdp', [['US', 'USA'], ['GB', 'GBR'], ['JP', 'JPN'], ['CN', 'CHN'], ['CA', 'CAN'], ['CH', 'CHE']]), to: '2024' },
 };
 // Torna { Paese: [[periodo, valore], …] }. Gli indici dei prezzi diventano variazione rispetto a un anno prima.
@@ -186,6 +188,7 @@ export const api = {
   search: q => fh('search', { q }, { ttl: H, pr: 0, disk: false }),
   status: () => fh('stock/market-status', { exchange: 'US' }, { ttl: M, pr: 1, disk: false }),
   calEarnings: (from, to) => fh('calendar/earnings', { from, to }, { ttl: 30 * M, pr: 1, old: 3 * D, id: 'ce' + span(from, to) }),
+  yearEarnings: (symbol, from, to) => fh('calendar/earnings', { from, to, symbol }, { ttl: 6 * H, pr: 2, old: 3 * D, id: 'ye' + symbol }),
   nextEarnings: (symbol, from, to) => fh('calendar/earnings', { from, to, symbol }, { ttl: 6 * H, pr: 2, old: 3 * D, id: 'ne' + symbol }),
   calIpo: (from, to) => fh('calendar/ipo', { from, to }, { ttl: 6 * H, pr: 1, old: 3 * D, id: 'ci' + span(from, to) }),
   cryptoAll: () => bn('ticker/24hr', { type: 'MINI' }, 30e3, { old: 5 * M }),

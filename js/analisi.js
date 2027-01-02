@@ -89,9 +89,10 @@ export async function forza(ctx, [p0]) {
 
 // ---- Economia dei Paesi ----
 const MK = { inflazione: ['Inflazione', 'prezzi al consumo rispetto a un anno prima'], pil: ['PIL', 'crescita reale rispetto a un anno prima'], lavoro: ['Disoccupazione', 'persone in cerca di lavoro su quelle attive'], debito: ['Debito pubblico', 'in rapporto al PIL'] };
-const PA = ['IT', 'U2', 'DE', 'FR', 'ES', 'US', 'GB', 'JP', 'CN', 'CA', 'CH'], pName = c => { if (c === 'U2') return 'Area euro'; try { return new Intl.DisplayNames(LOC, { type: 'region' }).of(c); } catch { return c; } };
-const when0 = p => { const q = p.match(/^(\d{4})-Q([1-4])$/), m = p.match(/^(\d{4})-(\d\d)$/); return q ? Date.UTC(q[1], q[2] * 3 - 2, 15) : m ? Date.UTC(m[1], m[2] - 1, 15) : Date.UTC(p.slice(0, 4), 6, 1); };
-const pLab = p => /Q/.test(p) ? `${p.slice(6)}° trim. ${p.slice(0, 4)}` : p.length === 7 ? new Date(when0(p)).toLocaleDateString(LOC, { month: 'short', year: 'numeric', timeZone: 'UTC' }) : p.slice(0, 4);
+export const PA = ['IT', 'U2', 'DE', 'FR', 'ES', 'US', 'GB', 'JP', 'CN', 'CA', 'CH'];
+export const pName = c => { if (c === 'U2') return 'Area euro'; try { return new Intl.DisplayNames(LOC, { type: 'region' }).of(c); } catch { return c; } };
+export const when0 = p => { const q = p.match(/^(\d{4})-Q([1-4])$/), m = p.match(/^(\d{4})-(\d\d)$/); return q ? Date.UTC(q[1], q[2] * 3 - 2, 15) : m ? Date.UTC(m[1], m[2] - 1, 15) : Date.UTC(p.slice(0, 4), 6, 1); };
+export const pLab = p => /Q/.test(p) ? `${p.slice(6)}° trim. ${p.slice(0, 4)}` : p.length === 7 ? new Date(when0(p)).toLocaleDateString(LOC, { month: 'short', year: 'numeric', timeZone: 'UTC' }) : p.slice(0, 4);
 export async function economia(ctx, [k0]) {
   ctx.title('Economia dei Paesi'); const k = MK[k0] ? k0 : 'inflazione', M = S.macro ??= { on: ['IT', 'U2', 'US'], y: 10 }, X = {}, errs = [];
   // Sei colori fissi: un Paese tiene il suo finché resta scelto.

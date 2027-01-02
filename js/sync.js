@@ -36,7 +36,7 @@ async function wrap(c, n, state) { const s = JSON.stringify({ app: 'sestante', t
 
 // ---- Unione delle modifiche ----
 // Restano su ogni dispositivo: contatore delle richieste, titoli recenti, schede aperte.
-const LOCAL = ['td', 'recent', 'backup', 'sy', 'list', 'dtab', 'find', 'filter'];
+const LOCAL = ['td', 'recent', 'backup', 'sy', 'list', 'dtab', 'board', 'find', 'filter'];
 const plain = v => v && typeof v === 'object' && !Array.isArray(v), sorted = v => Array.isArray(v) ? v.map(sorted) : plain(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v, eq = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 const snap = () => { const { dati, nomi } = JSON.parse(exportAll()); LOCAL.forEach(k => delete dati[k]); return { dati, nomi }; };
 // b = base comune, l = questo dispositivo, r = l'altro. Se hanno cambiato la stessa cosa resta quella di qui.

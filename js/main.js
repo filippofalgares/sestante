@@ -27,7 +27,7 @@ function route() {
   const [name, ...args] = location.hash.slice(1).split('/').map(x => { try { return decodeURIComponent(x); } catch { return ''; } });
   const v = MINI ? 'mini' : views[name] ? name : 'mercati', my = ++token;
   leave.forEach(f => f()); leave = []; want = []; deep = null; view.onclick = null; view.scrollTop = 0; if ($('#sheet').open) $('#sheet').close();
-  document.querySelectorAll('nav>a').forEach(a => { const on = a.hash === '#' + v || (a.hash === '#funzioni' && !['mercati', 'dashboard', 'lista', 'notizie', 'mappamondo', 'portafoglio', 'titolo'].includes(v)); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  document.querySelectorAll('nav>a').forEach(a => { const on = a.hash === '#' + (v === 'mie' ? 'dashboard' : v) || (a.hash === '#funzioni' && !['mie', 'mercati', 'dashboard', 'lista', 'notizie', 'mappamondo', 'portafoglio', 'titolo'].includes(v)); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   const alive = () => my === token;
   const ctx = {
     el: view, alive, toast, sync, title: s => { document.title = t(s) + ', Blackglass'; },
@@ -117,7 +117,7 @@ function interpret(text) {
   const w = text.trim().toLowerCase().split(/[\s,]+/).filter(Boolean); if (!w.length) return null;
   const f = FUNCS.find(f => f.k.split(' ').includes(w[0]) || [f.n, t(f.n)].some(n => n.toLowerCase() === w.join(' ') || n.toLowerCase() === w[0]));
   if (/\?\s*$/.test(text) || (w.length > 2 && !f && text !== text.toUpperCase())) return '#assistente/' + encodeURIComponent(text.trim());
-  if (f) return ['#avvisi', '#portafoglio', '#opzioni', '#strategie', '#laboratorio', '#condividi', '#pac', '#widget', '#valutazione', '#stagionalita', '#diario'].includes(f.go) && w[1] ? f.go + '/' + encodeURIComponent(resolveId(w[1])) : f.go === '#confronto' && w[1] ? '#confronto/' + w.slice(1, 5).map(x => encodeURIComponent(resolveId(x))).join('/') : f.go;
+  if (f) return ['#avvisi', '#portafoglio', '#opzioni', '#strategie', '#laboratorio', '#condividi', '#pac', '#widget', '#valutazione', '#stagionalita', '#diario', '#prezzi'].includes(f.go) && w[1] ? f.go + '/' + encodeURIComponent(resolveId(w[1])) : ['#confronto', '#coppia'].includes(f.go) && w[1] ? f.go + '/' + w.slice(1, 5).map(x => encodeURIComponent(resolveId(x))).join('/') : f.go;
   if (TAB_WORDS[w[1]]) return href(resolveId(w[0]), TAB_WORDS[w[1]]);
   if (w.length === 1 && TAB_WORDS[w[0]] && S.recent.some(isStock)) return href(w[0] === 'book' ? S.recent.find(isX) || 'X:BTCUSDT' : S.recent.find(isStock), TAB_WORDS[w[0]]);
   if (w.length > 1 && w.length < 5 && w.every(x => x.length < 13) && text === text.toUpperCase()) return '#confronto/' + w.map(x => encodeURIComponent(resolveId(x))).join('/');
@@ -175,7 +175,7 @@ bus.addEventListener('synced', e => {
 });
 if (!MINI && localStorage.getItem('sestante.sync')) import('./sync.js').then(m => m.start()).catch(e => console.warn(e));
 // A schermo pronto prepara in disparte grafici e schermate, così si aprono all'istante.
-if (!MINI) setTimeout(async () => { for (const f of [loadCharts, () => import('./dash.js'), () => import('./globe.js'), () => import('./pro.js'), () => import('./pac.js'), () => import('./rischio.js'), () => import('./aiuto.js'), () => import('./profilo.js'), () => import('./analisi.js'), () => import('./diario.js')]) { await f().catch(() => {}); await new Promise(r => setTimeout(r, 250)); } }, 1200);
+if (!MINI) setTimeout(async () => { for (const f of [loadCharts, () => import('./dash.js'), () => import('./globe.js'), () => import('./pro.js'), () => import('./pac.js'), () => import('./rischio.js'), () => import('./aiuto.js'), () => import('./profilo.js'), () => import('./analisi.js'), () => import('./diario.js'), () => import('./tecnica.js'), () => import('./mercato.js'), () => import('./mie.js')]) { await f().catch(() => {}); await new Promise(r => setTimeout(r, 250)); } }, 1200);
 
 // Avvisi su notizie, utili e indicatori: partono a schermo pronto.
 if (!MINI) setTimeout(() => import('./segnali.js').then(m => { sig = m; m.start(ring); }).catch(e => console.warn(e)), 2500);

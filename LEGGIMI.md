@@ -88,6 +88,13 @@ In Funzioni, alla voce Widget, si creano riquadri con il portafoglio, una dashbo
 - Avvisi (`js/segnali.js`): scattano solo ad app aperta. Prezzo e variazione del giorno a ogni quotazione; RSI a 14 giorni e incrocio con la media su chiusure giornaliere più il prezzo di adesso; notizie ogni 10 minuti e utili ogni 6 ore, solo se resta margine nella quota gratuita di Finnhub. Ciò che è già stato visto resta nel dispositivo, in `sestante.visti`.
 - Valutazione (`js/analisi.js`, conti in `js/conti.js`): flussi di cassa per azione attualizzati, crescita scelta per cinque anni che poi scende fino a quella di lungo periodo. I bilanci USA danno flussi già al netto degli interessi, quindi la stima è il valore delle azioni. Tutte le ipotesi si possono cambiare.
 - Economia dei Paesi: BCE (inflazione armonizzata, PIL, disoccupazione, debito dei Paesi europei) e, tramite DBnomics, BEA, ONS, Statistics Japan, OCSE e Fondo Monetario. I Paesi pubblicano con ritardi diversi e la data è accanto a ogni valore.
+- Renko, Kagi e punto e figura: la misura di ogni passo nasce dall'escursione media delle ultime 20 barre, arrotondata. Ichimoku 9, 26, 52. Canale automatico: retta di regressione più e meno due scarti.
+- Disegni a mano: salvati per titolo in `S.draw`, con data e prezzo, quindi restano al loro posto cambiando periodo.
+- Utili e notizie sul grafico: date dai depositi SEC e dal calendario utili; i cerchi sono le sei giornate con il movimento più grande, non per forza causate dalle notizie mostrate.
+- Due titoli: rapporto, differenza e regressione dei rendimenti sugli stessi giorni. Rotazione: forza rispetto al riferimento su 26 settimane e sua variazione in 4, calcolo proprio.
+- Profilo di mercato: periodi di 30 minuti (un'ora per le crypto); la fascia centrale parte dal prezzo più visitato e si allarga fino al 70% dei periodi.
+- Scheda di un Paese: titoli di Stato a 10 anni e tassi a 3 mesi da BCE e OCSE (fuori dall'euro l'OCSE può avere qualche mese di ritardo).
+- Dashboard personali: `S.boards`, massimo 20 dashboard e 24 riquadri ciascuna; i dati importati vengono controllati prima dell'uso (`js/mie.js`).
 - Forza delle valute: variazione media contro le altre sette, dai cambi giornalieri BCE. Stagionalità: chiusure mensili senza dividendi, con una prova statistica che tiene conto dei dodici mesi.
 - Ottimizza e Contro un indice (`js/pesi.js`): un anno di prezzi con pesi positivi e un massimo per titolo; nessuna previsione dei rendimenti. L'indice è un fondo quotato negli USA.
 - Diario (`js/diario.js`): costo medio ponderato con commissioni e cambio BCE del giorno. Non sostituisce i documenti del broker.

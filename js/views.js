@@ -1,6 +1,6 @@
 import { VER, S, save, uid, cleanId, isX, isFx, isStock, label, ccyOf, cryptoParts, h, raw, safeUrl, num, price, pct, big, hm, hms, day, when, daysAgo, ymd, ago, exportData, importData, LOC, LANG, LANGS, setLang } from './store.js';
 import { api, candles, ecb, watch, spare, OLD, quotes, failed, bus, waiting, tdUsed, tdEta, testKeys, clearCache } from './api.js';
-import { newTheme, frame, priceChart, compareChart, ratioChart, correlation, miniChart, IND, TF, TYPES, SCALES } from './charts.js';
+import { newTheme, frame, priceChart, compareChart, ratioChart, correlation, miniChart, IND, TF, TYPES, SCALES, SHAPES } from './charts.js';
 import { option, impliedVol, bond, bondYield } from './calc.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -87,7 +87,7 @@ const UNI = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA', 'AVGO', 'B
 const FXP = ['EURUSD', 'EURGBP', 'EURCHF', 'EURJPY', 'GBPUSD', 'USDJPY', 'USDCHF', 'USDCNY'];
 
 const qRow = id => h`<tr data-go="${href(id)}"><td class="nm"><a href="${href(id)}">${label(id)}</a><small>${nameOf(id)}</small></td><td class="r">${cell(id, 'p')}</td><td class="r">${cell(id, 'pct', 'pill')}</td></tr>`;
-const qTable = ids => h`<table><thead class="vh"><tr><th>Titolo<th>Ultimo<th>Variazione</tr></thead><tbody>${ids.map(qRow)}</tbody></table>`;
+export const qTable = ids => h`<table><thead class="vh"><tr><th>Titolo<th>Ultimo<th>Variazione</tr></thead><tbody>${ids.map(qRow)}</tbody></table>`;
 
 // ---- Cambi BCE ----
 async function rates(old) {
@@ -105,7 +105,7 @@ export async function loadFx(old) {
 
 const EXCH = [['Milano', 'Europe/Rome', 540, 1050], ['Francoforte', 'Europe/Berlin', 540, 1050], ['Londra', 'Europe/London', 480, 990], ['New York', 'America/New_York', 570, 960], ['Tokyo', 'Asia/Tokyo', 540, 930], ['Hong Kong', 'Asia/Hong_Kong', 570, 960]];
 const clocks = {};
-function exchanges(us) {
+export function exchanges(us) {
   return h`<table><tbody>${EXCH.map(([n, tz, o, c]) => {
     const p = Object.fromEntries((clocks[tz] ??= new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })).formatToParts().map(x => [x.type, x.value]));
     const m = +p.hour * 60 + +p.minute, real = n === 'New York' && us;
@@ -265,7 +265,7 @@ export const views = {
       ${cell(id, 'p', 'px')}<span class="ch">${cell(id, 'chg')}<br>${cell(id, 'pct')}</span></div>
       <div class="ohlc">${[['Apert.', 'o'], ['Max', 'h'], ['Min', 'l'], isX(id) ? ['Vol. 24h', 'v'] : ['Chius. prec.', 'pc']].map(([n, f]) => h`<div><small>${n}</small>${cell(id, f)}</div>`)}</div>
       <p class="note">${isX(id) ? 'Variazione sulle ultime 24 ore. ' : isFx(id) ? 'Riferimento BCE giornaliero. ' : ''}${isFx(id) ? '' : h`Ultimo scambio ${cell(id, 't')}`}</p></section>
-      <div class="tabs">${Object.entries(T).map(([k, v]) => h`<a href="${href(id, k)}" ${k === tab ? raw('aria-current="page"') : ''}>${v}</a>`)}${isStock(id) ? h`<a href="#valutazione/${encodeURIComponent(id)}">Valutazione</a>` : ''}${isFx(id) ? '' : h`<a href="#stagionalita/${encodeURIComponent(id)}">Stagionalità</a>`}<button data-al>Crea avviso</button><button data-pos>Aggiungi al portafoglio</button><a href="#condividi/${encodeURIComponent(id)}">Condividi</a></div><div id="tb"></div>`;
+      <div class="tabs">${Object.entries(T).map(([k, v]) => h`<a href="${href(id, k)}" ${k === tab ? raw('aria-current="page"') : ''}>${v}</a>`)}${isStock(id) ? h`<a href="#valutazione/${encodeURIComponent(id)}">Valutazione</a>` : ''}${isFx(id) ? '' : h`<a href="#stagionalita/${encodeURIComponent(id)}">Stagionalità</a><a href="#prezzi/${encodeURIComponent(id)}">Profilo di mercato</a>`}<button data-al>Crea avviso</button><button data-pos>Aggiungi al portafoglio</button><a href="#condividi/${encodeURIComponent(id)}">Condividi</a></div><div id="tb"></div>`;
     $('.tabs [aria-current]', ctx.el)?.scrollIntoView({ block: 'nearest', inline: 'center' });
     $('#star', ctx.el).onclick = e => { const l = S.lists[S.list].ids, i = l.indexOf(id); i < 0 ? l.push(id) : l.splice(i, 1); save(); e.target.textContent = inList() ? 'In lista' : 'Aggiungi'; ctx.toast(inList() ? `Aggiunto a ${S.lists[S.list].name}` : `Tolto da ${S.lists[S.list].name}`); };
     $('[data-al]', ctx.el).onclick = () => ctx.go('#avvisi/' + encodeURIComponent(id));
@@ -406,7 +406,7 @@ export const views = {
     ctx.leave(() => c.destroy?.()); $('#cc', ctx.el).classList.remove('busy'); if (!c.rows.length) $('#cc', ctx.el).textContent = '';
     $('#ct', ctx.el).innerHTML = h`${c.rows.length ? h`<table><thead><tr><th>Titolo<th class="r">Rendimento<th class="r">Massimo<th class="r">Minimo</tr></thead><tbody>${c.rows.sort((a, b) => b.perf - a.perf).map(r => h`<tr><td><i class="sw" style="background:var(--s${r.k + 1})"></i><b>${label(r.id)}</b></td><td class="r ${sgn(r.perf)}">${pct(r.perf)}</td><td class="r">${pct(r.max)}</td><td class="r">${pct(r.min)}</td></tr>`)}</tbody></table>` : ''}${c.errors.map(e => h`<p class="err">${label(e.id)}: ${e.msg}</p>`)}`;
     const Z = c.series || []; if (Z.length < 2) return;
-    $('#co', ctx.el).innerHTML = panel('Correlazione', h`<div class="scroll"><table><thead><tr><th>Titolo${Z.map(z => h`<th class="r">${label(z.id)}`)}</tr></thead><tbody>${Z.map(a => h`<tr><td><b>${label(a.id)}</b></td>${Z.map(b => { const v = a === b ? 1 : correlation(a, b); return h`<td class="r" style="background:${heat(v, 1)}">${num(v)}</td>`; })}</tr>`)}</tbody></table></div><p class="note">Rendimenti nel periodo scelto. 1 si muovono insieme, 0 nessun legame, −1 opposti.</p>`) + panel(`Rapporto ${label(Z[0].id)} / ${label(Z[1].id)}`, raw('<div class="chart sm" id="rc"></div>'), 'prezzo diviso prezzo');
+    $('#co', ctx.el).innerHTML = panel('Correlazione', h`<div class="scroll"><table><thead><tr><th>Titolo${Z.map(z => h`<th class="r">${label(z.id)}`)}</tr></thead><tbody>${Z.map(a => h`<tr><td><b>${label(a.id)}</b></td>${Z.map(b => { const v = a === b ? 1 : correlation(a, b); return h`<td class="r" style="background:${heat(v, 1)}">${num(v)}</td>`; })}</tr>`)}</tbody></table></div><p class="note">Rendimenti nel periodo scelto. 1 si muovono insieme, 0 nessun legame, −1 opposti.</p>`) + panel(`Rapporto ${label(Z[0].id)} / ${label(Z[1].id)}`, h`<div class="chart sm" id="rc"></div><div class="acts pad" style="margin:0"><a class="btn" href="#coppia/${encodeURIComponent(Z[0].id)}/${encodeURIComponent(Z[1].id)}">Differenza e legame tra i due</a></div>`, 'prezzo diviso prezzo');
     rc = ratioChart($('#rc', ctx.el), Z[0], Z[1]); if (!rc) $('#rc', ctx.el).textContent = 'Nessun istante in comune tra i due titoli.';
   },
 
@@ -462,6 +462,7 @@ export const views = {
   },
 
   avvisi: lazy('Avvisi', () => import('./segnali.js'), 'avvisi'), diario: lazy('Diario', () => import('./diario.js'), 'diario'), valutazione: lazy('Valutazione', () => import('./analisi.js'), 'valutazione'), stagionalita: lazy('Stagionalità', () => import('./analisi.js'), 'stagionalita'), forza: lazy('Forza delle valute', () => import('./analisi.js'), 'forza'), economia: lazy('Economia dei Paesi', () => import('./analisi.js'), 'economia'),
+  coppia: lazy('Due titoli', () => import('./mercato.js'), 'coppia'), rotazione: lazy('Rotazione', () => import('./mercato.js'), 'rotazione'), movimenti: lazy('Movimenti di oggi', () => import('./mercato.js'), 'movimenti'), paese: lazy('Scheda di un Paese', () => import('./mercato.js'), 'paese'), prezzi: lazy('Profilo di mercato', () => import('./mercato.js'), 'prezzi'), mie: lazy('Le mie dashboard', () => import('./mie.js'), 'mie'),
   installa: lazy('Installa l\'app', () => import('./installa.js'), 'installa'), profilo: lazy('Profilo e lingua', () => import('./profilo.js'), 'profilo'), pac: lazy('PAC', () => import('./pac.js'), 'pac', true), tassi: lazy('Tassi', () => import('./pro.js'), 'tassi'), spread: lazy('Spread', () => import('./pro.js'), 'spread'), strategie: lazy('Strategie con opzioni', () => import('./pro.js'), 'strategie'), rischio: lazy('Risk management', () => import('./rischio.js'), 'rischio'), laboratorio: lazy('Laboratorio', () => import('./pro.js'), 'laboratorio'),
   assistente: lazy('Assistente', () => import('./aiuto.js'), 'assistente'), condividi: lazy('Condividi', () => import('./aiuto.js'), 'condividi'), widget: lazy('Widget', () => import('./widget.js'), 'widget'), mini: lazy('Widget', () => import('./widget.js'), 'mini'), esporta: lazy('Dati per Excel', () => import('./aiuto.js'), 'esporta'), scuola: lazy('Scuola', () => import('./aiuto.js'), 'scuola'),
 
@@ -526,6 +527,8 @@ export const GROUPS = [
   ['Mercati e macro', [
     { n: 'Mercati', d: 'Quadro generale dal vivo', go: '#mercati', k: 'mercati indici borse settori' },
     { n: 'Dashboard', d: 'Quadro, volatilità, analisi, book', go: '#dashboard', k: 'dashboard cruscotto quadro' },
+    { n: 'Le mie dashboard', d: 'Componi le tue, con i riquadri che vuoi', go: '#mie', k: 'mie personali componi riquadri personalizza' },
+    { n: 'Movimenti di oggi', d: 'Chi si muove di più su tutti i mercati', go: '#movimenti', k: 'movimenti mossi rialzi ribassi migliori peggiori' },
     { n: 'Lista', d: 'I titoli che segui', go: '#lista', k: 'lista preferiti' },
     { n: 'Notizie', d: 'Ultime notizie per tema', go: '#notizie', k: 'notizie news' },
     { n: 'Calendario forex', d: 'Inflazione, lavoro, banche centrali', go: '#calendario/macro', k: 'calendario forex factory economico dati economici macro tassi eventi' },
@@ -533,6 +536,8 @@ export const GROUPS = [
     { n: 'Mappa del mercato', d: 'Riquadri per peso e variazione', go: '#mappa', k: 'mappa heatmap' },
     { n: 'Tassi', d: 'Fed, BCE, curve e spread BTP-Bund', go: '#tassi', k: 'tassi tasso treasury bund btp euribor curva fed bce monetario' },
     { n: 'Economia dei Paesi', d: 'Inflazione, PIL, lavoro e debito nel tempo', go: '#economia', k: 'economia inflazione pil disoccupazione debito paesi macro storico' },
+    { n: 'Scheda di un Paese', d: 'Tassi, inflazione, valuta e borsa insieme', go: '#paese', k: 'paese scheda nazione italia germania francia spagna giappone cina svizzera canada' },
+    { n: 'Rotazione', d: 'Settori che guadagnano e perdono forza', go: '#rotazione', k: 'rotazione settori forza relativa' },
     { n: 'Cambi', d: 'Convertitore e tabella', go: '#cambi', k: 'cambi valute convertitore' },
     { n: 'Forza delle valute', d: 'Quale valuta è forte e quale è debole', go: '#forza', k: 'forza valute valuta forte debole dollaro euro' },
     { n: 'Classifica crypto', d: 'Rialzi, ribassi, volumi', go: '#crypto', k: 'crypto criptovalute classifica' },
@@ -543,6 +548,8 @@ export const GROUPS = [
     { n: 'Valutazione', d: 'Stima quanto vale un\'azione dalla sua cassa', go: '#valutazione', k: 'valutazione valore dcf fair stima cassa' },
     { n: 'Stagionalità', d: 'I mesi migliori e peggiori di un titolo', go: '#stagionalita', k: 'stagionalita stagionalità mesi mese' },
     { n: 'Confronto', d: 'Fino a quattro rendimenti', go: '#confronto', k: 'confronto confronta' },
+    { n: 'Due titoli', d: 'Rapporto, differenza e quanto uno segue l\'altro', go: '#coppia', k: 'coppia rapporto differenza regressione beta' },
+    { n: 'Profilo di mercato', d: 'A quali prezzi si è scambiato nella giornata', go: '#prezzi', k: 'prezzi profilo fasce valore tpo' },
     { n: 'Utili in arrivo', d: 'Calendario delle trimestrali', go: '#calendario', k: 'calendario trimestrali utili' },
     { n: 'Nuove quotazioni', d: 'Calendario delle IPO', go: '#calendario/ipo', k: 'ipo quotazioni' },
     { n: 'Analisi grafica', d: 'Volumi per prezzo, distribuzione, correlazioni', go: '#dashboard/analisi', k: 'analisi distribuzione correlazioni' },
@@ -638,19 +645,22 @@ export function openNews(id) {
 // ---- Sezioni del titolo ----
 async function chartTab(ctx, box, id) {
   const C = S.chart; let cur, run = 0, retry;
-  box.innerHTML = h`<div class="ctl"><div class="tabs">${Object.keys(TF).map(t => h`<button data-tf="${t}" aria-pressed="${t === C.tf}">${t}</button>`)}</div><div class="tabs"><label class="vh" for="ty">Tipo di grafico</label><select class="sel" id="ty">${Object.entries(TYPES).map(([k, n]) => h`<option value="${k}" ${k === C.type ? raw('selected') : ''}>${n}</option>`)}</select><label class="vh" for="sc">Scala</label><select class="sel" id="sc">${Object.entries(SCALES).map(([k, n]) => h`<option value="${k}" ${k === (C.scale || 'norm') ? raw('selected') : ''}>${n}</option>`)}</select><button data-lv>Segna livello</button><button data-lx>Togli livelli</button></div></div>
-    <section><div class="legend" id="lg"></div><div class="cw"><div class="chart" id="ch"></div><p id="cn" role="status"></p></div></section><div class="tabs">${Object.entries(IND).map(([k, n]) => h`<button data-in="${k}" aria-pressed="${C.ind.includes(k)}">${n}</button>`)}<button data-tb>Tabella</button></div><div id="tbl"></div>`;
+  box.innerHTML = h`<div class="ctl"><div class="tabs">${Object.keys(TF).map(t => h`<button data-tf="${t}" aria-pressed="${t === C.tf}">${t}</button>`)}</div><div class="tabs"><label class="vh" for="ty">Tipo di grafico</label><select class="sel" id="ty">${Object.entries(TYPES).map(([k, n]) => h`<option value="${k}" ${k === C.type ? raw('selected') : ''}>${n}</option>`)}</select><label class="vh" for="sc">Scala</label><select class="sel" id="sc">${Object.entries(SCALES).map(([k, n]) => h`<option value="${k}" ${k === (C.scale || 'norm') ? raw('selected') : ''}>${n}</option>`)}</select><label class="vh" for="bx">Misura dei movimenti</label><select class="sel" id="bx">${[[.5, 'Movimenti piccoli'], [1, 'Movimenti medi'], [2, 'Movimenti grandi']].map(([k, n]) => h`<option value="${k}" ${k === (C.box || 1) ? raw('selected') : ''}>${n}</option>`)}</select></div></div>
+    <section><div class="legend" id="lg"></div><div class="cw"><div class="chart" id="ch"></div><p id="cn" role="status"></p></div></section><div class="tabs" role="group" aria-label="Disegna sul grafico">${[['livello', 'Livello'], ['linea', 'Linea'], ['canale', 'Canale a mano'], ['fib', 'Fibonacci']].map(([k, n]) => h`<button data-dr="${k}" aria-pressed="false">✎ ${n}</button>`)}<button data-dz>Togli ultimo</button><button data-lx>Togli tutti</button></div><div class="tabs">${Object.entries(IND).map(([k, n]) => h`<button data-in="${k}" aria-pressed="${C.ind.includes(k)}">${n}</button>`)}<button data-tb>Tabella</button></div><div id="ev"></div><div id="tbl"></div>`;
+  // Con Renko, Kagi e punto e figura il tempo non c'è: restano solo i livelli di prezzo.
+  const fit = () => { const s = SHAPES.includes(C.type); $('#bx', box).hidden = !s; $('#sc', box).hidden = s; $$('[data-dr]:not([data-dr=livello]),[data-in]', box).forEach(b => { b.hidden = s || b.dataset.in === 'eventi' && !isStock(id); }); }; fit();
+  const mine = [], off = () => { cur?.stop?.(); $$('[data-dr]', box).forEach(x => x.setAttribute('aria-pressed', false)); $('#cn', box).textContent = ''; };
   // `quiet`: aggiorna senza far sparire il grafico che c'è già.
   const draw = async quiet => {
     const my = ++run, el = $('#ch', box), nota = $('#cn', box), prev = cur; clearTimeout(retry); nota.textContent = ''; quiet = quiet && !!prev;
-    if (!quiet) { prev?.destroy(); cur = null; el.className = 'chart busy'; el.textContent = 'Carico il grafico…'; $('#lg', box).textContent = ''; $('#tbl', box).innerHTML = ''; }
+    if (!quiet) { prev?.destroy(); cur = null; el.className = 'chart busy'; el.textContent = 'Carico il grafico…'; $('#lg', box).textContent = ''; $('#tbl', box).innerHTML = $('#ev', box).innerHTML = ''; } $$('[data-dr]', box).forEach(x => x.setAttribute('aria-pressed', false));
     const ok = () => ctx.alive() && my === run, secs = () => isX(id) ? 0 : tdEta(), again = e => e.kind === 'limite' && tdUsed() < 800;
     const every = f => { const t = setInterval(() => ok() ? f(secs()) : clearInterval(t), 1000); return () => clearInterval(t); };
     const stop = every(s => { if (!quiet && s > 1) el.textContent = `La fonte gratuita consente 8 grafici al minuto. Arriva tra ${s} secondi.`; });
     try {
       const c = await priceChart(el, $('#lg', box), id, ok, OLD, () => { prev?.destroy(); }, quiet ? prev : null).finally(stop); if (!ok()) return c?.destroy?.();
       if (c?.empty) { prev?.destroy(); cur = null; el.className = 'chart busy'; el.textContent = 'Nessuno storico per questo simbolo.'; return; }
-      cur = c; $('#lg', box).title = 'Fonte: ' + c.src; if (!c.fresh) return;
+      cur = c; $('#lg', box).title = 'Fonte: ' + c.src; if (c !== prev && c.gear && isStock(id) && C.ind.includes('eventi')) import('./tecnica.js').then(m => ok() && m.events(ctx, $('#ev', box), c, id, () => ctx.alive() && cur === c)).catch(console.error); if (!c.fresh) return;
       // Sullo schermo c'è l'ultimo grafico visto: lo dico, e lo sostituisco appena arriva quello nuovo.
       const wait = s => { nota.textContent = `Grafico ${when(c.at)}, ${s > 1 ? `nuovo tra ${s} s` : 'aggiorno…'}`; }; wait(0); const off = every(wait);
       c.fresh.finally(off).then(() => ok() && draw(true), e => { if (!ok()) return; nota.textContent = `Grafico ${when(c.at)}, non aggiornato`; if (again(e)) retry = setTimeout(() => ok() && draw(true), 20000); });
@@ -661,11 +671,12 @@ async function chartTab(ctx, box, id) {
     }
   };
   ctx.leave(() => { run++; clearTimeout(retry); cur?.destroy(); }); ctx.on('resume', () => draw(true));
-  $('#ty', box).onchange = e => { C.type = e.target.value; save(); draw(); }; $('#sc', box).onchange = e => { C.scale = e.target.value; save(); draw(); };
+  $('#ty', box).onchange = e => { C.type = e.target.value; save(); fit(); draw(); }; $('#bx', box).onchange = e => { C.box = +e.target.value; save(); draw(); }; $('#sc', box).onchange = e => { C.scale = e.target.value; save(); draw(); };
   box.onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if ('lv' in d) { if (!cur) return; b.textContent = 'Tocca il grafico'; b.setAttribute('aria-pressed', true); return cur.place(() => { b.textContent = 'Segna livello'; b.removeAttribute('aria-pressed'); }); }
-    if ('lx' in d) { (S.levels ??= {})[id] = []; } else if (d.tf) C.tf = d.tf; else if (d.in) C.ind = C.ind.includes(d.in) ? C.ind.filter(x => x !== d.in) : [...C.ind, d.in];
+    if (d.dr) { const was = b.getAttribute('aria-pressed') === 'true'; off(); if (was || !cur) return; b.setAttribute('aria-pressed', true); const n = $('#cn', box), say = s => { n.textContent = s; }, done = () => { mine.push(d.dr === 'livello' ? 'l' : 'd'); off(); }; if (d.dr === 'livello') { say('Tocca il prezzo da segnare'); return cur.place(done); } return void cur.tool(d.dr, say, done); }
+    if ('dz' in d) { off(); const L = S.levels?.[id] || [], D = S.draw?.[id] || [], k = mine.pop() || (D.length ? 'd' : 'l'); if (k === 'd' && D.length) { D.pop(); save(); return cur?.ask?.(); } if (!L.length) return; L.pop(); }
+    else if ('lx' in d) { off(); mine.length = 0; (S.levels ??= {})[id] = []; (S.draw ??= {})[id] = []; } else if (d.tf) C.tf = d.tf; else if (d.in) C.ind = C.ind.includes(d.in) ? C.ind.filter(x => x !== d.in) : [...C.ind, d.in];
     else if ('tb' in d) { const t = $('#tbl', box); return void (t.innerHTML = t.innerHTML || !cur ? '' : panel('Dati del grafico', h`<div class="scroll"><table><thead><tr><th>Data<th class="r">Apert.<th class="r">Max<th class="r">Min<th class="r">Chius.</tr></thead><tbody>${cur.bars.slice(-100).reverse().map(x => h`<tr><td>${new Date(x.time * 1000).toLocaleString(LOC, { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: '2-digit', ...(cur.intraday && { hour: '2-digit', minute: '2-digit' }) })}</td>${['open', 'high', 'low', 'close'].map(k => h`<td class="r">${num(x[k], cur.digits)}</td>`)}</tr>`)}</tbody></table></div>`, cur.src)); }
     else return;
     save(); $$('[data-tf],[data-in]', box).forEach(x => x.setAttribute('aria-pressed', x.dataset.tf === C.tf || C.ind.includes(x.dataset.in))); draw();
