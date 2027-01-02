@@ -2,6 +2,7 @@
 // Su iPhone questo file non viene caricato; su iPad e tablet sì, in orizzontale.
 import { S, save, hooks, label, isFx, h } from './store.js';
 import { api, bus, refreshQuotes } from './api.js';
+import { demo, conDati } from './demo.js';
 import { DEV, chiedi, installed } from './installa.js';
 import { GROUPS, cell, href, nameOf, paint, loadFx, cleanNews, newsRows, setTheme } from './views.js';
 
@@ -22,9 +23,9 @@ function mark() {
 }
 // La lista si ridisegna solo se cambiano i titoli; i prezzi li aggiorna già l'app.
 function list() {
-  const L = S.lists[S.list] || S.lists[0]; if (!L || !wide.matches) return; const s = JSON.stringify([S.list, S.lists]); if (s === sig) return; sig = s;
+  const L = S.lists[S.list] || S.lists[0]; if (!L || !wide.matches) return; const s = JSON.stringify([S.list, S.lists, demo()]), ids = L.ids.filter(conDati); if (s === sig) return; sig = s;
   $('#wl').innerHTML = h`<label class="vh" for="wsel">Lista</label><select class="sel" id="wsel" translate="no">${S.lists.map((l, i) => h`<option value="${i}" ${i === S.list ? 'selected' : ''}>${l.name}</option>`)}</select>
-    <div class="wrows">${L.ids.length ? L.ids.map(id => h`<a href="${href(id)}"><span translate="no"><b>${label(id)}</b><small>${nameOf(id)}</small></span><span class="r">${cell(id, 'p')}${cell(id, 'pct')}</span></a>`) : h`<p class="note">Lista vuota.</p>`}</div>`;
+    <div class="wrows">${ids.length ? ids.map(id => h`<a href="${href(id)}"><span translate="no"><b>${label(id)}</b><small>${nameOf(id)}</small></span><span class="r">${cell(id, 'p')}${cell(id, 'pct')}</span></a>`) : h`<p class="note">${L.ids.length ? 'I titoli di questa lista compaiono con le chiavi.' : 'Lista vuota.'}</p>`}</div>`;
   if (L.ids.some(isFx)) loadFx().then(() => L.ids.filter(isFx).forEach(i => paint(i)), () => {});
   mark();
 }
@@ -45,7 +46,7 @@ const help = () => dialog('Scorciatoie da tastiera', h`<table class="keys"><tbod
 const install = () => window.installEvent ? chiedi().then(shape) : void (location.hash = '#installa');
 
 function step(n) {
-  const ids = (S.lists[S.list] || S.lists[0]).ids; if (!ids.length) return; const m = hash().match(/^#titolo\/([^/]+)(\/.+)?/), at = m ? ids.indexOf(m[1]) : -1;
+  const ids = (S.lists[S.list] || S.lists[0]).ids.filter(conDati); if (!ids.length) return; const m = hash().match(/^#titolo\/([^/]+)(\/.+)?/), at = m ? ids.indexOf(m[1]) : -1;
   location.hash = href(ids[at < 0 ? (n > 0 ? 0 : ids.length - 1) : (at + n + ids.length) % ids.length]);
 }
 function key(e) {

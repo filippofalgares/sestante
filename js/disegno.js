@@ -1,6 +1,6 @@
 // Conti e disegno dei widget. Lo stesso codice gira nell'app (canvas) e in Scriptable sull'iPhone:
 // widget.js lo unisce a scriptable.js quando prepara il codice da copiare. Per questo qui non ci sono import.
-export const CODICE = 3; // da aumentare quando il codice in Scriptable va copiato di nuovo
+export const CODICE = 4; // da aumentare quando il codice in Scriptable va copiato di nuovo
 export const TAGLIE = { p: [170, 170], m: [364, 170], g: [364, 382] };
 export const GIORNI = { '1G': 1, '1M': 31, '3M': 92, '6M': 183, '1A': 366 };
 const TEMI = {
@@ -22,7 +22,7 @@ export function formati(loc) {
 const valuta = id => id.startsWith('X:') ? (id.endsWith('EUR') ? 'EUR' : 'USD') : id.startsWith('FX:') ? id.slice(6) : 'USD';
 export const sigla = id => id.startsWith('X:') ? id.slice(2).replace(/USDT$/, '') : id.startsWith('FX:') ? id.slice(3, 6) + '/' + id.slice(6) : id;
 
-// Titoli che servono a un widget. D: { pos: [[id, quantità, costo]], ... }
+// Titoli che servono a un widget. D: { pos: [[id, quantità, costo, cambio del giorno di acquisto se si sa]], ... }
 export const servono = (w, D) => [...new Set(w.t === 'portafoglio' ? D.pos.map(p => p[0]) : w.t === 'titolo' ? [w.id] : w.ids || [])].slice(0, 30);
 
 const taglia = (h, tf, p) => { const da = Date.now() - GIORNI[tf] * 864e5, L = (h || []).filter(x => x[0] >= da).map(x => x[1]); if (L.length && fini(p)) L.push(p); return L.length > 1 ? L : null; };
@@ -39,8 +39,8 @@ export function modello(w, D, Q, H, fx) {
   // Portafoglio: le posizioni sullo stesso titolo si sommano.
   if (!D.pos.length) return { ...M, vuoto: T.senzaPosizioni };
   const P = new Map(), conv = (v, c) => c === D.ccy ? v : fx ? v / (c === 'EUR' ? 1 : fx[c]) * (D.ccy === 'EUR' ? 1 : fx[D.ccy]) : NaN;
-  for (const [id, n, c] of D.pos) { const o = P.get(id) || { id, n: 0, c: 0 }; o.n += n; o.c += n * c; P.set(id, o); }
-  const R = [...P.values()].map(o => { const q = Q[o.id], v = valuta(o.id); return { ...o, q, V: conv(q?.p * o.n, v), G: conv(q?.p * o.n - o.c, v), O: conv((q?.chg ?? 0) * o.n, v), C: conv(o.c, v) }; }).sort((a, b) => (b.V || 0) - (a.V || 0));
+  let senza = false; for (const [id, n, c, x] of D.pos) { const o = P.get(id) || { id, n: 0, c: 0, k: 0 }; o.n += n; if (x > 0) o.k += n * c * x; else { o.c += n * c; if (valuta(id) !== D.ccy) senza = true; } P.set(id, o); }
+  const R = [...P.values()].map(o => { const q = Q[o.id], v = valuta(o.id), V = conv(q?.p * o.n, v), C = o.k + conv(o.c, v); return { ...o, q, V, G: V - C, O: conv((q?.chg ?? 0) * o.n, v), C }; }).sort((a, b) => (b.V || 0) - (a.V || 0));
   const ok = R.filter(r => fini(r.V)), S = k => ok.reduce((a, r) => a + r[k], 0), V = S('V'), O = S('O'), G = S('G'), C = S('C'), sy = { EUR: ' €', USD: ' $', GBP: ' £' }[D.ccy] || ' ' + D.ccy;
   if (ok.length < R.length) M.titolo += ` (${R.length - ok.length} ${T.senza})`; // il totale è parziale: va detto
   // Andamento con le quantità di oggi: si mostra solo se gli storici coprono quasi tutto il valore.
@@ -51,7 +51,7 @@ export function modello(w, D, Q, H, fx) {
     if (L.length) L.push(V); if (L.length > 1) M.linea = L;
   }
   const pg = V - O ? O / (V - O) * 100 : null;
-  return { ...M, grande: ok.length ? f.num(V, V >= 1e6 ? 0 : 2) + sy : '–', segno: ok.length ? O : null, cambio: ok.length ? `${f.pct(pg)}   ${f.num(O, 2, true)}${sy}` : '–', lato: ok.length ? [T.guadagno, f.num(G, 2, true) + sy, f.pct(C ? G / C * 100 : null), G] : null,
+  return { ...M, grande: ok.length ? f.num(V, V >= 1e6 ? 0 : 2) + sy : '–', segno: ok.length ? O : null, cambio: ok.length ? `${f.pct(pg)}   ${f.num(O, 2, true)}${sy}` : '–', lato: ok.length ? [senza && T.senzaCambio || T.guadagno, f.num(G, 2, true) + sy, f.pct(C ? G / C * 100 : null), G] : null,
     righe: R.map(r => ({ id: r.id, n: sigla(r.id), nome: nome(r.id), p: fini(r.V) ? f.num(r.V) + sy : '–', pct: r.q?.pct, pt: f.pct(r.q?.pct) })) };
 }
 

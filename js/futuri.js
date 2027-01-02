@@ -1,6 +1,6 @@
 // Posizioni dei grandi operatori sui futures, prossime mosse di Fed e BCE, multipli di un'azienda nel tempo.
 import { S, save, isStock, h, raw, num, day, dateFmt } from './store.js';
-import { demo } from './demo.js';
+import { demo, azienda } from './demo.js';
 import { api, cot, cotOne, fedCurve, ecbData, OLD } from './api.js';
 import { $, sgn, panel, wait, errBox, put, href, nameOf, kv, resolveId, IDX, SECT, WORLD, COMM, BONDS } from './views.js';
 import { xy, show, msg, css, last } from './dash.js';
@@ -77,7 +77,7 @@ export async function mosse(ctx) {
 const ETF = [...IDX, ...SECT, ...WORLD, ...COMM, ...BONDS, 'GLD', 'SLV', 'USO', 'UNG', 'CPER', 'SHY', 'IEF', 'IWM'];
 const MUL = { pe: ['P/E', 'Prezzo diviso gli utili degli ultimi 12 mesi'], ps: ['Prezzo/vendite', 'Prezzo diviso i ricavi degli ultimi 12 mesi'], pb: ['Prezzo/patrimonio', 'Prezzo diviso il patrimonio dell\'azienda'], pc: ['Prezzo/cassa', 'Prezzo diviso la cassa libera degli ultimi 12 mesi'] };
 export async function multipli(ctx, [pre, m0]) {
-  const id = resolveId(pre || S.recent.find(i => isStock(i) && !ETF.includes(i)) || 'AAPL') || 'AAPL', k = MUL[m0] ? m0 : 'pe', E = encodeURIComponent(id), yrs = S.mulY ?? 10, [nome, cosa] = MUL[k]; ctx.title('P/E nel tempo');
+  const id = resolveId(pre || azienda(ETF)) || 'AAPL', k = MUL[m0] ? m0 : 'pe', E = encodeURIComponent(id), yrs = S.mulY ?? 10, [nome, cosa] = MUL[k]; ctx.title('P/E nel tempo');
   ctx.el.innerHTML = h`${tabs([['multipli/' + E, 'P/E nel tempo'], ['valutazione/' + E, 'Valutazione']], 'multipli/' + E)}${seg(Object.entries(MUL).map(([x, v]) => [`multipli/${E}/${x}`, v[0]]), `multipli/${E}/${k}`)}<div class="grid">${panel('Scegli il titolo', h`<form class="f" id="m-f">${txt('m-id', 'Titolo', short(id))}<label class="l full">Periodo<select class="in" id="m-y">${[[5, 'Ultimi 5 anni'], [10, 'Ultimi 10 anni'], [0, 'Tutto lo storico']].map(([v, n]) => h`<option value="${v}" ${v === yrs ? raw('selected') : ''}>${n}</option>`)}</select></label></form><div id="m-v">${wait}</div>`, nameOf(id) || '')}${panel(nome, raw('<div id="m-c"></div><div class="kv" id="m-k"></div><div id="m-n"></div>'), cosa)}${panel('Anno per anno', raw('<div class="scroll tall" id="m-t"></div>'), 'ultimo trimestre')}</div>
     <section class="after"><p class="note">Un valore più alto del solito vuol dire che il mercato paga di più per ogni dollaro guadagnato: può aspettarsi più crescita, oppure il titolo è caro. Confronta un'azienda con il suo passato e con aziende simili, non con settori diversi. I trimestri in perdita non hanno un P/E e non compaiono. Ogni punto usa il prezzo di fine trimestre. Non è un consiglio.</p></section>`;
   $('#m-f').onsubmit = e => { e.preventDefault(); $(':focus')?.blur(); }; let V = null, n = yrs;

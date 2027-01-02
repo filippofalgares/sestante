@@ -1,15 +1,16 @@
 // Widget: si creano qui, si vedono dal vivo nell'app, in una finestrella sul computer e, con Scriptable, sull'iPhone.
 // Conti e disegno stanno in disegno.js, uguali ovunque: l'anteprima è ciò che appare sulla schermata Home.
-import { S, MINI, save, h, raw, LOC, isX, isStock, cleanId } from './store.js';
+import { S, MINI, save, h, raw, LOC, isX, isStock, cleanId, ccyOf } from './store.js';
 import { candles, quotes, OLD } from './api.js';
 import { t as tr } from './i18n.js';
 import { $, $$, panel, pool, loadFx, nameOf, resolveId, href } from './views.js';
 import { msg } from './dash.js';
+import { cambi, costo } from './cambio.js';
 import { CODICE, TAGLIE, tema, formati, servono, modello, disegna, pennello, sigla } from './disegno.js';
 
 const TIPI = { portafoglio: 'Portafoglio', dashboard: 'Dashboard', titolo: 'Un titolo', lista: 'Una lista' }, MISURE = { p: 'Piccolo', m: 'Medio', g: 'Grande' }, PERIODI = { '1G': '1 giorno', '1M': '1 mese', '3M': '3 mesi', '6M': '6 mesi', '1A': '1 anno' };
 const BASE = ['SPY', 'QQQ', 'GLD', 'X:BTCUSDT', 'X:ETHUSDT', 'EWI', 'TLT', 'X:SOLUSDT'];
-const TESTI = { guadagno: 'Guadagno totale', senzaPosizioni: 'Nessuna posizione. Aggiungila in Blackglass, nel Portafoglio.', senzaTitoli: 'Nessun titolo da mostrare.', min: 'Min', max: 'Max', senza: 'senza prezzo' };
+const TESTI = { guadagno: 'Guadagno totale', senzaCambio: 'Guadagno senza cambio', senzaPosizioni: 'Nessuna posizione. Aggiungila in Blackglass, nel Portafoglio.', senzaTitoli: 'Nessun titolo da mostrare.', min: 'Min', max: 'Max', senza: 'senza prezzo' };
 const TESTI_IOS = { ricevuti: 'Dati ricevuti. Ora aggiungi il widget di Scriptable alla schermata Home e scegli lo script Blackglass.', vecchio: 'Dati ricevuti, ma questo codice è vecchio. In Blackglass tocca di nuovo "Copia il codice" e incollalo qui al posto di quello che c\'è.', rotti: 'I dati non sono arrivati interi. Torna in Blackglass e tocca di nuovo "Invia i dati".', niente: 'Mancano i dati. Apri Blackglass, vai in Widget e tocca "Copia i dati". Poi torna qui e avvia di nuovo lo script.', errore: 'Qualcosa non va:', appunti: 'Leggi i dati copiati', anteprima: 'Anteprima', fine: 'Fine', elimina: 'Elimina i dati da questo dispositivo' };
 const nome = i => i.startsWith('FX:') ? sigla(i) : tr(nameOf(i) || sigla(i));
 const traduci = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, tr(v)]));
@@ -19,7 +20,8 @@ const pulisci = w => w && Object.hasOwn(TIPI, w.t) && w.k ? { k: String(w.k).rep
 const elenco = () => (Array.isArray(S.widgets) ? S.widgets : [{ k: 'port', t: 'portafoglio', n: tr('Portafoglio'), s: 'g' }, { k: 'dash', t: 'dashboard', n: 'Dashboard', s: 'g', ids: BASE }]).map(pulisci).filter(Boolean);
 const lista = w => S.lists.find(l => l.name === w.l) || S.lists[0];
 const pieno = w => w.t === 'lista' ? { ...w, ids: lista(w)?.ids || [] } : w;
-const dati = () => ({ loc: LOC, ccy: S.ccy, pos: S.positions.map(p => [p.id, p.qty, p.cost]), tx: traduci(TESTI), nomi: Object.fromEntries([...new Set(elenco().flatMap(w => servono(pieno(w), { pos: S.positions.map(p => [p.id]) })))].map(i => [i, nome(i)])) });
+let F = null; const acquisti = poi => cambi().then(r => { F = r; poi(); });
+const dati = () => ({ loc: LOC, ccy: S.ccy, pos: S.positions.map(p => { const r = costo(p, F, () => NaN), x = ccyOf(p.id) !== S.ccy && F && r.ok ? r.c / (p.cost * p.qty) || 1 : 0; return [p.id, p.qty, p.cost, ...(x ? [+x.toPrecision(7)] : [])]; }), tx: traduci(TESTI), nomi: Object.fromEntries([...new Set(elenco().flatMap(w => servono(pieno(w), { pos: S.positions.map(p => [p.id]) })))].map(i => [i, nome(i)])) });
 
 // ---- Dati dal vivo dentro l'app ----
 const H = {}; let fx = null;
@@ -89,7 +91,7 @@ export async function widget(ctx, [pre]) {
   };
   const leggi = () => { const v = i => $('#' + i)?.value; B = { ...B, s: v('w-s'), tf: v('w-tf'), n: v('w-n').trim() }; if (v('w-ids') != null) B.ids = [...new Set(v('w-ids').split(/[,;\s]+/).filter(Boolean).map(resolveId).filter(Boolean))].slice(0, 8); if (v('w-id') != null) B.id = resolveId(v('w-id')); if (v('w-l') != null) B.l = v('w-l'); };
   const poke = ctx.live(disegnaTutti, 1000);
-  mostra(); modulo(); carica(); loadFx(OLD).then(r => { fx = r.now; poke(); }, () => {}); codice().then(c => { testo = c; }, () => {}); // pronto prima del tocco: Safari copia solo durante il gesto
+  acquisti(() => poke()); mostra(); modulo(); carica(); loadFx(OLD).then(r => { fx = r.now; poke(); }, () => {}); codice().then(c => { testo = c; }, () => {}); // pronto prima del tocco: Safari copia solo durante il gesto
   ctx.every(30 * 6e4, () => { for (const k in H) delete H[k]; storici(ctx, tutti(), poke); });
   $('#w-f').onchange = e => { const t = e.target.id === 'w-t'; if (t) { const k = B.k, n = $('#w-n').value.trim(); B = { ...nuova(e.target.value), k, n, s: $('#w-s').value }; modulo(); } else { leggi(); $('#w-ant').innerHTML = tela({ ...B, k: 'bozza' }, B.s); } carica(); };
   $('#w-f').onsubmit = e => {
@@ -142,7 +144,7 @@ export async function mini(ctx, [k]) {
   const di = () => elenco().find(w => w.k === k), w = di(); if (!w) { ctx.el.innerHTML = panel('Widget', msg('Questo widget non c\'è più. Chiudi la finestra.')); return; }
   document.title = w.n; ctx.el.innerHTML = '<div id="mn" translate="no"><canvas role="img"></canvas></div>'; const cv = $('canvas', ctx.el);
   const draw = () => { if (!ctx.alive()) return; const W = innerWidth, A = innerHeight, tg = W / A > 1.5 ? 'm' : Math.min(W, A) < 260 ? 'p' : 'g', [a, b] = TAGLIE[tg], z = Math.min(W / a, A / b); cv.style.width = a * z + 'px'; dipingi(cv, w, tg, a * z); };
-  const poke = ctx.live(draw, 1000); ctx.want(servono(pieno(w), dati())); draw(); loadFx(OLD).then(r => { fx = r.now; poke(); }, () => {}); storici(ctx, [w], poke);
+  const poke = ctx.live(draw, 1000); ctx.want(servono(pieno(w), dati())); draw(); acquisti(() => poke()); loadFx(OLD).then(r => { fx = r.now; poke(); }, () => {}); storici(ctx, [w], poke);
   addEventListener('resize', draw); ctx.leave(() => removeEventListener('resize', draw)); ctx.every(30 * 6e4, () => { for (const x in H) delete H[x]; storici(ctx, [w], poke); });
   if (MINI) { const firma = o => JSON.stringify([o.widgets, o.positions, o.lists, o.ccy, o.theme, o.keys]); let f = firma(S); const st = e => { if (e.key !== 'sestante.v1' || !e.newValue) return; try { if (firma(JSON.parse(e.newValue)) !== f) location.reload(); } catch {} }; addEventListener('storage', st); ctx.leave(() => removeEventListener('storage', st)); }
 }

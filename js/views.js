@@ -1,6 +1,7 @@
 import { VER, S, save, uid, cleanId, isX, isFx, isStock, label, ccyOf, cryptoParts, h, raw, safeUrl, num, price, pct, big, hm, hms, day, when, daysAgo, ymd, ago, exportData, importData, LOC, LANG, LANGS, setLang } from './store.js';
 import { api, candles, ecb, watch, spare, OLD, quotes, failed, bus, waiting, tdUsed, tdEta, testKeys, clearCache } from './api.js';
-import { demo, inDemo, DAY, DEMO, ESEMPIO, portfolio as sample } from './demo.js';
+import { demo, inDemo, conDati, DAY, DEMO, ESEMPIO, portfolio as sample } from './demo.js';
+import { cambi, costo, lotti, manca, avviso, dataOk } from './cambio.js';
 import { newTheme, frame, priceChart, compareChart, ratioChart, correlation, miniChart, IND, TF, TYPES, SCALES, SHAPES } from './charts.js';
 import { option, impliedVol, bond, bondYield } from './calc.js';
 
@@ -198,21 +199,21 @@ export const views = {
     ctx.title('Lista');
     const L = S.lists[S.list] || S.lists[S.list = 0], edit = mode === 'modifica';
     const draw = () => {
-      let ids = [...L.ids];
+      let ids = edit ? [...L.ids] : L.ids.filter(conDati); const via = L.ids.length - ids.length;
       const by = S.sort;
       if (by && !edit) ids.sort((a, b) => by === 'n' ? label(a).localeCompare(label(b)) : by === 'giu' ? (quotes.get(a)?.pct ?? 99) - (quotes.get(b)?.pct ?? 99) : (quotes.get(b)?.pct ?? -99) - (quotes.get(a)?.pct ?? -99));
       ctx.el.innerHTML = h`<div class="tabs">${S.lists.map((l, i) => h`<button data-l="${i}" aria-pressed="${i === S.list}">${l.name}</button>`)}<button data-new>Nuova lista</button></div>
         <section><h2>${L.name}<small><a href="${edit ? '#lista' : '#lista/modifica'}" class="btn" style="min-height:32px">${edit ? 'Fine' : 'Modifica'}</a></small></h2>
         <form class="f" id="add" style="grid-template-columns:1fr auto"><label class="l">Aggiungi un titolo<input class="in" id="add-id" placeholder="es. AAPL, BTC, EURUSD" autocapitalize="characters" autocorrect="off" spellcheck="false"></label><button class="btn main" style="align-self:end">Aggiungi</button></form>
-        ${!ids.length ? raw('<p class="err">Lista vuota. Aggiungi il primo titolo qui sopra.</p>') : edit
+        ${!ids.length && via ? '' : !ids.length ? raw('<p class="err">Lista vuota. Aggiungi il primo titolo qui sopra.</p>') : edit
           ? h`<table><tbody>${ids.map((id, i) => h`<tr><td class="nm"><b>${label(id)}</b><small>${nameOf(id)}</small></td><td class="r"><button class="btn" data-up="${i}" aria-label="Sposta su ${label(id)}">Su</button> <button class="btn x" data-rm="${i}">Togli</button></td></tr>`)}</tbody></table>
             <form class="f" id="ren"><label class="l full">Nome della lista<input class="in" id="ren-n" maxlength="30" value="${L.name}"></label><button class="btn main">Salva nome</button>${S.lists.length > 1 ? raw('<button type="button" class="btn x" data-del>Elimina lista</button>') : ''}</form>`
           : h`<table><thead><tr>${[['n', 'Titolo'], ['', 'Min–max'], ['', 'Ultimo'], ['su', 'Variaz.']].map(([k, n], i) => h`<th class="${i > 1 ? 'r' : ''}" ${by && (k === by || (k === 'su' && by === 'giu')) ? raw('aria-sort="other"') : ''}>${k ? h`<button data-s="${k}">${n}${k === 'su' && by === 'giu' ? ' ↑' : k === 'su' && by === 'su' ? ' ↓' : ''}</button>` : n}</th>`)}</tr></thead>
-            <tbody>${ids.map(id => h`<tr data-go="${href(id)}"><td class="nm" style="width:36%"><a href="${href(id)}">${label(id)}</a><small>${nameOf(id)}</small></td><td>${range(id)}</td><td class="r">${cell(id, 'p')}</td><td class="r">${cell(id, 'pct', 'pill')}</td></tr>`)}</tbody></table>${demo() && ids.some(i => isStock(i) && !inDemo(i)) ? h`<p class="note">I titoli con il trattino non sono tra i dati di esempio. <a href="#chiavi" style="text-decoration:underline">Inserisci le chiavi</a></p>` : ''}`}</section>`;
-      $('#add', ctx.el).onsubmit = e => { e.preventDefault(); const id = resolveId($('#add-id').value); if (!id) return ctx.toast('Scrivi un simbolo valido.'); if (!L.ids.includes(id)) { L.ids.push(id); save(); } ctx.want(L.ids); draw(); };
+            <tbody>${ids.map(id => h`<tr data-go="${href(id)}"><td class="nm" style="width:36%"><a href="${href(id)}">${label(id)}</a><small>${nameOf(id)}</small></td><td>${range(id)}</td><td class="r">${cell(id, 'p')}</td><td class="r">${cell(id, 'pct', 'pill')}</td></tr>`)}</tbody></table>`}${via ? h`<p class="note"><span>${via === 1 ? 'Un altro titolo di questa lista compare con le chiavi.' : `Altri ${via} titoli di questa lista compaiono con le chiavi.`}</span> <a href="#chiavi" style="text-decoration:underline">Inserisci le chiavi</a></p>` : ''}</section>`;
+      $('#add', ctx.el).onsubmit = e => { e.preventDefault(); const id = resolveId($('#add-id').value); if (!id) return ctx.toast('Scrivi un simbolo valido.'); if (!L.ids.includes(id)) { L.ids.push(id); save(); } if (!conDati(id)) ctx.toast('Aggiunto: comparirà con le chiavi.'); ctx.want(L.ids.filter(conDati)); draw(); };
       const rn = $('#ren', ctx.el); if (rn) rn.onsubmit = e => { e.preventDefault(); L.name = $('#ren-n').value.trim() || L.name; save(); ctx.reload(); };
     };
-    draw(); ctx.want(L.ids);
+    draw(); ctx.want(L.ids.filter(conDati));
     if (L.ids.some(isFx)) loadFx().then(() => ctx.alive() && L.ids.filter(isFx).forEach(i => paint(i)), () => {});
     ctx.click(t => {
       const b = t.closest('button'); if (!b) return; const d = b.dataset;
@@ -294,32 +295,39 @@ export const views = {
 
   async portafoglio(ctx, [pre]) {
     ctx.title('Portafoglio');
-    pre = pre ? cleanId(pre) : ''; let fx; const es = () => demo() && !S.positions.length; if (es()) loadSample().then(x => { ES = x; draw(); }, () => {}); let ES = null;
+    pre = pre ? cleanId(pre) : ''; let fx, F = null, nf = 0, ES = null, edit = ''; const es = () => demo() && !S.positions.length, today = ymd(new Date());
+    const costs = () => { F = null; const n = ++nf, ex = es(); if (ex && !ES) return void loadSample().then(x => { ES = x; if (ctx.alive()) costs(); }, () => {}); cambi(ex ? ESEMPIO : S.positions, ex ? ES.hist : undefined).then(r => { if (n === nf) { F = r; if (!$('.dt', ctx.el)) draw(); } }); };
     ctx.el.innerHTML = h`<div class="tabs"><a href="#portafoglio" aria-current="page">Posizioni</a><a href="#rischio">Risk management</a><a href="#diario">Diario</a><a href="#pac">PAC</a><a href="#esporta/portafoglio">Porta in Excel</a></div><div id="tot"></div>${panel('Posizioni', raw('<div id="pos"></div>'), raw('<button class="btn" id="cc" style="min-height:32px"></button>'))}
       ${panel('Aggiungi una posizione', h`<form class="f" id="pf"><label class="l full">Titolo<input class="in" id="p-id" value="${pre ? (isStock(pre) ? pre : label(pre)) : ''}" placeholder="es. AAPL o BTC" autocapitalize="characters" autocorrect="off" required></label>
-      <label class="l">Quantità<input class="in" id="p-q" inputmode="decimal" required></label><label class="l">Prezzo medio pagato<input class="in" id="p-c" inputmode="decimal" required></label><button class="btn main full">Aggiungi</button></form><p class="note">Resta solo su questo dispositivo. Il prezzo va nella valuta del titolo: dollari per le azioni USA.</p>`)}`;
-    const conv = (v, c) => { if (c === S.ccy) return v; if (!fx) return NaN; return v / fx.now[c] * fx.now[S.ccy]; };
+      <label class="l">Quantità<input class="in" id="p-q" inputmode="decimal" required></label><label class="l">Prezzo medio pagato<input class="in" id="p-c" inputmode="decimal" required></label><label class="l full">Data di acquisto (facoltativa)<input class="in" id="p-d" type="date" min="1999-01-04" max="${today}"></label><button class="btn main full">Aggiungi</button></form><p class="note">Resta solo su questo dispositivo. Il prezzo va nella valuta del titolo: dollari per le azioni USA. Con la data, il guadagno tiene conto anche del cambio di quel giorno.</p>`)}`;
+    const one = p => { const L = lotti(p); return L.length === 1 ? L[0][0] : ''; };
+    const when1 = p => { const L = lotti(p), no = L.some(x => !x[0]); return L.length > 1 && !no ? h`<small>${L.length} acquisti</small>` : h`<button class="dtb ${no ? 'no' : ''}" data-dt="${p.k}">${no ? 'Aggiungi la data' : day(L[0][0])}</button>`; };
     const draw = () => {
       if (!ctx.alive()) return;
       $('#cc', ctx.el).textContent = 'Totali in ' + S.ccy;
-      const sy = S.ccy === 'EUR' ? ' €' : ' $', ex = es(); if (ex && !ES) return; if (ex) fx = ES.fx; const R = (ex ? ESEMPIO : S.positions).map(p => { const q = ex ? ES.q(p.id) : quotes.get(p.id), c = ccyOf(p.id), val = q?.p * p.qty; return { ...p, q, val, pl: (q?.p - p.cost) * p.qty, plp: (q?.p / p.cost - 1) * 100, V: conv(val, c), PL: conv((q?.p - p.cost) * p.qty, c), D: conv(q?.chg * p.qty, c), C: conv(p.cost * p.qty, c) }; });
-      const ok = R.filter(r => isFinite(r.V)), sum = k => ok.reduce((a, r) => a + r[k], 0), V = sum('V'), P = sum('PL'), D = sum('D');
+      const sy = S.ccy === 'EUR' ? ' €' : ' $', ex = es(); if (ex && !ES) return put($('#pos', ctx.el), wait); const X = ex ? ES.fx : fx, P0 = ex ? ESEMPIO : S.positions, now = c => c === S.ccy ? 1 : X ? X.now[S.ccy] / X.now[c] : NaN;
+      const R = P0.map(p => { const q = ex ? ES.q(p.id) : quotes.get(p.id), k = now(ccyOf(p.id)), val = q?.p * p.qty, V = val * k, C = costo(p, F, now).c; return { ...p, q, val, V, C, PL: V - C, plp: C ? (V / C - 1) * 100 : null, D: q?.chg * p.qty * k, FX: p.cost * p.qty * k - C }; }), senza = avviso(P0, F);
+      const ok = R.filter(r => isFinite(r.V)), sum = k => ok.reduce((a, r) => a + r[k], 0), V = sum('V'), P = sum('PL'), D = sum('D'), Fx = sum('FX'), misto = P0.some(p => ccyOf(p.id) !== S.ccy && !manca(p)) && F?.ok;
       put($('#tot', ctx.el), R.length ? h`${ex ? h`<section><p class="note"><b>Portafoglio di esempio, non il tuo.</b> <span>Comprato il ${day('2026-01-02')}, con i prezzi del ${day(DAY)}. Aggiungi la tua prima posizione qui sotto e vedrai solo le tue.</span></p></section>` : ''}<section><div class="quote"><h1>Valore totale</h1><span class="dim r">${ex ? 'ultimo giorno' : 'oggi'}</span><span class="px">${ok.length ? num(V) + sy : '–'}</span><span class="ch ${sgn(D)}">${num(D, 2, true)}<br>${pct(V - D ? D / (V - D) * 100 : null)}</span></div>
-        <div class="ohlc" style="grid-template-columns:1fr 1fr"><div><small>Guadagno totale</small><b class="${sgn(P)}">${num(P, 2, true)}${sy}</b></div><div><small>Rendimento</small><b class="${sgn(P)}">${pct(sum('C') ? P / sum('C') * 100 : null)}</b></div></div>
+        <div class="ohlc" style="grid-template-columns:1fr 1fr"><div><small>Guadagno totale</small><b class="${sgn(P)}">${num(P, 2, true)}${sy}</b></div><div><small>Rendimento</small><b class="${sgn(P)}">${pct(sum('C') ? P / sum('C') * 100 : null)}</b></div>${misto ? h`<div><small>Dai prezzi</small><b class="${sgn(P - Fx)}">${num(P - Fx, 2, true)}${sy}</b></div><div><small>Dal cambio</small><b class="${sgn(Fx)}">${num(Fx, 2, true)}${sy}</b></div>` : ''}</div>${senza ? h`<p class="note"><b>${senza}</b></p>` : ''}
         ${ok.length < R.length ? h`<p class="note">${R.length - ok.length} posizioni senza prezzo non sono nel totale.</p>` : ''}</section>` : '');
-      put($('#pos', ctx.el), R.length ? h`<div class="scroll"><table><thead><tr><th>Titolo<th class="r">Valore<th class="r">Guadagno<th><span class="vh">Azioni</span></tr></thead><tbody>${R.map(r => h`<tr><td><a href="${href(r.id)}"><b>${label(r.id)}</b><small>${num(r.qty, r.qty % 1 ? 4 : 0)} a ${price(r.cost)}</small></a></td><td class="r">${num(r.val)}<small>${ccyOf(r.id)}${isFinite(r.V) && V ? `, ${num(r.V / V * 100, 1)}%` : ''}</small></td><td class="r ${sgn(r.pl)}">${num(r.pl, 2, true)}<small class="${sgn(r.pl)}">${pct(r.plp)}</small></td><td class="r">${ex ? '' : h`<button class="btn x" data-rm="${r.k}" aria-label="Elimina ${label(r.id)}">Togli</button>`}</td></tr>`)}</tbody></table></div>` : h`<p class="err">Nessuna posizione. Aggiungi la prima qui sotto per vedere guadagni e perdite dal vivo.</p>`);
+      put($('#pos', ctx.el), R.length ? h`<div class="scroll"><table><thead><tr><th>Titolo<th class="r">Valore<th class="r">Guadagno ${S.ccy}<th><span class="vh">Azioni</span></tr></thead><tbody>${R.map(r => h`<tr><td><a href="${href(r.id)}"><b>${label(r.id)}</b><small>${num(r.qty, r.qty % 1 ? 4 : 0)} a ${price(r.cost)}</small></a>${ex ? '' : when1(r)}</td><td class="r">${num(r.val)}<small>${ccyOf(r.id)}${isFinite(r.V) && V ? `, ${num(r.V / V * 100, 1)}%` : ''}</small></td><td class="r ${sgn(r.PL)}">${num(r.PL, 2, true)}<small class="${sgn(r.PL)}">${pct(r.plp)}</small></td><td class="r">${ex ? '' : h`<button class="btn x" data-rm="${r.k}" aria-label="Elimina ${label(r.id)}">Togli</button>`}</td></tr>${edit === r.k && !ex ? h`<tr class="dt"><td colspan="4"><form class="kf" id="dtf"><input class="in" id="dt-d" type="date" min="1999-01-04" max="${today}" value="${one(r)}" aria-label="Data di acquisto di ${label(r.id)}"><button class="btn main">Salva</button><button type="button" class="btn" data-dx>Annulla</button></form></td></tr>` : ''}`)}</tbody></table></div>` : h`<p class="err">Nessuna posizione. Aggiungi la prima qui sotto per vedere guadagni e perdite dal vivo.</p>`);
     };
-    draw(); ctx.want(S.positions.map(p => p.id)); loadFx().then(r => { fx = r; draw(); }, () => {});
-    ctx.live(() => { if (!$('.sure', ctx.el)) draw(); }, 500);
+    draw(); costs(); ctx.want(S.positions.map(p => p.id)); loadFx().then(r => { fx = r; if (!$('.dt', ctx.el)) draw(); }, () => {});
+    ctx.live(() => { if (!$('.sure, .dt', ctx.el)) draw(); }, 500);
     $('#pf', ctx.el).onsubmit = e => {
-      e.preventDefault(); const id = resolveId($('#p-id').value), qty = parse($('#p-q').value), cost = parse($('#p-c').value);
+      e.preventDefault(); const id = resolveId($('#p-id').value), qty = parse($('#p-q').value), cost = parse($('#p-c').value), d = $('#p-d').value;
       if (!id || isFx(id) || !(qty > 0) || !(cost >= 0)) return ctx.toast('Controlla titolo, quantità e prezzo.');
-      S.positions.push({ k: uid(), id, qty, cost }); save(); e.target.reset(); ctx.want(S.positions.map(p => p.id)); draw();
+      if (d && !dataOk(d)) return ctx.toast('Controlla la data.'); edit = '';
+      S.positions.push({ k: uid(), id, qty, cost, ...(d && { b: [[d, cost * qty || 1]] }) }); save(); e.target.reset(); ctx.want(S.positions.map(p => p.id)); costs(); draw();
     };
+    // Data per gli acquisti che non ce l'hanno; se l'acquisto è uno solo si può anche correggere.
+    ctx.el.addEventListener('submit', e => { if (e.target.id !== 'dtf') return; e.preventDefault(); const d = $('#dt-d').value, p = S.positions.find(x => x.k === edit); if (!p) return; if (!dataOk(d)) return ctx.toast('Controlla la data.'); const L = lotti(p); p.b = L.map(([x, v]) => [x && L.length > 1 ? x : d, v || 1]); edit = ''; save(); costs(); draw(); });
     if (pre) $('#p-q', ctx.el).focus();
     ctx.click(t => {
-      if (t.id === 'cc') { S.ccy = S.ccy === 'EUR' ? 'USD' : 'EUR'; save(); return draw(); }
-      if (t.dataset.rm) { if (t.classList.contains('sure')) { S.positions = S.positions.filter(p => p.k !== t.dataset.rm); save(); t.classList.remove('sure'); draw(); } else { t.classList.add('sure'); t.textContent = 'Conferma'; $('#pos', ctx.el)._h = null; setTimeout(() => { t.classList.remove('sure'); if (t.isConnected) draw(); }, 4000); } }
+      if (t.id === 'cc') { S.ccy = S.ccy === 'EUR' ? 'USD' : 'EUR'; save(); costs(); return draw(); }
+      if (t.dataset.dt) { edit = t.dataset.dt; draw(); return $('#dt-d', ctx.el)?.focus(); } if ('dx' in t.dataset) { edit = ''; return draw(); }
+      if (t.dataset.rm) { if (t.classList.contains('sure')) { S.positions = S.positions.filter(p => p.k !== t.dataset.rm); save(); t.classList.remove('sure'); costs(); draw(); } else { t.classList.add('sure'); t.textContent = 'Conferma'; $('#pos', ctx.el)._h = null; setTimeout(() => { t.classList.remove('sure'); if (t.isConnected) draw(); }, 4000); } }
     });
   },
 

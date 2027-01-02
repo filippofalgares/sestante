@@ -1,23 +1,17 @@
 // Diario delle operazioni: acquisti e vendite, guadagni realizzati con il costo medio ponderato.
 import { S, save, uid, cleanId, isFx, isX, isStock, label, ccyOf, h, raw, num, price, pct, day, ymd, LOC } from './store.js';
-import { quotes, ecb, OLD } from './api.js';
-import { $, sgn, panel, wait, put, kv, parse, resolveId, href, loadFx } from './views.js';
+import { quotes } from './api.js';
+import { rates, lotti } from './cambio.js';
+import { $, sgn, panel, wait, put, kv, parse, resolveId, href } from './views.js';
 import { xy, msg, css, last } from './dash.js';
 import { inp, tabs, short } from './pro.js';
 import { PORT, cash } from './rischio.js';
 import { journal } from './conti.js';
 
-// Cambio verso la valuta dei totali nel giorno dell'operazione; senza storico vale quello di oggi.
-export async function rates(ops) {
-  const C = [...new Set([...ops.map(o => ccyOf(o.id)), S.ccy])].filter(c => c !== 'EUR'), none = () => 1; if (!ops.some(o => ccyOf(o.id) !== S.ccy)) return { f: none, ok: true };
-  const first = ops.reduce((a, o) => o.d < a ? o.d : a, ymd(new Date())), from = new Date(Date.parse(first) - 10 * 864e5).toISOString().slice(0, 10) < '1999-01-04' ? '1999-01-04' : new Date(Date.parse(first) - 10 * 864e5).toISOString().slice(0, 10), v = (o, c) => c === 'EUR' ? 1 : o[c];
-  try { const H = Object.entries((await ecb(from, 'EUR', C.sort().join(','), OLD)).rates).sort((a, b) => a[0] < b[0] ? -1 : 1); if (H.length) return { ok: true, f: (id, d) => { const c = ccyOf(id); if (c === S.ccy) return 1; let a = 0, b = H.length - 1; while (a < b) { const m = (a + b + 1) >> 1; H[m][0] <= d ? a = m : b = m - 1; } return v(H[a][1], S.ccy) / v(H[a][1], c); } }; } catch {}
-  const fx = await loadFx(OLD).catch(() => null); return { ok: false, f: id => { const c = ccyOf(id); return c === S.ccy ? 1 : fx ? fx.now[S.ccy] / fx.now[c] : NaN; } };
-}
 // Porta l'operazione anche nelle posizioni: acquisto con nuovo prezzo medio, vendita che riduce la quantità.
 export function carry(o) {
   const P = S.positions.filter(p => p.id === o.id);
-  if (!o.s) { const q = P.reduce((a, p) => a + p.qty, 0), c = P.reduce((a, p) => a + p.qty * p.cost, 0), n = { k: P[0]?.k || uid(), id: o.id, qty: q + o.qty, cost: (c + o.qty * o.price + o.fee) / (q + o.qty) }; const at = S.positions.findIndex(p => p.id === o.id); S.positions = S.positions.filter(p => p.id !== o.id); S.positions.splice(at < 0 ? S.positions.length : at, 0, n); return; }
+  if (!o.s) { const q = P.reduce((a, p) => a + p.qty, 0), c = P.reduce((a, p) => a + p.qty * p.cost, 0), n = { k: P[0]?.k || uid(), id: o.id, qty: q + o.qty, cost: (c + o.qty * o.price + o.fee) / (q + o.qty), b: [...P.flatMap(p => lotti(p, S.ops.filter(x => x !== o))), [o.d, o.qty * o.price + o.fee]].slice(-600) }; const at = S.positions.findIndex(p => p.id === o.id); S.positions = S.positions.filter(p => p.id !== o.id); S.positions.splice(at < 0 ? S.positions.length : at, 0, n); return; }
   let left = o.qty; for (const p of P) { const d = Math.min(left, p.qty); p.qty = +(p.qty - d).toPrecision(12); left -= d; } S.positions = S.positions.filter(p => p.qty > 1e-9);
 }
 const held = id => (journal(S.ops).H[id]?.q || 0), qn = v => num(v, v % 1 ? Math.min(6, (String(+v.toPrecision(10)).split('.')[1] || '').length) : 0);

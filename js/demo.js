@@ -1,12 +1,16 @@
 // Dati di esempio: si usano solo quando mancano sia la chiave Finnhub sia quella Twelve Data, e spariscono appena se ne inserisce una.
 // Prezzi e bilanci in demo.json sono veri ma fermi al giorno `DAY`: la barra in alto lo dice sempre. Non si salvano mai nei dati della persona.
-import { S } from './store.js';
+import { S, isStock } from './store.js';
 
 export const DAY = '2026-12-31', DEMO = ['AAPL', 'MSFT', 'SPY', 'TLT', 'GLD'];
 export const demo = () => !S.keys.fh && !S.keys.td;
 export const inDemo = id => demo() && DEMO.includes(id);
+// Titoli con un prezzo da mostrare: senza chiavi, tra le azioni solo quelli salvati.
+export const conDati = id => !demo() || !isStock(id) || DEMO.includes(id);
+// Azienda da cui partire: l'ultima vista, oppure Apple se non c'è o se non è tra i dati di esempio.
+export const azienda = fondi => { const i = S.recent.find(i => isStock(i) && !fondi.includes(i)); return i && conDati(i) ? i : 'AAPL'; };
 // Portafoglio di esempio: il prezzo pagato è la chiusura del 2 gennaio 2026, primo giorno dello storico salvato.
-export const ESEMPIO = [['AAPL', 12, 271.01], ['MSFT', 8, 472.94], ['SPY', 10, 683.17], ['TLT', 30, 87.03], ['GLD', 8, 398.28], ['X:BTCUSDT', .04, 89945]].map(([id, qty, cost]) => ({ k: 'es' + id, id, qty, cost }));
+export const ESEMPIO = [['AAPL', 12, 271.01], ['MSFT', 8, 472.94], ['SPY', 10, 683.17], ['TLT', 30, 87.03], ['GLD', 8, 398.28], ['X:BTCUSDT', .04, 89945]].map(([id, qty, cost]) => ({ k: 'es' + id, id, qty, cost, b: [['2026-01-02', 1]] }));
 
 let J = null;
 export const data = () => J ??= fetch('demo.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).catch(e => { J = null; throw e; });

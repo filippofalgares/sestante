@@ -15,7 +15,7 @@ export const MINI = /^#mini\//.test(location.hash);
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 // Versione in uso: va cambiata insieme a `V` in sw.js.
-export const VER = 50;
+export const VER = 51;
 export const S = { ...structuredClone(defaults), ...saved };
 // Due soli aspetti, scuro e chiaro. `look` serve alla versione 21, che senza ripartirebbe dal suo aspetto iniziale.
 S.theme = S.theme === 'chiaro' ? 'chiaro' : 'scuro'; S.look = 21;
@@ -37,7 +37,7 @@ export function importData(text) {
   if (!d || !Array.isArray(d.lists) || !d.lists.length) throw Error('formato non riconosciuto');
   S.lists = d.lists.map(l => ({ name: String(l.name).slice(0, 30), ids: (l.ids || []).filter(okId) }));
   S.list = 0;
-  S.positions = (d.positions || []).filter(p => okId(p.id) && +p.qty > 0 && +p.cost >= 0).map(p => ({ k: K(p.k), id: p.id, qty: +p.qty, cost: +p.cost }));
+  S.positions = (d.positions || []).filter(p => okId(p.id) && +p.qty > 0 && +p.cost >= 0).map(p => ({ k: K(p.k), id: p.id, qty: +p.qty, cost: +p.cost, ...(Array.isArray(p.b) && { b: p.b.filter(x => Array.isArray(x) && (x[0] === '' || /^\d{4}-\d\d-\d\d$/.test(x[0])) && +x[1] >= 0).slice(0, 600).map(x => [x[0], +x[1]]) }) }));
   S.alerts = (d.alerts || []).filter(a => okId(a.id) && +a.price > 0).map(a => ({ k: K(a.k), id: a.id, op: a.op === '<' ? '<' : '>', price: +a.price, hit: +a.hit || 0 }));
   // Avvisi più ricchi e diario: nelle copie vecchie non ci sono e restano quelli già presenti.
   if (Array.isArray(d.signals)) S.signals = d.signals.filter(a => a && okId(a.id) && ['var', 'news', 'utili', 'rsi', 'media'].includes(a.t)).map(a => ({ k: K(a.k), id: a.id, t: a.t, hit: +a.hit || 0, ...(a.op && { op: a.op === '<' ? '<' : '>' }), ...(+a.v > 0 && { v: +a.v }), ...(isFinite(a.n) && a.n !== null && { n: +a.n }), ...(a.w && { w: String(a.w).slice(0, 40) }), ...(a.day && { day: String(a.day).slice(0, 10) }), ...(a.done && { done: String(a.done).slice(0, 10) }) })).filter(a => a.t === 'news' || a.t === 'utili' ? a.t === 'news' || a.n >= 0 : a.op && (a.t === 'media' ? a.n > 0 : a.v > 0));

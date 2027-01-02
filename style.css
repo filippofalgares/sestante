@@ -253,3 +253,5 @@ nav>a{height:42px;font-size:15px}#side a{padding:9px 10px;font-size:15px}#foot{p
 html.mini body.demo{display:flex!important}html.mini body.demo main{flex:1;height:auto}html.mini #demo a{display:none}
 .due{display:flex;gap:6px;margin-top:10px}.due i{flex:1;height:6px;border-radius:3px;background:var(--head)}.due i.on{background:var(--up)}
 .steps .note:empty{display:none}.steps .note{padding:6px 0 0}.kf{display:flex;gap:8px;margin-top:6px}.kf .in{flex:1;margin:0}.kf .btn{margin:0}.steps+.hd{margin-top:0}.cosa{margin:0;padding:2px 12px 12px 30px;line-height:1.6}.banner .steps{padding:0 0 12px 22px}.banner .steps li{padding:2px 0}
+
+.dtb{display:inline-block;margin:2px 0 0;padding:4px 0;min-height:28px;border:0;background:none;font:inherit;font-size:12px;color:var(--dim);text-align:left;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}.dtb.no{color:var(--ink);text-decoration-style:solid}.dt .kf{margin:0;flex-wrap:wrap}.dt .in{min-width:140px}.avv{display:flex;gap:8px;align-items:flex-start}.avv .ck{flex:none}

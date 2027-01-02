@@ -122,6 +122,8 @@ Sono in `js/futuri.js`; il calcolo dei tassi è in `mosse()` dentro `js/conti.js
 
 - **Prossime mosse sui tassi.** Stima ricavata dai titoli di Stato a breve: Treasury (Fed, via DBnomics, con qualche settimana di ritardo) e curva dell'area euro (BCE). Provata sul passato: Fed 54 riunioni giuste su 64, BCE 26 su 36, con dati di tre giorni prima. **Da aggiornare a mano:** le date delle riunioni in `CAL`, quando Fed e BCE pubblicano il calendario nuovo. Oggi arrivano a gennaio 2028 (Fed) e dicembre 2027 (BCE).
 - **Grandi operatori.** Posizioni settimanali pubblicate dalla CFTC, senza chiave.
+- **Guadagno del portafoglio** (`js/cambio.js`). Il costo usa il cambio BCE del giorno di acquisto, il valore quello di oggi. La data si scrive in Posizioni o arriva dal Diario; se manca, la pagina dice che l'effetto del cambio non è incluso.
+- **Valutazione, avviso sugli investimenti.** Compare se nell'ultimo bilancio annuale gli investimenti, in rapporto ai ricavi, sono almeno 1,5 volte la media degli anni prima (da 2 a 5) e la superano di almeno 3 punti.
 - **P/E nel tempo.** Multipli di fine trimestre da Finnhub, con la tua chiave.
 
 ## Velocità
