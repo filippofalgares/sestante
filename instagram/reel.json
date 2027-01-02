@@ -76,7 +76,7 @@
    ]
   },
   "rischio": {
-   "testo": "How much could a portfolio lose in one day? Blackglass estimates it from a year of prices and tests it against crises like 2008. The video shows a sample portfolio.\nNot financial advice.\n#investing #risk #portfolio #personalfinance",
+   "testo": "How much could a portfolio lose in one day? Blackglass estimates it from a year of prices and tests it against crises like 2008. The video shows a sample portfolio, prices as of 31 December 2026.\nNot financial advice.\n#investing #risk #portfolio #personalfinance",
    "musica": 1,
    "scene": [
     {
@@ -99,7 +99,7 @@
      "y0": 0,
      "y1": 330,
      "z0": 1,
-     "z1": 1.12,
+     "z1": 1.03,
      "s": "Based on one year of prices"
     },
     {
