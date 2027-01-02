@@ -162,7 +162,7 @@ function fitScreen() {
   if (!navigator.standalone) return;
   const r = document.documentElement, full = matchMedia('(orientation: portrait)').matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height), gap = full - innerHeight;
   const under = parseFloat(getComputedStyle($('header')).scrollMarginTop) > 0, below = !under && gap >= 20;
-  r.classList.add('app'); r.classList.toggle('sotto', below); r.style.setProperty('--vh', (under && gap > 0 && gap <= 90 ? full : innerHeight) + 'px');
+  r.classList.add('app'); r.classList.toggle('sotto', below); r.style.setProperty('--vh', (under && gap > 0 && gap <= 90 && screen.width < 700 ? full : innerHeight) + 'px');
 }
 fitScreen(); addEventListener('resize', fitScreen); addEventListener('orientationchange', () => setTimeout(fitScreen, 300)); addEventListener('pageshow', fitScreen);
 showConn(); route();
@@ -181,7 +181,7 @@ if (!MINI) setTimeout(async () => { for (const f of [loadCharts, () => import('.
 if (!MINI) setTimeout(() => import('./segnali.js').then(m => { sig = m; m.start(ring); }).catch(e => console.warn(e)), 2500);
 
 // Su telefoni Android e finestre strette del computer un invito discreto a installare, finché non lo si chiude.
-if (!MINI) { const f = () => import('./installa.js').then(m => m.invita()).catch(() => {}); window.installEvent ? f() : addEventListener('installabile', f, { once: true }); }
+if (!MINI) { const f = () => import('./installa.js').then(m => m.invita()).catch(() => {}); window.installEvent || /iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ? f() : addEventListener('installabile', f, { once: true }); }
 
 // ---- Versione nuova dell'app ----
 // Si scarica in disparte e si attiva da sola. All'avvio l'app si ricarica subito; se la stai usando compare un avviso.

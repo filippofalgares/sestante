@@ -106,7 +106,7 @@ dialog .in-d{padding:16px 16px calc(16px + var(--sa-b))}dialog h2{margin:4px 0 8
 .heat td{padding:0 6px;font-size:14px}
 .chart table{width:auto}.chart table td,.dense .chart table td{height:auto;padding:0;border:0}
 .in::placeholder{color:var(--dim);opacity:.8}
-html.app,html.app body{height:var(--vh,100vh)}html.app header{padding-top:calc(env(safe-area-inset-top,0px) + 24px)}
+html.app,html.app body{height:var(--vh,100vh)}html.app header{padding-top:calc(env(safe-area-inset-top,0px) + 24px)}@media(min-width:700px){html.app:not(.sotto) header{padding-top:calc(env(safe-area-inset-top,0px) + 8px)}}
 /* L'orologio sta sopra l'app e non dentro: basta il margine normale. */
 html.app.sotto header{padding-top:8px}
 @media(orientation:landscape){html.app header{padding-top:calc(env(safe-area-inset-top,0px) + 8px)}}
@@ -170,7 +170,7 @@ html.mini header,html.mini nav,html.mini #tape,html.mini #watch{display:none!imp
 @media(min-width:1000px) and (min-height:500px){
 body,html.app body{display:grid;grid-template:"nav head watch" auto "nav tape watch" auto "nav main watch" minmax(0,1fr)/208px minmax(0,1fr) 272px;font-size:14px}
 body.nolist{grid-template-columns:208px minmax(0,1fr) 0}
-header,html.app header,html.app.sotto header{grid-area:head;padding:8px 12px}#tape{grid-area:tape;font-size:13px}main{grid-area:main;padding:10px 12px}
+header,html.app header,html.app.sotto header{grid-area:head;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px}#tape{grid-area:tape;font-size:13px}main{grid-area:main;padding:10px 12px}
 #cmd{max-width:620px}#q{height:36px;font-size:14px;padding-inline:12px 74px}#cmdk{display:block;width:44px;margin:0 16px 0 -68px;text-align:center;z-index:1;pointer-events:none}#qx{width:36px;z-index:2;background:var(--panel);border-radius:12px;height:34px;margin:1px;width:64px}
 #link{margin-left:auto;min-height:36px}#wtog{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;color:var(--dim)}#wtog svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}#wtog[aria-pressed=true]{color:var(--ink)}
 #sug{inset:100% auto auto 12px;width:min(620px,calc(100% - 24px))}#sug a{min-height:36px}
@@ -217,3 +217,15 @@ nav a,#foot button,#wtog{transition:none}nav>a:not([aria-current]):hover,#side a
 @media(min-width:1000px) and (min-height:500px){#ibar{display:none}.ctrl #cmdk{width:54px;margin-left:-78px}.ctrl #qx{width:72px}.ctrl #q{padding-right:84px}}
 .f.sub{padding:0;margin:0;display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.ckl{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px}.ckl input{width:22px;height:22px;flex:none;accent-color:var(--accent)}.brs tr.on td{background:var(--head)}
 .kv.solo{grid-template-columns:1fr}.res b small{font-size:15px;font-weight:400}
+
+/* iPad e tablet. In orizzontale c'è la versione con i menu ai lati: più stretti, con voci grandi abbastanza per le dita. */
+@media(min-width:700px) and (max-width:1439px){#kt{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:1000px) and (max-width:1279px) and (min-height:500px){body,html.app body{grid-template-columns:196px minmax(0,1fr) 260px}body.nolist,html.app body.nolist{grid-template-columns:196px minmax(0,1fr) 0}main{padding-inline:10px}}
+@media(min-width:1000px) and (min-height:500px){nav{padding-top:calc(env(safe-area-inset-top,0px) + 10px)}#wl{padding-top:calc(env(safe-area-inset-top,0px) + 8px)}}
+@media(min-width:1000px) and (min-height:500px) and (pointer:coarse){
+nav>a{height:42px;font-size:15px}#side a{padding:9px 10px;font-size:15px}#foot{padding-bottom:calc(10px + var(--sa-b))}#foot button{min-height:42px;font-size:14px}#khelp,#cmdk{display:none}
+#q,.ctrl #q{height:42px;padding-right:44px}#qx,.ctrl #qx{width:44px;height:40px}#link,#wtog{min-height:42px}#wtog{width:42px;height:42px}#sug a{min-height:44px}
+.tabs>*,.btn,.sel,#wl .sel{min-height:42px}.in{height:44px}.four>*{padding:0 15px}td{height:40px}.wrows a{padding-block:8px}
+}
+/* Safari su iPhone e iPad ingrandisce la pagina quando si scrive in un campo con lettere sotto i 16 pixel. */
+@supports(-webkit-touch-callout:none){#q.in,#q,.in,.sel,#wl .sel,textarea.in,textarea{font-size:max(16px,1em)}}

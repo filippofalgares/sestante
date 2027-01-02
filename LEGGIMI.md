@@ -1,6 +1,6 @@
 # Blackglass
 
-Terminale di mercato per iPhone, Android, Windows e Mac: una web app che si installa dal browser.
+Terminale di mercato per iPhone, iPad, telefoni e tablet Android, Windows e Mac: una web app che si installa dal browser.
 Nome, icona, grafica e comandi sono originali. Non è collegata a Bloomberg L.P.
 Fino alla versione 20 si chiamava Sestante: indirizzo, copie di sicurezza e dati salvati mantengono il vecchio nome interno, così continuano a funzionare.
 
@@ -17,6 +17,13 @@ Fino alla versione 20 si chiamava Sestante: indirizzo, copie di sicurezza e dati
 Le chiavi restano sul dispositivo. Inseriscile dall'app installata: Safari e l'app sulla Home hanno memorie separate.
 Crypto e cambi funzionano senza chiavi.
 
+## Installazione su iPad e tablet Android
+
+- **iPad**: apri l'indirizzo in **Safari**, tocca Condividi in alto a destra, poi **Aggiungi alla schermata Home**.
+- **Tablet Android**: come sui telefoni, qui sotto.
+
+In orizzontale, da 1000 pixel, compaiono il menu completo e la lista a destra come sul computer, con voci più alte per le dita. In verticale resta la barra in basso, con i riquadri su due colonne.
+
 ## Installazione su Android
 
 1. Apri l'indirizzo in **Chrome** e premi **Installa** nella barra in basso. Se non compare: menu con i tre puntini, poi **Installa app** o **Aggiungi a schermata Home**.
@@ -29,7 +36,7 @@ Le app installate dal browser non possono mettere widget nella Home di Android.
 1. Apri l'indirizzo in **Microsoft Edge** o **Chrome** e premi **Installa l'app** nel menu a sinistra, oppure l'icona di installazione nella barra dell'indirizzo.
 2. Blackglass compare nel menu Start e si disinstalla come gli altri programmi.
 
-La pagina **Installa l'app** (`#installa`, in Funzioni) riconosce il dispositivo, mostra i passi per tutti e quattro i sistemi e il codice QR del link. `icons/qr.svg` punta all'indirizzo pubblicato qui: se pubblichi altrove, rifallo e cambia `QR` in `js/installa.js`.
+La pagina **Installa l'app** (`#installa`, in Funzioni) riconosce il dispositivo, mostra i passi per tutti i dispositivi e il codice QR del link. `icons/qr.svg` punta all'indirizzo pubblicato qui: se pubblichi altrove, rifallo e cambia `QR` in `js/installa.js`.
 
 ## Installazione su Mac
 

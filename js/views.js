@@ -566,7 +566,7 @@ export const GROUPS = [
   ]],
   ['Strumenti e dati', [
     { n: 'Profilo e lingua', d: 'Dati personali, lingua, copia di sicurezza', go: '#profilo', k: 'profilo account lingua language idioma langue utente' },
-    { n: 'Installa l\'app', d: 'Android, Windows, iPhone e Mac', go: '#installa', k: 'installa installare scarica download android windows pc mac iphone app' },
+    { n: 'Installa l\'app', d: 'iPhone, iPad, Android, tablet, Windows e Mac', go: '#installa', k: 'installa installare scarica download android windows pc mac iphone ipad tablet app' },
     { n: 'Widget', d: 'Portafoglio e grafici sulla schermata Home e sul Mac', go: '#widget', k: 'widget widgets home finestra scrivania' },
     { n: 'Assistente', d: 'Fai una domanda in italiano', go: '#assistente', k: 'assistente chiedi domanda claude ai' },
     { n: 'Laboratorio', d: 'Prova una strategia sul passato', go: '#laboratorio', k: 'laboratorio backtest quantitativa quant' },

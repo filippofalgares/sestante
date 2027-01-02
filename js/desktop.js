@@ -1,5 +1,5 @@
 // Versione per computer: menu completo a sinistra, lista e notizie sempre a destra, scorciatoie da tastiera, installazione.
-// Su iPhone questo file non viene caricato.
+// Su iPhone questo file non viene caricato; su iPad e tablet sì, in orizzontale.
 import { S, save, hooks, label, isFx, h } from './store.js';
 import { api, bus, refreshQuotes } from './api.js';
 import { DEV, chiedi, installed } from './installa.js';
@@ -39,7 +39,7 @@ function shape() { body.classList.toggle('nolist', !!pref.nolist); $('#wtog').se
 function dialog(title, html) {
   const d = $('#sheet'); d.innerHTML = h`<div class="in-d"><h2>${title}</h2>${html}<div class="acts"><button class="btn" data-close>Chiudi</button></div></div>`; if (!d.open) d.showModal();
 }
-const CMD = /mac|iphone/.test(DEV) ? '⌘ K' : 'Ctrl K', KEYS = [[CMD, 'Cerca un titolo o una funzione'], ['1 – 6', 'Apri Mercati, Dashboard, Lista, Notizie, Mappamondo, Portafoglio'], ['J / K', 'Titolo seguente o precedente della lista'], ['L', 'Mostra o nascondi la lista a destra'], ['T', 'Passa da Scuro a Chiaro'], ['?', 'Mostra le scorciatoie']];
+const CMD = /mac|ipad/.test(DEV) ? '⌘ K' : 'Ctrl K', KEYS = [[CMD, 'Cerca un titolo o una funzione'], ['1 – 6', 'Apri Mercati, Dashboard, Lista, Notizie, Mappamondo, Portafoglio'], ['J / K', 'Titolo seguente o precedente della lista'], ['L', 'Mostra o nascondi la lista a destra'], ['T', 'Passa da Scuro a Chiaro'], ['?', 'Mostra le scorciatoie']];
 const help = () => dialog('Scorciatoie da tastiera', h`<table class="keys"><tbody>${KEYS.map(([k, d]) => h`<tr><td translate="no"><kbd>${k}</kbd></td><td>${d}</td></tr>`)}</tbody></table>`);
 
 const install = () => window.installEvent ? chiedi().then(shape) : void (location.hash = '#installa');
