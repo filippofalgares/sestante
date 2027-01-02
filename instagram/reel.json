@@ -1,0 +1,325 @@
+{
+ "schermate": {
+  "grafico": "titolo/AAPL",
+  "rischio": "rischio",
+  "pe": "multipli/AAPL",
+  "valutazione": "valutazione/AAPL",
+  "pac": "pac",
+  "passato": "pac/passato",
+  "tassi": "tassi",
+  "glossario": "scuola/glossario",
+  "funzioni": "funzioni",
+  "volatilita": "dashboard/volatilita",
+  "mercati": "mercati",
+  "portafoglio": "portafoglio",
+  "crypto": "crypto"
+ },
+ "fine": {
+  "d": 3.2,
+  "t": "Mercati, rischio e mappamondo.<br>Gratis, dal browser.",
+  "s": "Con due chiavi gratuite i prezzi sono in tempo reale.<br>Dati di esempio. Non è un consiglio finanziario."
+ },
+ "reel": {
+  "treni": {
+   "testo": "Ogni punto giallo è un treno, calcolato dagli orari ufficiali e in parte dai dati dal vivo. Nella stessa app trovi anche azioni, crypto e rischio del portafoglio.\nLink in bio.\n#mappa #treni #finanza #app",
+   "musica": 0,
+   "scene": [
+    {
+     "d": 3.2,
+     "l": [
+      "Ogni punto giallo",
+      "è un treno."
+     ],
+     "src": "g",
+     "g0": 0,
+     "gv": 20
+    },
+    {
+     "d": 3.3,
+     "l": [
+      "Migliaia di treni,",
+      "in tutto il mondo."
+     ],
+     "s": "Posizioni calcolate dagli orari, in parte dal vivo",
+     "src": "g",
+     "g0": 64,
+     "gv": 20,
+     "z0": 1,
+     "z1": 1.35,
+     "o": "50% 47%"
+    },
+    {
+     "d": 2.8,
+     "l": [
+      "Stessa app:",
+      "i mercati."
+     ],
+     "s": "Azioni, fondi, crypto e cambi",
+     "src": "grafico",
+     "y0": 0,
+     "y1": 0
+    },
+    {
+     "d": 2.8,
+     "l": [
+      "E il rischio",
+      "del portafoglio."
+     ],
+     "src": "rischio",
+     "y0": 0,
+     "y1": 500
+    }
+   ]
+  },
+  "rischio": {
+   "testo": "Quanto può perdere un portafoglio in un giorno? Blackglass lo stima su un anno di prezzi e lo prova contro crisi come il 2008. Nel video: portafoglio di esempio.\nLink in bio. Non è un consiglio finanziario.\n#investimenti #rischio #portafoglio #finanzapersonale",
+   "musica": 1,
+   "scene": [
+    {
+     "d": 3,
+     "l": [
+      "Quanto può perdere",
+      "un portafoglio",
+      "in un giorno?"
+     ],
+     "src": "rischio",
+     "y0": 0
+    },
+    {
+     "d": 3,
+     "l": [
+      "Un livello",
+      "da 1 a 7."
+     ],
+     "s": "Calcolato su un anno di prezzi",
+     "src": "rischio",
+     "y0": 0,
+     "y1": 330,
+     "z0": 1,
+     "z1": 1.12
+    },
+    {
+     "d": 3,
+     "l": [
+      "La perdita",
+      "possibile, in euro."
+     ],
+     "s": "In un giorno e in dieci",
+     "src": "rischio",
+     "y0": 330,
+     "y1": 1290,
+     "w": 0.1
+    },
+    {
+     "d": 3.2,
+     "l": [
+      "E se tornasse",
+      "il 2008?"
+     ],
+     "s": "Prove di stress ispirate alle crisi passate",
+     "src": "rischio",
+     "y0": 1290,
+     "y1": 1800,
+     "w": 0.1
+    }
+   ]
+  },
+  "cara": {
+   "testo": "Un prezzo alto non vuol dire per forza caro. Confronta il P/E di oggi con il suo passato, poi fai la tua stima. Dati al 31 dicembre 2026.\nLink in bio. Non è un consiglio finanziario.\n#azioni #apple #borsa #valutazione",
+   "musica": 2,
+   "scene": [
+    {
+     "d": 2.9,
+     "l": [
+      "Apple è cara",
+      "o è il suo prezzo",
+      "normale?"
+     ],
+     "src": "grafico",
+     "y0": 0,
+     "y1": 0
+    },
+    {
+     "d": 3.3,
+     "l": [
+      "Confrontala",
+      "con il suo passato."
+     ],
+     "s": "P/E nel tempo",
+     "src": "pe",
+     "y0": 0,
+     "y1": 760
+    },
+    {
+     "d": 3.4,
+     "l": [
+      "Poi fai",
+      "la tua stima."
+     ],
+     "s": "Cambi le ipotesi, cambia il risultato",
+     "src": "valutazione",
+     "y0": 0,
+     "y1": 1180
+    }
+   ]
+  },
+  "pac": {
+   "testo": "1.000 € all'inizio e 200 € al mese per 20 anni: una simulazione con costi, tasse e inflazione, anche se va male. I rendimenti sono ipotesi, non promesse.\nLink in bio.\n#pac #etf #risparmio #finanzapersonale",
+   "musica": 0,
+   "scene": [
+    {
+     "d": 3,
+     "l": [
+      "200 € al mese",
+      "per 20 anni.",
+      "Quanto fanno?"
+     ],
+     "src": "pac",
+     "y0": 0
+    },
+    {
+     "d": 3.4,
+     "l": [
+      "Contano anche",
+      "costi e tasse."
+     ],
+     "s": "E l’inflazione. Tutte le ipotesi le scegli tu",
+     "src": "pac",
+     "y0": 0,
+     "y1": 1130
+    },
+    {
+     "d": 3.4,
+     "l": [
+      "E se va male?"
+     ],
+     "s": "Tre scenari simulati, non una promessa",
+     "src": "pac",
+     "y0": 1130,
+     "y1": 1800,
+     "w": 0.2
+    }
+   ]
+  },
+  "bitcoin": {
+   "testo": "200 $ al mese in Bitcoin per 5 anni: 12.000 $ versati, 12.640 $ dopo le tasse. In mezzo, un momento a -48,5%. Prezzi al 2 gennaio 2027.\nIl passato non garantisce il futuro. Link in bio.\n#bitcoin #pac #crypto #investimenti",
+   "musica": 1,
+   "scene": [
+    {
+     "d": 3,
+     "l": [
+      "200 $ al mese",
+      "in Bitcoin,",
+      "per 5 anni."
+     ],
+     "src": "passato",
+     "y0": 0
+    },
+    {
+     "d": 3.6,
+     "l": [
+      "Versati 12.000 $,",
+      "oggi 12.640 $."
+     ],
+     "s": "Dopo le tasse. Nel momento peggiore: −48,5%",
+     "src": "passato",
+     "y0": 0,
+     "y1": 780,
+     "w": 0.2
+    },
+    {
+     "d": 3.4,
+     "l": [
+      "Meglio a rate",
+      "o tutto subito?"
+     ],
+     "s": "Prezzi al 2 gennaio 2027. Il passato non garantisce il futuro",
+     "src": "passato",
+     "y0": 780,
+     "y1": 1700,
+     "w": 0.3
+    }
+   ]
+  },
+  "parole": {
+   "testo": "Beta, cedola, duration. Quale parola della finanza non hai mai capito? Scrivila nei commenti.\nIl glossario è dentro l'app, link in bio.\n#educazionefinanziaria #finanza #borsa #glossario",
+   "musica": 2,
+   "scene": [
+    {
+     "d": 3,
+     "l": [
+      "Beta. Cedola.",
+      "Duration.",
+      "Cosa vuol dire?"
+     ],
+     "src": "tassi",
+     "y0": 0,
+     "y1": 900
+    },
+    {
+     "d": 4.2,
+     "l": [
+      "Ogni parola,",
+      "spiegata semplice."
+     ],
+     "s": "Il glossario è dentro l’app",
+     "src": "glossario",
+     "y0": 0,
+     "y1": 1750,
+     "w": 0.5
+    },
+    {
+     "d": 2.9,
+     "l": [
+      "Poi provi",
+      "le funzioni vere."
+     ],
+     "src": "funzioni",
+     "y0": 0,
+     "y1": 900
+    }
+   ]
+  },
+  "volatilita": {
+   "testo": "Quanti scossoni si aspetta il mercato su Bitcoin? Qui lo vedi in 3D, dalle opzioni. Dati al 2 gennaio 2027.\nLink in bio. Non è un consiglio finanziario.\n#volatilita #opzioni #bitcoin #trading",
+   "musica": 0,
+   "scene": [
+    {
+     "d": 3.2,
+     "l": [
+      "La paura",
+      "del mercato, in 3D."
+     ],
+     "src": "volatilita",
+     "y0": 0,
+     "y1": 120
+    },
+    {
+     "d": 3.3,
+     "l": [
+      "Più è alta,",
+      "più scossoni",
+      "si aspettano."
+     ],
+     "s": "Volatilità implicita delle opzioni su Bitcoin",
+     "src": "volatilita",
+     "y0": 120,
+     "y1": 1080,
+     "w": 0.3
+    },
+    {
+     "d": 3.2,
+     "l": [
+      "Attesa contro",
+      "realtà."
+     ],
+     "s": "Implicita e storica a confronto",
+     "src": "volatilita",
+     "y0": 1080,
+     "y1": 1830,
+     "w": 0.1
+    }
+   ]
+  }
+ }
+}
