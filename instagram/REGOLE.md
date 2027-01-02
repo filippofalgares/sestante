@@ -9,7 +9,15 @@ Tutto in inglese: reel, testi, commenti e messaggi. Se qualcuno scrive in un'alt
 1. `python3 insta.py chi` e `media`: l'accesso funziona? Cosa è già uscito?
 2. Scegli un reel di `reel.json` mai pubblicato. Se ne restano meno di 3, aggiungine su funzioni vere dell'app: come funziona una funzione, guida alle chiavi (sempre senza chiavi vere), confronto con Bloomberg Terminal. Alterna gli argomenti.
 3. `node fa.js NOME --prova`, poi guarda `lavoro/controllo.jpg`. **Ogni numero scritto nel testo deve essere uguale a quello sullo schermo** (`lavoro/*.txt`): le schermate cambiano ogni giorno, quindi aggiorna testo e data.
-4. `node fa.js NOME`, poi `bash esci.sh NOME`: mette il video su un ramo temporaneo, lo pubblica e toglie il ramo. Se dà errore non riprovare alla cieca: prima `media`.
+4. `node fa.js NOME`, poi `bash esci.sh NOME`: mette il video nel ramo `instagram-video`, controlla che si scarichi e lo pubblica. Se dice "Appena uscito" o "Oggi ne sono già usciti 3", non è un errore: fermati. Se dà errore non riprovare alla cieca: prima `media`.
+
+5. Se hai cambiato `reel.json`, salva con un commit nel ramo `instagram` e fai push (mai forzato, mai su main o gh-pages).
+
+## Limiti dei giri automatici
+- Tocca solo la cartella `instagram/`, i rami `instagram` e `instagram-video`, e il profilo blackglass.app. L'app non si modifica.
+- Se manca l'accesso o qualcosa viene rifiutato, non aggirarlo: fermati e scrivilo nel riepilogo.
+- Nessuno è davanti allo schermo: non fare domande. Nel dubbio non pubblicare e non rispondere, segnala.
+- Niente nomi, messaggi o dati delle persone nei file o nei commit: il deposito è pubblico.
 
 ## Cosa non scrivere
 - Il link dell'app in un reel, in un testo o in un commento: si dà solo nei DM a chi segue la pagina. `fa.js` aggiunge da solo l'invito a commentare LINK.

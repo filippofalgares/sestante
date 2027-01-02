@@ -16,5 +16,5 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0],f=u.startsWith('
  if(prova){console.log('Solo controllo:',W+'/controllo.jpg');await b.close();process.exit()}
  await Promise.all(P.map(async(p,w)=>{for(let i=Math.floor(N*w/2);i<Math.floor(N*(w+1)/2);i++)await foto(p,i/FPS,`${W}/f/${String(i).padStart(4,'0')}.jpg`)}));await b.close();
  X('python3',[path.join(__dirname,'musica.py'),String(N/FPS),W+'/m.wav',String(S.musica??0)]);const V=`${W}/${nome}.mp4`;
- X('ffmpeg',['-v','error','-y','-framerate',String(FPS),'-i',W+'/f/%04d.jpg','-i',W+'/m.wav','-c:v','libx264','-preset','medium','-crf','18','-pix_fmt','yuv420p','-vf','scale=in_range=full:out_range=tv','-color_range','tv','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',V]);
+ X('ffmpeg',['-v','error','-y','-framerate',String(FPS),'-i',W+'/f/%04d.jpg','-i',W+'/m.wav','-c:v','libx264','-preset','medium','-crf','21','-pix_fmt','yuv420p','-vf','scale=in_range=full:out_range=tv','-color_range','tv','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',V]);
  fs.writeFileSync(`${W}/${nome}.txt`,testo);console.log(V,(fs.statSync(V).size/1e6).toFixed(1)+' MB',T.toFixed(1)+' s');process.exit()})().catch(e=>{console.error('ERRORE',e.message);process.exit(1)});
