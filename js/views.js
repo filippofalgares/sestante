@@ -467,7 +467,7 @@ export const views = {
   grandi: lazy('Grandi operatori', () => import('./futuri.js'), 'grandi'), mosse: lazy('Prossime mosse sui tassi', () => import('./futuri.js'), 'mosse'), multipli: lazy('P/E nel tempo', () => import('./futuri.js'), 'multipli'),
   coppia: lazy('Due titoli', () => import('./mercato.js'), 'coppia'), rotazione: lazy('Rotazione', () => import('./mercato.js'), 'rotazione'), movimenti: lazy('Movimenti di oggi', () => import('./mercato.js'), 'movimenti'), paese: lazy('Scheda di un Paese', () => import('./mercato.js'), 'paese'), prezzi: lazy('Profilo di mercato', () => import('./mercato.js'), 'prezzi'), mie: lazy('Le mie dashboard', () => import('./mie.js'), 'mie'),
   installa: lazy('Installa l\'app', () => import('./installa.js'), 'installa'), profilo: lazy('Profilo e lingua', () => import('./profilo.js'), 'profilo'), pac: lazy('PAC', () => import('./pac.js'), 'pac', true), tassi: lazy('Tassi', () => import('./pro.js'), 'tassi'), spread: lazy('Spread', () => import('./pro.js'), 'spread'), strategie: lazy('Strategie con opzioni', () => import('./pro.js'), 'strategie'), rischio: lazy('Risk management', () => import('./rischio.js'), 'rischio'), laboratorio: lazy('Laboratorio', () => import('./pro.js'), 'laboratorio'),
-  assistente: lazy('Assistente', () => import('./aiuto.js'), 'assistente'), condividi: lazy('Condividi', () => import('./aiuto.js'), 'condividi'), widget: lazy('Widget', () => import('./widget.js'), 'widget'), mini: lazy('Widget', () => import('./widget.js'), 'mini'), esporta: lazy('Dati per Excel', () => import('./aiuto.js'), 'esporta'), scuola: lazy('Scuola', () => import('./aiuto.js'), 'scuola'),
+  assistente: lazy('Assistente', () => import('./aiuto.js'), 'assistente'), condividi: lazy('Condividi', () => import('./aiuto.js'), 'condividi'), widget: lazy('Widget', () => import('./widget.js'), 'widget'), mini: lazy('Widget', () => import('./widget.js'), 'mini'), orologio: lazy('Apple Watch', () => import('./widget.js'), 'orologio'), esporta: lazy('Dati per Excel', () => import('./aiuto.js'), 'esporta'), scuola: lazy('Scuola', () => import('./aiuto.js'), 'scuola'),
 
   // Il mappamondo si carica solo quando serve.
   async mappamondo(ctx, [place]) {
@@ -577,6 +577,7 @@ export const GROUPS = [
     { n: 'Profilo e lingua', d: 'Dati personali, lingua, copia di sicurezza', go: '#profilo', k: 'profilo account lingua language idioma langue utente' },
     { n: 'Installa l\'app', d: 'iPhone, iPad, Android, tablet, Windows e Mac', go: '#installa', k: 'installa installare scarica download android windows pc mac iphone ipad tablet app' },
     { n: 'Widget', d: 'Portafoglio e grafici sulla schermata Home e sul Mac', go: '#widget', k: 'widget widgets home finestra scrivania' },
+    { n: 'Apple Watch', d: 'Portafoglio e titoli sull\'orologio', go: '#orologio', k: 'apple watch orologio polso siri quadrante' },
     { n: 'Assistente', d: 'Fai una domanda in italiano', go: '#assistente', k: 'assistente chiedi domanda claude ai' },
     { n: 'Laboratorio', d: 'Prova una strategia sul passato', go: '#laboratorio', k: 'laboratorio backtest quantitativa quant' },
     { n: 'Avvisi', d: 'Prezzo, notizie, utili e indicatori', go: '#avvisi', k: 'avvisi avviso allarme notifica rsi' },

@@ -55,7 +55,9 @@ In Funzioni, alla voce Widget, si creano riquadri con il portafoglio, una dashbo
 
 - **Scrivania del Mac**: la pagina Widget, aperta dal Mac, crea un link a `scrivania.html` per [Plash](https://sindresorhus.com/plash), un'app gratuita. Chiavi e posizioni stanno nel link dopo il `#`: non arrivano a nessun sito, ma il link non va condiviso.
 
-`js/disegno.js` contiene conti e disegno, uguali nell'app, in Scriptable e sulla scrivania; `js/raccolta.js` legge prezzi e storici fuori dall'app; `js/scriptable.js` gira solo in Scriptable, `js/scrivania.js` in `scrivania.html`. Se cambiano i dati inviati, aumentare `CODICE` in `js/disegno.js`: lo script chiederà di copiare di nuovo il codice.
+- **Apple Watch**: la pagina Apple Watch crea un link a `orologio.html`, da mettere in un comando rapido con l'azione "Mostra pagina web". Come per il Mac, chiavi e posizioni stanno nel link dopo il `#`. Con Scriptable lo stesso script risponde anche a Siri con un testo.
+
+`js/disegno.js` contiene conti e disegno, uguali nell'app, in Scriptable e sulla scrivania; `js/raccolta.js` legge prezzi e storici fuori dall'app; `js/scriptable.js` gira solo in Scriptable, `js/scrivania.js` in `scrivania.html`, `js/orologio.js` in `orologio.html`. Se cambiano i dati inviati, aumentare `CODICE` in `js/disegno.js`: lo script chiederà di copiare di nuovo il codice.
 
 ## Fonti e limiti
 

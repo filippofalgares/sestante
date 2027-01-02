@@ -44,11 +44,15 @@ const scriv = () => { const s = S.scrivania || {}; return { dove: ANGOLI[s.dove]
 const misura = (w, s) => MISURE[s.s[w.k]] ? s.s[w.k] : w.s;
 const sulMac = () => { const s = scriv(); return elenco().filter(w => !s.no.includes(w.k)).map(w => ({ ...w, s: misura(w, s) })); };
 
+// ---- Apple Watch: quali widget mostra la pagina orologio.html ----
+const sulPolso = () => { const no = Array.isArray(S.orologio) ? S.orologio : []; return elenco().filter(w => !no.includes(w.k)); };
+
 // ---- Verso Scriptable ----
 const pezzi = async (...f) => (await Promise.all(f.map(n => fetch(`js/${n}.js`).then(r => { if (!r.ok) throw Error(n); return r.text(); })))).map(t => t.replace(/^import .*\n|^export /gm, ''));
 const codice = async () => { const [a, b, c] = await pezzi('disegno', 'raccolta', 'scriptable'); return `// Variables used by Scriptable.\n// These must be at the very top of the file. Do not edit.\n// icon-color: gray; icon-glyph: chart-line;\n${a}\n${b}\nconst BASE = ${JSON.stringify(traduci(TESTI_IOS))};\n${c}`; };
-// Indirizzo per Plash. I dati stanno dopo il #, parte che il browser non manda a nessun sito: restano sul Mac.
-const indirizzo = () => { const s = scriv(); return new URL('scrivania.html', location.href).href + '#' + s.dove.replace(' ', '-') + '-' + s.z + '.' + btoa(invio(sulMac())).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+// Indirizzi per Plash e per l'Apple Watch. I dati stanno dopo il #, parte che il browser non manda a nessun sito: restano sul dispositivo.
+const b64 = L => btoa(invio(L)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), indirizzoPolso = () => new URL('orologio.html', location.href).href + '#' + b64(sulPolso());
+const indirizzo = () => { const s = scriv(); return new URL('scrivania.html', location.href).href + '#' + s.dove.replace(' ', '-') + '-' + s.z + '.' + b64(sulMac()); };
 const invio = (L = elenco()) => { const D = dati(), W = L.map(({ k, l, ...w }) => pieno({ ...w, l })).map(({ l, ...w }) => w), usati = new Set(W.flatMap(w => servono(w, D))); return JSON.stringify({ v: CODICE, th: S.theme, ...D, nomi: Object.fromEntries(Object.entries(D.nomi).filter(([i, n]) => usati.has(i) && n !== sigla(i))), k: { fh: S.keys.fh, td: S.keys.td }, w: W }).replace(/[^\x20-\x7e]|[&%+#?]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')); };
 
 const NEGOZIO = 'https://apps.apple.com/app/scriptable/id1405459188', iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -113,6 +117,23 @@ export async function widget(ctx, [pre]) {
     if (b.dataset.pip) { const w = di(b.dataset.pip), [W, A] = TAGLIE[w.s]; try { const p = await documentPictureInPicture.requestWindow({ width: W, height: A }), f = p.document.createElement('iframe'); f.title = w.n; f.src = location.href.split('#')[0] + '#mini/' + w.k; f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0'; p.document.body.append(f); } catch { ctx.toast('Non riesco ad aprire la finestra. Riprova.'); } return; }
     if (b.dataset.mod) { B = { ...nuova('dashboard'), ...di(b.dataset.mod) }; modulo(); carica(); return $('#w-form').scrollIntoView({ block: 'center' }); }
     if (b.dataset.via) { if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Conferma'; setTimeout(() => { if (b.isConnected) { b.classList.remove('sure'); b.textContent = 'Togli'; } }, 4000); return; } S.widgets = elenco().filter(w => w.k !== b.dataset.via); save(); if (B.k === b.dataset.via) { B = nuova('dashboard'); modulo(); } mostra(); carica(); }
+  });
+}
+
+// Apple Watch. Apple non permette di installare web app sull'orologio: un comando rapido apre la pagina fatta per il polso, oppure legge il testo preparato da Scriptable.
+export async function orologio(ctx) {
+  ctx.title('Apple Watch'); const no = () => Array.isArray(S.orologio) ? S.orologio : [], L = elenco(); let testo = null;
+  ctx.el.innerHTML = h`<div class="grid">${panel('Sull\'Apple Watch', h`<div class="polso"><iframe id="o-ant" title="${tr('Anteprima')}" tabindex="-1"></iframe></div>${msg('Portafoglio, titoli e grafici sul polso. Si aggiornano da soli finché la pagina resta aperta.')}<p class="note" style="padding-bottom:0">Cosa mostrare</p><div id="o-sel" class="w-scelte" style="padding:0 12px 8px">${L.map(w => h`<div><label><input type="checkbox" data-o="${w.k}" ${no().includes(w.k) ? '' : raw('checked')}><span translate="no">${w.n}</span></label></div>`)}</div><div class="acts" style="margin:0 12px 12px"><a class="btn" href="#widget">Crea o modifica i widget</a></div>`)}
+    ${panel('Come si prepara', h`${iOS ? '' : msg('Fallo dall\'iPhone abbinato all\'orologio: apri Blackglass lì e torna in questa pagina.')}<ol class="steps"><li>Copia il link.<br><button class="btn main" id="o-link">Copia il link</button></li><li>Apri l'app <b>Comandi Rapidi</b> sull'iPhone e tocca + in alto a destra.</li><li>Cerca "pagina web" e scegli l'azione <b>Mostra pagina web</b>. Non usare "Apri URL": sull'orologio spesso non funziona.</li><li>Tocca il campo <b>URL</b> e incolla il link.</li><li>Tocca il nome in alto, scegli Rinomina e scrivi <b translate="no">Blackglass</b>.</li><li>Apri i dettagli del comando, con la <b>i</b>, e attiva <b>Mostra su Apple Watch</b>.</li><li>Sull'orologio apri l'app <b>Comandi Rapidi</b> e tocca Blackglass.</li></ol>
+    ${msg('Per averlo nel quadrante: tieni premuto il quadrante, tocca Modifica, scorri fino alle complicazioni, scegli Comandi Rapidi e poi Blackglass.')}${msg('La pagina non si apre? Incolla il link in un messaggio a te stesso, poi toccalo nell\'app Messaggi dell\'orologio.')}${msg('Quando cambi posizioni, widget o chiavi copia di nuovo il link e incollalo nel comando al posto di quello vecchio.')}${msg('Il link contiene le tue chiavi e posizioni: non mandarlo a nessun altro.')}`)}
+    ${panel('A voce, con Siri', h`${msg('Dici "Ehi Siri, Borsa" e l\'orologio mostra o legge i tuoi numeri. Serve Scriptable sull\'iPhone, che deve essere acceso e vicino.')}<ol class="steps"><li>Se non hai ancora Scriptable, preparalo dalla pagina <a href="#widget">Widget</a>. Se ce l'hai già, copia il codice nuovo e incollalo nello script Blackglass al posto di quello che c'è.<br><button class="btn" id="o-cod">Copia il codice</button></li><li>In Comandi Rapidi crea un comando con l'azione <b translate="no">Run Script</b> di Scriptable e scegli lo script Blackglass.</li><li>Apri le opzioni dell'azione: spegni <b translate="no">Run In App</b> e in <b translate="no">Parameter</b> scrivi il nome del widget, per esempio <b translate="no">${L[0]?.n || 'Portafoglio'}</b>.</li><li>Aggiungi sotto l'azione <b>Mostra risultato</b>.</li><li>Chiama il comando <b translate="no">Borsa</b> e attiva <b>Mostra su Apple Watch</b>.</li></ol>`)}</div>`;
+  const anteprima = () => { const f = $('#o-ant'), n = document.createElement('iframe'); n.id = f.id; n.title = f.title; n.tabIndex = -1; if (sulPolso().length) n.src = indirizzoPolso(); f.replaceWith(n); }; anteprima(); // si rifà: cambiare solo il # non ricarica la pagina
+  codice().then(c => { testo = c; }, () => {});
+  $('#o-sel').onchange = () => { S.orologio = $$('[data-o]', $('#o-sel')).filter(x => !x.checked).map(x => x.dataset.o); save(); anteprima(); };
+  ctx.click(async t => {
+    const b = t.closest('button'); if (!b) return;
+    if (b.id === 'o-link') { if (!sulPolso().length) return ctx.toast('Scegli almeno un widget.'); try { await navigator.clipboard.writeText(indirizzoPolso()); ctx.toast('Link copiato. Ora incollalo in Comandi Rapidi.'); } catch { ctx.toast('Non riesco a copiare il link. Riprova.'); } }
+    if (b.id === 'o-cod') { try { testo ??= await codice(); await navigator.clipboard.writeText(testo); ctx.toast('Codice copiato. Ora incollalo in Scriptable.'); } catch { ctx.toast('Non riesco a copiare. Riprova.'); } }
   });
 }
 

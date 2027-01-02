@@ -1,4 +1,4 @@
-// Prezzi e storici per i widget fuori dall'app: li usano Scriptable (iPhone) e scrivania.js (Mac).
+// Prezzi e storici per i widget fuori dall'app: li usano Scriptable (iPhone), scrivania.js (Mac) e orologio.js (Apple Watch).
 // Come disegno.js viene incollato dentro il codice da copiare, senza la riga che richiama disegno.js.
 // json(url) legge una fonte; memoria.leggi() e memoria.scrivi(testo) tengono gli ultimi dati buoni; conto limita gli storici delle azioni per giro.
 import { servono } from './disegno.js';
@@ -19,7 +19,7 @@ export async function raccogli(D, w, json, memoria, conto = { n: 0 }) {
   await Promise.all(jobs.map(p => p.catch(() => {})));
   // Storici: una volta ogni 12 ore, quelli della giornata ogni 15 minuti. La fonte gratuita delle azioni ne dà pochi al minuto: il resto arriva al giro dopo.
   const oggi = w.tf === '1G', chiave = id => (oggi ? 'g ' : 'a ') + id, vecchio = id => { const h = H[chiave(id)]; return !h || ORA - h.t > (oggi ? 15 : 720) * MIN; };
-  await Promise.all(ids.filter(vecchio).filter(i => i.includes(':') || (D.k.td && conto.n++ < 6)).map(async id => {
+  if (!conto.soloPrezzi) await Promise.all(ids.filter(vecchio).filter(i => i.includes(':') || (D.k.td && conto.n++ < 6)).map(async id => {
     try {
       let v; if (id.startsWith('X:')) v = (await json(`https://data-api.binance.vision/api/v3/klines?symbol=${encodeURIComponent(id.slice(2))}&interval=${oggi ? '5m&limit=288' : '1d&limit=366'}`)).map(k => [k[0], +k[4]]);
       else if (id.startsWith('FX:')) { const r = await json(`https://api.frankfurter.dev/v1/${new Date(ORA - 370 * 864e5).toISOString().slice(0, 10)}..?base=${id.slice(3, 6)}&symbols=${id.slice(6)}`); v = Object.keys(r.rates).sort().map(d => [Date.parse(d), r.rates[d][id.slice(6)]]); }

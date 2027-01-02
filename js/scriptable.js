@@ -5,18 +5,21 @@ const CASSA = 'blackglass.dati', fm = FileManager.local(), FILE = fm.joinPath(fm
 const memoria = { leggi: () => fm.fileExists(FILE) ? fm.readString(FILE) : '', scrivi: t => fm.writeString(FILE, t) };
 
 // Un errore non deve lasciare il widget vuoto: si mostra che cosa non va.
+const daComando = !config.runsInWidget && !config.runsInAccessoryWidget && (args.shortcutParameter != null || !!config.runsWithSiri);
 try { await avvia(); } catch (e) {
   const t = `${BASE.errore} ${e && e.message || e}${e && e.line ? ' (' + e.line + ')' : ''}`;
-  if (config.runsInWidget || config.runsInAccessoryWidget) Script.setWidget(avviso(t)); else await chiedi(t, []);
+  if (daComando) Script.setShortcutOutput(t); else if (config.runsInWidget || config.runsInAccessoryWidget) Script.setWidget(avviso(t)); else await chiedi(t, []);
 }
 Script.complete();
 
 async function avvia() {
   const par = args.queryParameters || {}, nelWidget = config.runsInWidget || config.runsInAccessoryWidget;
   if (par.dati) return ricevi(par.dati);
-  const D = Keychain.contains(CASSA) ? buono(leggi(() => Keychain.get(CASSA))) : null, chiesto = String(args.widgetParameter || par.apri || '').trim().toLowerCase(), trova = n => D && D.w.find(x => x.n.toLowerCase() === n);
+  const D = Keychain.contains(CASSA) ? buono(leggi(() => Keychain.get(CASSA))) : null, chiesto = String(args.widgetParameter || par.apri || args.shortcutParameter || '').trim().toLowerCase(), trova = n => D && D.w.find(x => x.n.toLowerCase() === n);
   // "Portafoglio mac": stessi dati, disegnati per la scrivania del Mac.
   const mac = !trova(chiesto) && /(^|\s)mac$/.test(chiesto), w = trova(mac ? chiesto.replace(/\s*mac$/, '') : chiesto) || (D && D.w[0]);
+  // Da un comando rapido, anche sull'Apple Watch: nessuna finestra, solo un testo da leggere o da ascoltare.
+  if (daComando) return Script.setShortcutOutput(D ? await testo(D, w) : BASE.niente);
   if (nelWidget) return Script.setWidget(D ? await costruisci(D, w, config.widgetFamily, mac) : avviso(BASE.niente));
   if (!D) return ricevi(Pasteboard.pasteString(), true);
   if (par.apri) return mostra(D, w, 'g');
@@ -37,6 +40,12 @@ async function mostra(D, w, tg) { const l = await costruisci(D, w, { p: 'small',
 
 // ---- Dati ----
 async function json(url) { const r = new Request(url); r.timeoutInterval = 10; const d = await r.loadJSON(); if (r.response && r.response.statusCode >= 400) throw Error('HTTP ' + r.response.statusCode); return d; }
+
+async function testo(D, w) {
+  const r = await raccogli(D, w, json, memoria, { soloPrezzi: true }), M = modello(w, D, r.Q, {}, r.fx), due = s => s.trim().replace(/\s{2,}/g, ', ');
+  if (M.vuoto) return M.vuoto;
+  return [M.titolo, ...(M.grande ? [M.grande, due(M.cambio)] : []), ...(M.lato ? [`${M.lato[0]}: ${M.lato[1]}, ${M.lato[2]}`] : []), ...(M.righe || []).slice(0, M.grande ? 5 : 10).map(x => `${x.n}: ${x.p}, ${x.pt}`)].join('\n');
+}
 
 // ---- Widget ----
 async function costruisci(D, w, fam, mac) {
